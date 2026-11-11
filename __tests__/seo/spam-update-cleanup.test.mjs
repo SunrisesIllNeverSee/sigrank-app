@@ -129,10 +129,12 @@ const BLOG_NOINDEX = [
   "/blog/how-to-answer-best-ai-user",
 ].sort();
 
-test("googlebot noindex covers every /vs/[x] page and not the /vs hub", () => {
+test("googlebot noindex covers every /vs/[x] page except the two rebuilt ones, and not the /vs hub", () => {
   const vs = childRoutes("vs");
   assert.ok(vs.length > 40);
-  for (const p of vs) assert.equal(isGoogleOnlyNoindex(p), true, p);
+  const KEEP_VS = ["/vs/viberank", "/vs/ccgather"];
+  for (const k of KEEP_VS) assert.ok(vs.includes(k), `${k} should exist`);
+  for (const p of vs) assert.equal(isGoogleOnlyNoindex(p), !KEEP_VS.includes(p), p);
   assert.equal(isGoogleOnlyNoindex("/vs"), false);
 });
 

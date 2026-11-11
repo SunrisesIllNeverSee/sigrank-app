@@ -1,12 +1,12 @@
 /**
- * app/vs/viberank/page.tsx — "SigRank vs viberank" SEO comparison page.
+ * app/vs/viberank/page.tsx — "SigRank vs viberank".
  *
- * Angle: viberank ranks developers by token burn — a public leaderboard for
- * vibe coding token usage. SigRank ranks by cascade yield. Burn rate is
- * participation; cascade yield is skill.
+ * viberank ranks developers by API-equivalent spend and token totals
+ * (a volume board). SigRank ranks by operator efficiency (Υ Yield).
+ * Competitor facts come from viberank.app, fetched 2026-11-11. SigRank
+ * numbers come from the public board (analyst MCP), fetched the same day.
  *
- * RSC only — no client JS. Uses withOG(), JsonLd (breadcrumb + faqPage),
- * WaveHero, and a styled comparison table matching the repo's table conventions.
+ * RSC only — no client JS. Metric names follow lib/identity/canon-ids.ts.
  */
 
 import type { Metadata } from "next";
@@ -16,104 +16,89 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
 
+const AS_OF = "11 November 2026";
+
 export const metadata: Metadata = withOG({
-  title: "SigRank vs viberank \u2014 Burn Rate vs Cascade Yield",
+  title: "SigRank vs viberank — Spend Ranking vs Efficiency Ranking",
   description:
-    "viberank ranks developers by token burn for vibe coding. SigRank ranks by cascade yield efficiency. Burn rate is participation; cascade yield is skill.",
+    "viberank ranks by API-equivalent spend and token totals; SigRank ranks by Υ Yield, an efficiency measure. A worked example, real board numbers, and how to submit to both.",
   path: "/vs/viberank",
 });
 
-// Comparison rows — feature-by-feature, viberank vs SigRank.
 const COMPARE_ROWS: { feature: string; viberank: string; sigrank: string }[] = [
   {
-    feature: "What it ranks",
-    viberank: "Token burn (total tokens consumed)",
-    sigrank: "Cascade yield (Υ = cache_read × output / input²)",
+    feature: "Primary ranking",
+    viberank: "Cost (API-equivalent spend) or total tokens, selectable on the board",
+    sigrank: "Υ Yield = Leverage × Velocity",
   },
   {
-    feature: "Leaderboard type",
-    viberank: "Public, gamified, burn-ranked",
-    sigrank: "Public, signed, yield-ranked",
+    feature: "Windows",
+    viberank: "All, 7d, 30d, plus a Verified filter",
+    sigrank: "7d, 30d, 90d, all time",
   },
   {
-    feature: "Cascade efficiency score (Υ Yield)",
-    viberank: "No",
-    sigrank: "Yes",
+    feature: "Tools counted",
+    viberank: "Everything ccusage tracks, summed into one number; filterable per tool",
+    sigrank: "Token pillars from local logs across supported tools",
   },
   {
-    feature: "Compression ratio + SNR + Leverage + Velocity",
-    viberank: "No (raw counts)",
-    sigrank: "Yes (derived metrics)",
+    feature: "How you submit",
+    viberank: "npx viberank-cli, or upload a cc.json export",
+    sigrank: "npx sigrank enroll, then npx sigrank submit",
   },
   {
-    feature: "Class tier (IGNITER to ARCH+)",
-    viberank: "No",
-    sigrank: "Yes",
+    feature: "Identity",
+    viberank: "GitHub sign-in earns a verified badge; CLI-only rows are marked cli",
+    sigrank: "Device enrolled with a connect code; submissions are signed",
   },
   {
-    feature: "Operator profiles + head-to-head compare",
-    viberank: "Profiles w/ daily charts + tool breakdown; per-tool boards",
-    sigrank: "Yes",
+    feature: "Checks on submitted data",
+    viberank: "Server-side validation of token math, cost/token ratio and date sanity (its FAQ)",
+    sigrank: "Server verifies and re-scores the snapshot",
   },
   {
-    feature: "Verified identity + badges",
-    viberank: "Yes — GitHub OAuth verified badge + tier ladder (Spark→Supernova)",
-    sigrank: "Yes — ed25519 operator identity + class tiers",
+    feature: "Progression",
+    viberank: "Spend tiers from Spark ($0+) to Hypernova ($250K+)",
+    sigrank: "Class tiers and archetypes computed from the snapshot",
   },
   {
-    feature: "MCP server for AI-agent integration",
-    viberank: "No",
-    sigrank: "Yes",
-  },
-  {
-    feature: "ed25519-signed snapshot submission",
-    viberank: "Server-validated submissions (cost/token ratio guards)",
-    sigrank: "Yes",
-  },
-  {
-    feature: "Platform-neutral (Claude Code, Cursor, Copilot, Gemini, 15+)",
-    viberank: "Multi-tool (v2): everything ccusage tracks — Claude, Codex, Gemini, Copilot, OpenCode",
-    sigrank: "Yes",
-  },
-  {
-    feature: "Bundled tools (tokscale, token-dashboard)",
-    viberank: "No",
-    sigrank: "Yes",
-  },
-  {
-    feature: "Privacy-preserving (token counts only)",
-    viberank: "Yes",
-    sigrank: "Yes",
+    feature: "Community size",
+    viberank: "About 1.4K developers listed on its homepage",
+    sigrank: "A small field: 7 operators in the 30-day window (see below)",
   },
 ];
 
 const FAQS: { question: string; answer: string }[] = [
   {
-    question: "Is SigRank a viberank alternative?",
+    question: "Does viberank rank by efficiency?",
     answer:
-      "They overlap on having a public leaderboard but diverge on what they rank. viberank ranks developers by token burn — how many tokens you consumed in your vibe coding sessions. SigRank ranks by cascade yield: Υ = cache_read × output / input². If you want a gamified burn-rate competition, viberank is that. If you want to know who is actually efficient at driving AI, SigRank answers that. You can run both — they read the same token telemetry.",
+      "Its homepage lists three sort options: Cost, Tokens and Efficiency. The default view and its tier ladder are spend based, and its page does not define the Efficiency sort, so this comparison does not assume what it computes. Check viberank directly if that view matters to you.",
   },
   {
-    question: "Why is burn rate not a skill metric?",
+    question: "My viberank spend is high. Will my SigRank Yield be high?",
     answer:
-      "Burn rate measures participation, not skill. An operator who re-sends the same context every turn and burns 50M input tokens will top a burn-rate leaderboard. An operator who compounds cached context and produces the same output with 5M tokens will rank lower on burn but higher on yield. Burning more tokens is the opposite of efficient operating. viberank celebrates the biggest burners; SigRank celebrates the most efficient operators. Fuel consumption is not lap time.",
+      "Not necessarily, and the two can move in opposite directions. Spend grows with every token you send, including repeated fresh input. Yield divides by fresh input twice, so a workflow that re-sends large context each turn can post a big spend and a modest Yield.",
   },
   {
-    question: "What does viberank not measure that SigRank does?",
+    question: "Does viberank's cost figure use the same inputs SigRank does?",
     answer:
-      "viberank reports total tokens burned and ranks by that single number. SigRank derives the cascade architecture from the same four pillars: Υ Yield (is signal compounding or burning?), compression ratio (output per input), SNR (signal density), Leverage (how much cached context amplifies your input), and Velocity (tokens per unit time). viberank tells you who burned the most; SigRank tells you who got the most signal per token spent. Burn rate rewards the operator who never stops typing; yield rewards the one who compounds.",
+      "Both start from local usage logs. viberank reads them through ccusage and reports cost and token totals. SigRank reads the four token pillars (input, output, cache-write, cache-read) and derives Leverage, Velocity, SNR, Yield, 10xDEV and Scale V from them.",
   },
   {
-    question: "Can I use both viberank and SigRank?",
+    question: "Will submitting to SigRank change my viberank rank?",
     answer:
-      "Yes. viberank gives you the gamified burn-rate competition and the vibe coding community. SigRank gives you the efficiency layer that burn rankings cannot provide. Run `npx sigrank enroll` (with a connect code from Settings) and then `npx sigrank submit` to publish your cascade score to the SigRank leaderboard, and keep your viberank profile for the burn crowd. The two are complementary, not mutually exclusive. The same local logs feed both.",
+      "No. The two services are independent. Submitting to one does not send anything to the other, and each keeps its own copy of what you submitted.",
   },
   {
-    question: "Which is better for finding the most skilled AI operators?",
+    question: "Is the SigRank field big enough to compare against viberank's?",
     answer:
-      "SigRank. Burn-rate leaderboards conflate activity with skill. An operator who burns 50M tokens re-sending the same context every turn will outrank one who burns 5M tokens but compounds cached context into high-yield output. Yield filters out that noise: it rewards the operator whose cascade is compounding, not the one whose burn rate is highest. If you want to find the best drivers, look at lap times, not fuel consumption.",
+      "No. viberank shows roughly 1.4K developers; the SigRank 30-day window held 7 operators when we checked on " +
+      AS_OF +
+      ". Percentiles on a field this small move a lot when one person joins. SigRank is a measurement of how you operate, not yet a large community.",
   },
 ];
+
+const hostLink = "text-gold underline underline-offset-2";
 
 export default function VsViberankPage() {
   return (
@@ -126,73 +111,74 @@ export default function VsViberankPage() {
           ]),
           faqPage(FAQS),
           comparisonArticle({
-            title: "SigRank vs viberank \u2014 Burn Rate vs Cascade Yield",
-            description: "viberank ranks developers by token burn for vibe coding. SigRank ranks by cascade yield efficiency. Burn rate is participation; cascade yield is skill.",
+            title: "SigRank vs viberank — Spend Ranking vs Efficiency Ranking",
+            description:
+              "viberank ranks by API-equivalent spend and token totals; SigRank ranks by Υ Yield, an efficiency measure.",
             path: "/vs/viberank",
           }),
         ]}
       />
 
       <WaveHero
-        eyebrow="\u25C8 SigRank vs viberank"
-        title="Burn Rate Is Participation. Yield Is Skill."
+        eyebrow="◈ SigRank vs viberank"
+        title="One Board Counts the Fuel. The Other Reads the Lap."
         subtitle={
           <>
-            viberank ranks developers by how much they burn. SigRank ranks by{" "}
-            <span className="text-gold">how efficiently they compound</span>.
-            Burn rate is participation; cascade yield is skill. Same data,
-            different question.
+            viberank ranks developers by what their usage would cost at API
+            prices. SigRank ranks{" "}
+            <span className="text-gold">how much each fresh token returns</span>.
+            You can sit on both.
           </>
         }
       />
 
-      {/* TL;DR */}
+      {/* What viberank is */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          The short version: viberank
+          What viberank is, as of {AS_OF}
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          <a
-            href="https://www.viberank.app"
-            target="_blank"
-            rel="noopener"
-            className="text-gold underline underline-offset-2"
-          >
-            viberank
+          <a href="https://www.viberank.app" target="_blank" rel="noopener" className={hostLink}>
+            viberank.app
           </a>{" "}
-          is the most complete leaderboard ecosystem in the category — v2 is
-          multi-tool (everything ccusage tracks: Claude Code, Codex, Gemini
-          CLI, Copilot, OpenCode), with GitHub-verified badges, a Spark→Supernova
-          tier ladder, per-tool boards, rich profiles with daily charts, and
-          an aggregate stats page. What it ranks is still token burn — how
-          many tokens you consumed across your sessions. That is a
-          participation metric, not a skill metric. An operator who re-sends
-          the same context every turn and burns 50M input tokens will top the
-          board. An operator who compounds cached context and produces the
-          same output with 5M tokens will rank lower.
+          is a public leaderboard of AI coding usage. Its homepage describes the
+          audience as developers ranked by API spend and token usage across
+          Claude Code, OpenAI Codex, Gemini CLI, Copilot and the other agents
+          that ccusage tracks. The header strip on the day we read it showed
+          about 1.4K developers, $24.8M tracked and 34.6T tokens burned. That is
+          a community about two hundred times the size of the SigRank field, and it is the
+          reason to be listed there if you want to see where your raw usage
+          stands against a crowd.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank takes the same token telemetry and asks a different question:
-          <strong className="text-text-primary"> is the cascade compounding or
-          burning?</strong> The headline metric, Υ Yield = cache_read × output /
-          input², rewards the operator who reuses cached context efficiently and
-          penalizes the one who burns fresh input without leverage. viberank
-          counts the fuel; SigRank measures the lap time. Both matter. Only one
-          tells you who is winning.
+          Mechanics, from the same page: you run{" "}
+          <span className="font-mono text-text-primary">npx viberank-cli</span>,
+          which reads local logs with ccusage and, per the site, keeps code and
+          prompts on your machine. Every tool is summed into one number, and a
+          per-tool filter is available. The board can be sorted by cost or by
+          tokens. Your best submission sets a spend tier, from Spark ($0+)
+          through Ember, Flame, Blaze, Inferno and Supernova up to Hypernova
+          ($250K+). Signing in with GitHub marks a row verified; unverified CLI
+          rows carry a <em>cli</em> badge. Its FAQ says submissions are checked
+          server-side for token math, cost-to-token ratio and date sanity.
+        </p>
+        <p className="font-sans text-sm leading-relaxed text-text-muted">
+          Sources: viberank.app homepage and FAQ, read {AS_OF}. Figures change
+          continuously; open the site for current values.
         </p>
       </section>
 
       {/* Comparison table */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Feature comparison
+          Side by side
         </h2>
         <div className="overflow-x-auto rounded-lg border border-bg-border bg-bg-surface">
           <table className="w-full border-collapse font-sans text-sm">
             <thead>
               <tr className="border-b border-bg-border bg-bg-elevated">
                 <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
-                  Feature
+                  Aspect
                 </th>
                 <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
                   viberank
@@ -204,17 +190,10 @@ export default function VsViberankPage() {
             </thead>
             <tbody>
               {COMPARE_ROWS.map((r) => (
-                <tr
-                  key={r.feature}
-                  className="border-b border-bg-border-subtle last:border-0"
-                >
+                <tr key={r.feature} className="border-b border-bg-border-subtle last:border-0">
                   <td className="px-4 py-2.5 text-text-primary">{r.feature}</td>
-                  <td className="px-4 py-2.5 text-text-secondary">
-                    {r.viberank}
-                  </td>
-                  <td className="px-4 py-2.5 font-medium text-gold">
-                    {r.sigrank}
-                  </td>
+                  <td className="px-4 py-2.5 text-text-secondary">{r.viberank}</td>
+                  <td className="px-4 py-2.5 font-medium text-gold">{r.sigrank}</td>
                 </tr>
               ))}
             </tbody>
@@ -222,92 +201,180 @@ export default function VsViberankPage() {
         </div>
       </section>
 
-      {/* Why burn rate isn't skill */}
+      {/* Worked example */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Why burn rate isn&apos;t a skill metric
+          Worked example: the biggest spender is not the best operator
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          viberank answers <em>&quot;who burned the most tokens?&quot;</em>{" "}
-          That is a participation contest, not a skill ranking. Two operators
-          can spend the same 50K input tokens and get wildly different outcomes.
-          One reuses cached context efficiently and produces 30K output tokens;
-          the other re-sends the same context every turn and produces 3K. Same
-          spend, ten-fold difference in signal. On a burn-rate leaderboard, they
-          tie. On a yield leaderboard, the gap is obvious.
+          Canon definitions: Leverage = cache_read / input. Velocity = output /
+          input (output per fresh input, not a rate over time). Υ Yield =
+          Leverage × Velocity. SNR = output / (output + input). The two
+          operators below are <strong className="text-text-primary">hypothetical</strong>,
+          invented to show the arithmetic.
         </p>
+        <div className="overflow-x-auto rounded-lg border border-bg-border bg-bg-surface">
+          <table className="w-full border-collapse font-sans text-sm">
+            <thead>
+              <tr className="border-b border-bg-border bg-bg-elevated">
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
+                  Hypothetical
+                </th>
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
+                  Operator A
+                </th>
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-gold">
+                  Operator B
+                </th>
+              </tr>
+            </thead>
+            <tbody className="text-text-secondary">
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Fresh input</td>
+                <td className="px-4 py-2.5">200M</td>
+                <td className="px-4 py-2.5">5M</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Output</td>
+                <td className="px-4 py-2.5">100M</td>
+                <td className="px-4 py-2.5">10M</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Cache-read</td>
+                <td className="px-4 py-2.5">2,000M</td>
+                <td className="px-4 py-2.5">500M</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Leverage</td>
+                <td className="px-4 py-2.5">10</td>
+                <td className="px-4 py-2.5">100</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Velocity</td>
+                <td className="px-4 py-2.5">0.5</td>
+                <td className="px-4 py-2.5">2</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">SNR</td>
+                <td className="px-4 py-2.5">0.33</td>
+                <td className="px-4 py-2.5">0.67</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2.5 text-text-primary">Υ Yield</td>
+                <td className="px-4 py-2.5">5</td>
+                <td className="px-4 py-2.5 font-medium text-gold">200</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank&apos;s headline metric,{" "}
-          <span className="font-mono text-gold">
-            Υ = cache_read × output / input²
-          </span>
-          , measures exactly that gap. It rewards the operator who compounds
-          cached context into output and penalizes the one who burns fresh input
-          without leverage. viberank gives you the total; SigRank tells you
-          whether the cascade it describes is{" "}
-          <em>compounding or burning</em>.
+          Operator A sends forty times the fresh input and moves roughly four
+          and a half times the total tokens, so any board sorted by volume or
+          spend puts A first. Operator B gets two output tokens for every fresh
+          input token and reuses a hundred cached tokens per fresh one. B&apos;s
+          Yield is forty times A&apos;s. Neither number is wrong; they answer
+          different questions.
+        </p>
+      </section>
+
+      {/* Real data */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-mono text-base font-bold text-text-primary">
+          The same effect on the real SigRank board
+        </h2>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          Read from the public{" "}
+          <Link href="/board/30d" className={hostLink}>
+            30-day board
+          </Link>{" "}
+          through the public analyst MCP on {AS_OF}: the rank-1 operator had
+          about 13.0B tokens across all four pillars and a Yield of about
+          141,155. The rank-5 claimed operator had about 54.1B tokens and a
+          Yield of about 177. The second has four times the raw volume and would
+          lead a volume board; on Yield it sits some 800 times lower. That is
+          one pair on a small board, an illustration, not a statistical result.
         </p>
         <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
           <p className="font-mono text-xs uppercase tracking-wide text-text-muted">
-            The four token pillars (both tools read these)
+            Field size, 30-day window, {AS_OF}
           </p>
           <ul className="mt-3 flex flex-col gap-1.5 font-sans text-sm text-text-secondary">
-            <li>
-              <strong className="text-text-primary">Input</strong>: tokens you
-              send to the model
-            </li>
-            <li>
-              <strong className="text-text-primary">Output</strong>: tokens the
-              model generates back
-            </li>
-            <li>
-              <strong className="text-text-primary">Cache-read</strong>: cached
-              tokens reused from prior context
-            </li>
-            <li>
-              <strong className="text-text-primary">Cache-write</strong>: new
-              tokens written to cache for future reuse
-            </li>
+            <li>7 operators in the public field (6 on the claimed-only view).</li>
+            <li>Median Yield about 3,037; lowest about 37; highest about 141,155.</li>
+            <li>Median Leverage about 809; median SNR about 0.79.</li>
           </ul>
+          <p className="mt-3 font-sans text-xs text-text-muted">
+            The board does not publish per-row verification state, so treat
+            these as self-reported snapshots.
+          </p>
         </div>
       </section>
 
-      {/* The upgrade path */}
+      {/* When to use which */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          From burn rate to yield
+          Use viberank when, use SigRank when
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
+            <p className="font-mono text-xs uppercase tracking-wide text-text-muted">
+              viberank fits
+            </p>
+            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-4 font-sans text-sm text-text-secondary">
+              <li>You want to see your raw spend against a large crowd.</li>
+              <li>You use several agents and want one summed total.</li>
+              <li>You enjoy tier ladders and shareable rank cards.</li>
+            </ul>
+          </div>
+          <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
+            <p className="font-mono text-xs uppercase tracking-wide text-gold">
+              SigRank fits
+            </p>
+            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-4 font-sans text-sm text-text-secondary">
+              <li>You want to know whether your context reuse is paying off.</li>
+              <li>You are tuning a workflow and need a ratio, not a total.</li>
+              <li>You want Leverage, Velocity and SNR broken out beside Yield.</li>
+            </ul>
+          </div>
+        </div>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          Yield has limits. It describes token-processing patterns, not model
+          quality, work quality or business outcomes, and a high value can come
+          from a workflow that mostly re-reads a big cache. Read it with
+          Velocity and SNR, not alone.
+        </p>
+      </section>
+
+      {/* Setup */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-mono text-base font-bold text-text-primary">
+          Already on viberank? Add SigRank in four commands
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          If you already run viberank, you have the token counts. SigRank reads
-          the same telemetry and adds the scoring layer burn rankings never had:
+          Nothing to uninstall. Create a connect code from Settings after
+          signing in at signalaf.com, then:
         </p>
         <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
           <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-text-secondary">
-            {`npm install -g sigrank
-sigrank enroll      # link this device (connect code from Settings)
-sigrank submit --dry-run  # inspect payload; nothing sent
-sigrank submit      # reads logs, scores, signs, publishes`}
+            {`npx sigrank                    # inspect local usage in the terminal
+npx sigrank enroll             # bind this device with your connect code
+npx sigrank submit --dry-run   # see the payload; nothing is sent
+npx sigrank submit             # publish a signed snapshot`}
           </pre>
         </div>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Prefer to inspect before you submit? Run{" "}
-          <span className="font-mono text-text-primary">
-            npx sigrank submit --dry-run
-          </span>{" "}
-          to see your scored payload locally, or paste your token counts into
-          the{" "}
-          <Link href="/score" className="text-gold underline underline-offset-2">
+          No account yet? The{" "}
+          <Link href="/score" className={hostLink}>
             /score calculator
           </Link>{" "}
-          to compute your Υ Yield, class tier, and compression ratio instantly,
-          no account, no submission, just the numbers.
+          takes pasted token counts and returns Yield without a submission.
         </p>
       </section>
 
       {/* FAQ */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Frequently asked questions
+          viberank and SigRank: questions
         </h2>
         <dl className="flex flex-col gap-5">
           {FAQS.map((f) => (
@@ -321,55 +388,34 @@ sigrank submit      # reads logs, scores, signs, publishes`}
         </dl>
       </section>
 
-      {/* CTA */}
-      <section className="flex flex-col gap-3 rounded-lg border border-bg-border bg-bg-surface p-6">
-        <h2 className="font-mono text-base font-bold text-text-primary">
-          Ready to see your yield?
-        </h2>
-        <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Keep your viberank profile for the burn crowd. Add the efficiency
-          layer that burn rankings cannot provide. Install SigRank and submit
-          your first signed snapshot in under a minute.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/score"
-            className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
-          >
-            Calculate your Υ Yield
-          </Link>
-          <Link
-            href="/board/all"
-            className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
-          >
-            See the leaderboard
-          </Link>
-        </div>
+      <section className="flex flex-wrap gap-3">
+        <Link
+          href="/score"
+          className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
+        >
+          Calculate your Υ Yield
+        </Link>
+        <Link
+          href="/board/all"
+          className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
+        >
+          See the leaderboard
+        </Link>
       </section>
 
-      {/* ── Cross-links ── */}
       <section className="mt-4 border-t border-bg-border-subtle pt-6">
         <p className="font-sans text-sm text-text-muted">
           Related:{" "}
-          <Link
-            href="/alternatives/ccusage-alternatives"
-            className="text-gold underline underline-offset-2"
-          >
+          <Link href="/vs/ccgather" className={hostLink}>
+            SigRank vs ccgather
+          </Link>
+          {" · "}
+          <Link href="/alternatives/ccusage-alternatives" className={hostLink}>
             ccusage Alternatives
           </Link>
-          {" \u00B7 "}
-          <Link
-            href="/tools/yield-calculator"
-            className="text-gold underline underline-offset-2"
-          >
+          {" · "}
+          <Link href="/tools/yield-calculator" className={hostLink}>
             Yield Calculator
-          </Link>
-          {" \u00B7 "}
-          <Link
-            href="/wiki/local-agent"
-            className="text-gold underline underline-offset-2"
-          >
-            The Local Agent (MCP)
           </Link>
         </p>
       </section>

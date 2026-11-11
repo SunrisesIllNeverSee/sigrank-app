@@ -1,11 +1,13 @@
 /**
- * app/vs/ccgather/page.tsx — "SigRank vs ccgather" SEO comparison page.
+ * app/vs/ccgather/page.tsx — "SigRank vs ccgather".
  *
- * Angle: ccgather ranks Claude Code users by usage stats. SigRank ranks operators
- * by yield across 15+ platforms. Claude Code only is not the whole field.
+ * ccgather is an open-source, Claude Code-only leaderboard with country
+ * leagues and a community layer; it ranks by token and cost totals and says
+ * itself that token usage is not a skill measure. SigRank ranks by Υ Yield.
+ * Competitor facts: ccgather.com and github.com/DHxWhy/CCgather, read
+ * 2026-11-11. SigRank numbers: public board via analyst MCP, same day.
  *
- * RSC only — no client JS. Uses withOG(), JsonLd (breadcrumb + faqPage),
- * WaveHero, and a styled comparison table matching the repo's table conventions.
+ * RSC only — no client JS. Metric names follow lib/identity/canon-ids.ts.
  */
 
 import type { Metadata } from "next";
@@ -15,93 +17,89 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
 
+const AS_OF = "11 November 2026";
+
 export const metadata: Metadata = withOG({
-  title: "SigRank vs ccgather",
+  title: "SigRank vs ccgather — Claude Code Community Board vs Yield Board",
   description:
-    "ccgather ranks Claude Code users by usage stats. SigRank ranks operators by cascade yield across 15+ platforms. Claude Code only is not the whole field.",
+    "ccgather is an open-source Claude Code leaderboard with country leagues and levels; SigRank ranks operators by Υ Yield. What each measures, a worked example, and how to join both.",
   path: "/vs/ccgather",
 });
 
 const COMPARE_ROWS: { feature: string; ccgather: string; sigrank: string }[] = [
   {
-    feature: "What it ranks",
-    ccgather: "Claude Code usage stats",
-    sigrank: "Operator cascade yield (Υ = cache_read × output / input²)",
+    feature: "What the board orders by",
+    ccgather: "Token and cost totals for Claude Code usage",
+    sigrank: "Υ Yield, published with Leverage, Velocity, SNR, 10xDEV and Scale V",
   },
   {
-    feature: "Platform coverage",
-    ccgather: "Claude Code only",
-    sigrank: "Claude Code, Cursor, Copilot, Gemini, 15+ platforms",
+    feature: "Scope",
+    ccgather: "Claude Code (its README and homepage)",
+    sigrank: "Token pillars from local logs; platform shown per row",
   },
   {
-    feature: "Cascade efficiency score (Υ Yield)",
-    ccgather: "No",
-    sigrank: "Yes",
+    feature: "Grouping",
+    ccgather: "Global board plus country leagues; 7D, 30D and All views",
+    sigrank: "7d, 30d, 90d and all-time windows; no country league",
   },
   {
-    feature: "Compression ratio + SNR + Leverage + Velocity",
-    ccgather: "No (usage stats)",
-    sigrank: "Yes (derived metrics)",
+    feature: "Progression",
+    ccgather: "10 levels (Rookie to Immortal) and 27 badges",
+    sigrank: "Class tiers and computed archetypes",
   },
   {
-    feature: "Class tier (IGNITER to ARCH+)",
-    ccgather: "No",
-    sigrank: "Yes",
+    feature: "Community features",
+    ccgather: "Multilingual posts with AI translation, 3D globe, activity heatmap, PWA push",
+    sigrank: "Operator profiles and head-to-head compare",
   },
   {
-    feature: "Operator profiles + head-to-head compare",
-    ccgather: "Partial (leaderboard profiles)",
-    sigrank: "Yes",
+    feature: "Licence",
+    ccgather: "Apache 2.0, source on GitHub",
+    sigrank: "Public app source; see the repository for terms",
   },
   {
-    feature: "MCP server for AI-agent integration",
-    ccgather: "No",
-    sigrank: "Yes",
+    feature: "Sign-up and sync",
+    ccgather: "GitHub sign-in, npx ccgather, optional daily auto-submit",
+    sigrank: "Connect code from Settings, npx sigrank enroll, npx sigrank submit",
   },
   {
-    feature: "ed25519-signed snapshot submission",
-    ccgather: "No",
-    sigrank: "Yes",
-  },
-  {
-    feature: "Bundled tools (tokscale, token-dashboard)",
-    ccgather: "No",
-    sigrank: "Yes",
-  },
-  {
-    feature: "Privacy-preserving (token counts only)",
-    ccgather: "Yes",
-    sigrank: "Yes",
+    feature: "Stated view of token totals",
+    ccgather: "“Token usage is NOT a measure of skill” (its README)",
+    sigrank: "Totals are context; Yield is the ranking measure",
   },
 ];
 
 const FAQS: { question: string; answer: string }[] = [
   {
-    question: "Is SigRank a ccgather alternative?",
+    question: "Do ccgather and SigRank disagree about token counts?",
     answer:
-      "They overlap on having a leaderboard but diverge on scope and scoring. ccgather ranks Claude Code users by usage stats — how much you used Claude Code. SigRank ranks operators by cascade yield across 15+ platforms. If you want a Claude Code-only usage leaderboard, ccgather is that. If you want to know who is the most efficient AI operator across every platform, SigRank answers that. You can run both — they read the same Claude Code logs.",
+      "Not on the philosophy. ccgather's README says token usage is not a measure of skill and frames the number as exploration and passion. SigRank agrees that a total says little about skill, and adds a ratio-based measure so the efficiency question has an answer too.",
   },
   {
-    question: "Why is Claude Code-only not enough?",
+    question: "I use Claude Code only. Is there any reason to add SigRank?",
     answer:
-      "Most operators don't use just one tool. They drive Claude Code for some tasks, Cursor for others, Copilot for others. A Claude Code-only leaderboard misses everyone who isn't on Claude Code and can't compare operators across platforms. SigRank is platform-neutral: it reads telemetry from Claude Code, Cursor, Copilot, Gemini, and 15+ other tools, scores the cascade yield, and ranks every operator on the same scale. One tool is not the whole field.",
+      "Yes, if you want to know how well your cached context is being reused. ccgather will tell you how much you used and where you stand in your country; Yield, Leverage and Velocity tell you what each fresh input token bought.",
   },
   {
-    question: "What does ccgather not measure that SigRank does?",
+    question: "Does SigRank have country leagues or a community feed?",
     answer:
-      "ccgather reports Claude Code usage stats and ranks by them. SigRank reads the same four token pillars and derives the cascade architecture: Υ Yield (is signal compounding or burning?), compression ratio (output per input), SNR (signal density), Leverage (how much cached context amplifies your input), and Velocity (tokens per unit time). ccgather tells you who used Claude Code the most; SigRank tells you who is the most efficient operator across every platform.",
+      "No. SigRank has no country grouping and no translated community posts. If belonging to a national league or a multilingual community matters to you, ccgather offers that and SigRank does not.",
   },
   {
-    question: "Can I use both ccgather and SigRank?",
+    question: "Claude Code keeps only about 30 days of local logs. Does that matter?",
     answer:
-      "Yes. ccgather gives you the Claude Code usage leaderboard. SigRank gives you the cross-platform yield ranking. Run `npx sigrank enroll` (with a connect code from Settings) and then `npx sigrank submit` to publish your cascade score to the SigRank leaderboard, and keep ccgather for the Claude Code crowd. The two are complementary, not mutually exclusive. The same local logs feed both.",
+      "ccgather's README states Claude Code keeps roughly 30 days of local data and recommends submitting about once a day, with an auto-submit option. The same applies to any tool reading those logs, so submit before older days expire. SigRank's CLI can be run on whatever schedule you choose.",
   },
   {
-    question: "Which is better for comparing operators across platforms?",
+    question: "How big is the SigRank field compared with ccgather's?",
     answer:
-      "SigRank. ccgather can only compare operators who use Claude Code. SigRank compares operators across Claude Code, Cursor, Copilot, Gemini, and 15+ other platforms on the same yield scale. If you want to know who is the best AI operator — not just the best Claude Code user — you need a platform-neutral ranking. ccgather is Claude Code only; SigRank is the whole field.",
+      "Small. The ccgather homepage advertises users in 40+ countries; the SigRank public 30-day window held 7 operators when we read it on " +
+      AS_OF +
+      ". Treat SigRank percentiles as indicative until the field grows.",
   },
 ];
+
+const hostLink = "text-gold underline underline-offset-2";
 
 export default function VsCcgatherPage() {
   return (
@@ -114,61 +112,100 @@ export default function VsCcgatherPage() {
           ]),
           faqPage(FAQS),
           comparisonArticle({
-            title: "SigRank vs ccgather \u2014 Claude Code Leaderboard vs Cross-Platform Ranking",
-            description: "ccgather ranks Claude Code users by usage stats. SigRank ranks operators by cascade yield across 15+ platforms. Claude Code only is not the whole field.",
+            title: "SigRank vs ccgather — Claude Code Community Board vs Yield Board",
+            description:
+              "ccgather is an open-source Claude Code leaderboard with country leagues and levels; SigRank ranks operators by Υ Yield.",
             path: "/vs/ccgather",
           }),
         ]}
       />
 
       <WaveHero
-        eyebrow="\u25C8 SigRank vs ccgather"
-        title="Claude Code Only Isn't the Whole Field."
+        eyebrow="◈ SigRank vs ccgather"
+        title="A Place to Gather, and a Ratio to Read"
         subtitle={
           <>
-            ccgather ranks Claude Code users by usage stats. SigRank ranks
-            operators by <span className="text-gold">cascade yield across 15+
-            platforms</span>. One tool is not the whole field.
+            ccgather is a free, open-source home for Claude Code users, with
+            country leagues and a community. SigRank is a{" "}
+            <span className="text-gold">measurement of operator efficiency</span>.
+            They ask different things, and neither replaces the other.
           </>
         }
       />
 
-      {/* TL;DR */}
+      {/* What ccgather is */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          The short version: ccgather
+          What ccgather is, as of {AS_OF}
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          ccgather is a leaderboard for Claude Code users. It gathers usage
-          stats — how much you used Claude Code — and ranks users by them. It
-          does its job: it <em>ranks the Claude Code crowd</em>. But most
-          operators don&apos;t use just one tool. They drive Claude Code for
-          some tasks, Cursor for others, Copilot for others. A Claude Code-only
-          leaderboard misses everyone who isn&apos;t on Claude Code and
-          can&apos;t compare operators across platforms.
+          <a href="https://ccgather.com" target="_blank" rel="noopener" className={hostLink}>
+            ccgather.com
+          </a>{" "}
+          describes itself as a free, open-source Claude Code leaderboard and
+          community, built as a solo side project by a non-developer in South
+          Korea. Its{" "}
+          <a
+            href="https://github.com/DHxWhy/CCgather"
+            target="_blank"
+            rel="noopener"
+            className={hostLink}
+          >
+            GitHub repository
+          </a>{" "}
+          is Apache 2.0 and shows commits within weeks of our reading, so it is
+          actively maintained. It launched on Product Hunt on 2 February 2026.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank is platform-neutral. It reads telemetry from Claude Code,
-          Cursor, Copilot, Gemini, and 15+ other tools, scores the cascade
-          yield, and ranks every operator on the same scale. The headline
-          metric, Υ Yield = cache_read × output / input², rewards the operator
-          who reuses cached context efficiently — no matter which tool they
-          drove. ccgather ranks the Claude Code crowd; SigRank ranks the whole
-          field.
+          The board ranks users by tokens and cost, globally or within a
+          country, over 7-day, 30-day or all-time views. Around that sit ten
+          levels from Rookie to Immortal, 27 badges, a 3D globe, a GitHub-style
+          activity heatmap, community posts with automatic translation, and a
+          PWA with push notifications. You sign in with GitHub, run{" "}
+          <span className="font-mono text-text-primary">npx ccgather</span>, and
+          usage syncs; an <span className="font-mono text-text-primary">autosubmit</span>{" "}
+          mode schedules a daily submission. Its README also explains why it
+          exists: Claude Code keeps only about 30 days of local history, and
+          the author wanted a durable record and a community around it.
+        </p>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          We did not verify the live user counts: the homepage counters were
+          animating from zero when we fetched it, and its demo leaderboard uses
+          placeholder names. The page advertises users in 40+ countries.
+        </p>
+        <p className="font-sans text-sm leading-relaxed text-text-muted">
+          Sources: ccgather.com homepage and the DHxWhy/CCgather README, read{" "}
+          {AS_OF}.
+        </p>
+      </section>
+
+      {/* Where we agree */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-mono text-base font-bold text-text-primary">
+          Where the two projects already agree
+        </h2>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          The ccgather README is direct about its own number: token usage is{" "}
+          <em>not</em> a measure of skill, since more tokens can mean more
+          attempts and more exploration. That is a fair reading, and it is the
+          premise SigRank starts from. A board ordered by totals shows how much
+          you did. It cannot show whether the work compounded. SigRank exists
+          to fill that gap with ratios drawn from the same four logged
+          quantities: input, output, cache-write and cache-read.
         </p>
       </section>
 
       {/* Comparison table */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Feature comparison
+          Comparison at a glance
         </h2>
         <div className="overflow-x-auto rounded-lg border border-bg-border bg-bg-surface">
           <table className="w-full border-collapse font-sans text-sm">
             <thead>
               <tr className="border-b border-bg-border bg-bg-elevated">
                 <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
-                  Feature
+                  Aspect
                 </th>
                 <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
                   ccgather
@@ -180,17 +217,10 @@ export default function VsCcgatherPage() {
             </thead>
             <tbody>
               {COMPARE_ROWS.map((r) => (
-                <tr
-                  key={r.feature}
-                  className="border-b border-bg-border-subtle last:border-0"
-                >
+                <tr key={r.feature} className="border-b border-bg-border-subtle last:border-0">
                   <td className="px-4 py-2.5 text-text-primary">{r.feature}</td>
-                  <td className="px-4 py-2.5 text-text-secondary">
-                    {r.ccgather}
-                  </td>
-                  <td className="px-4 py-2.5 font-medium text-gold">
-                    {r.sigrank}
-                  </td>
+                  <td className="px-4 py-2.5 text-text-secondary">{r.ccgather}</td>
+                  <td className="px-4 py-2.5 font-medium text-gold">{r.sigrank}</td>
                 </tr>
               ))}
             </tbody>
@@ -198,92 +228,161 @@ export default function VsCcgatherPage() {
         </div>
       </section>
 
-      {/* Why one tool isn't the whole field */}
+      {/* Worked example */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Why one tool isn&apos;t the whole field
+          Worked example: two Claude Code habits, one total
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          ccgather answers <em>&quot;who used Claude Code the most?&quot;</em>
-          {" "}That&apos;s a useful question, but it&apos;s not the whole
-          question. Most operators don&apos;t use just one tool. They drive
-          Claude Code for some tasks, Cursor for others, Copilot for others. A
-          Claude Code-only leaderboard can&apos;t compare an operator who uses
-          Cursor 80% of the time with one who uses Claude Code 80% of the time.
-          It can&apos;t see the operator who is most efficient across all
-          platforms.
+          Two <strong className="text-text-primary">hypothetical</strong> users each
+          log exactly 1,000M tokens over thirty days, so a total-ordered board
+          ranks them level. Canon: Leverage = cache_read / input; Velocity =
+          output / input (output per fresh input, not speed); Υ Yield =
+          Leverage × Velocity; SNR = output / (output + input).
         </p>
-        <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank&apos;s headline metric,{" "}
-          <span className="font-mono text-gold">
-            Υ = cache_read × output / input²
-          </span>
-          , is platform-neutral. It reads the same four token pillars from
-          every supported tool and scores the cascade yield on the same scale.
-          ccgather ranks the Claude Code crowd; SigRank ranks the whole field.
-        </p>
-        <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wide text-text-muted">
-            The four token pillars (both tools read these from Claude Code)
-          </p>
-          <ul className="mt-3 flex flex-col gap-1.5 font-sans text-sm text-text-secondary">
-            <li>
-              <strong className="text-text-primary">Input</strong>: tokens you
-              send to the model
-            </li>
-            <li>
-              <strong className="text-text-primary">Output</strong>: tokens the
-              model generates back
-            </li>
-            <li>
-              <strong className="text-text-primary">Cache-read</strong>: cached
-              tokens reused from prior context
-            </li>
-            <li>
-              <strong className="text-text-primary">Cache-write</strong>: new
-              tokens written to cache for future reuse
-            </li>
-          </ul>
+        <div className="overflow-x-auto rounded-lg border border-bg-border bg-bg-surface">
+          <table className="w-full border-collapse font-sans text-sm">
+            <thead>
+              <tr className="border-b border-bg-border bg-bg-elevated">
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
+                  Hypothetical, tokens in millions
+                </th>
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-text-muted">
+                  Sprinter
+                </th>
+                <th className="px-4 py-3 text-left font-mono text-xs uppercase tracking-wide text-gold">
+                  Builder
+                </th>
+              </tr>
+            </thead>
+            <tbody className="text-text-secondary">
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Input / output</td>
+                <td className="px-4 py-2.5">300 / 100</td>
+                <td className="px-4 py-2.5">10 / 40</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Cache-write / cache-read</td>
+                <td className="px-4 py-2.5">100 / 500</td>
+                <td className="px-4 py-2.5">50 / 900</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Total</td>
+                <td className="px-4 py-2.5">1,000</td>
+                <td className="px-4 py-2.5">1,000</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Leverage</td>
+                <td className="px-4 py-2.5">1.67</td>
+                <td className="px-4 py-2.5">90</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">Velocity</td>
+                <td className="px-4 py-2.5">0.33</td>
+                <td className="px-4 py-2.5">4</td>
+              </tr>
+              <tr className="border-b border-bg-border-subtle">
+                <td className="px-4 py-2.5 text-text-primary">SNR</td>
+                <td className="px-4 py-2.5">0.25</td>
+                <td className="px-4 py-2.5">0.80</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2.5 text-text-primary">Υ Yield</td>
+                <td className="px-4 py-2.5">0.56</td>
+                <td className="px-4 py-2.5 font-medium text-gold">360</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          Same total, same tool, different shape. The Sprinter keeps feeding
+          the model fresh input and gets one output token for every three in.
+          The Builder sends a tenth as much fresh input, reuses a large cache and
+          gets four out for every one in. A total-based league sees a tie; Yield
+          separates them by a factor of several hundred. That gap is what
+          ccgather&apos;s own README says a token count cannot tell you.
+        </p>
       </section>
 
-      {/* The upgrade path */}
+      {/* Real data */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          From Claude Code to the whole field
+          What the live SigRank board looks like
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          If you already run ccgather, you have the Claude Code stats. SigRank
-          reads the same telemetry and adds the cross-platform scoring layer
-          Claude Code-only leaderboards never had:
+          Retrieved from the public{" "}
+          <Link href="/board/30d" className={hostLink}>
+            30-day board
+          </Link>{" "}
+          on {AS_OF} via the public analyst MCP. The field is small: 7 operators
+          in the public view, 6 on the claimed-only view. Among the 7, Yield
+          runs from about 37 (lowest) through a median near 3,037 to about
+          141,155 (highest), and median SNR is about 0.79. A spread that wide on
+          so few operators says the measure separates workflows; it does not
+          yet say anything about the wider population of Claude Code users.
+          The board does not publish per-row verification, so read rows as
+          self-reported snapshots.
+        </p>
+      </section>
+
+      {/* When to use which */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-mono text-base font-bold text-text-primary">
+          Pick by what you are after
+        </h2>
+        <ul className="flex flex-col gap-2 font-sans text-sm leading-relaxed text-text-secondary">
+          <li>
+            <strong className="text-text-primary">Use ccgather</strong> for a
+            durable log of Claude Code usage, a country league, levels and
+            badges, a community in your language, or a codebase you can read
+            and fork.
+          </li>
+          <li>
+            <strong className="text-text-primary">Use SigRank</strong> to see how
+            efficiently your fresh input turns into output and reuse, to compare
+            workflows by ratio, or to track Yield across 7, 30 and 90 days.
+          </li>
+          <li>
+            <strong className="text-text-primary">Use both</strong> if you want
+            the community and the ratio: they read the same kind of local
+            logs and do not interfere.
+          </li>
+        </ul>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          Keep Yield in proportion. It describes token-processing patterns, not
+          model quality or the value of what you shipped.
+        </p>
+      </section>
+
+      {/* Setup */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-mono text-base font-bold text-text-primary">
+          Using ccgather already? Enrol in SigRank next to it
+        </h2>
+        <p className="font-sans text-sm leading-relaxed text-text-secondary">
+          Keep your ccgather daily auto-submit as it is. Sign in at
+          signalaf.com, create a connect code in Settings, and run:
         </p>
         <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
           <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-text-secondary">
-            {`npm install -g sigrank
-sigrank enroll      # link this device (connect code from Settings)
-sigrank submit --dry-run  # inspect payload; nothing sent
-sigrank submit      # reads logs, scores, signs, publishes`}
+            {`npx sigrank enroll             # bind this device
+npx sigrank submit --dry-run   # inspect the payload first
+npx sigrank submit             # publish a signed snapshot`}
           </pre>
         </div>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Prefer to inspect before you submit? Run{" "}
-          <span className="font-mono text-text-primary">
-            npx sigrank submit --dry-run
-          </span>{" "}
-          to see your scored payload locally, or paste your token counts into
-          the{" "}
-          <Link href="/score" className="text-gold underline underline-offset-2">
+          Want the numbers before enrolling? Paste your token counts into the{" "}
+          <Link href="/score" className={hostLink}>
             /score calculator
-          </Link>{" "}
-          to compute your Υ Yield, class tier, and compression ratio instantly,
-          no account, no submission, just the numbers.
+          </Link>
+          .
         </p>
       </section>
 
       {/* FAQ */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Frequently asked questions
+          ccgather and SigRank: questions
         </h2>
         <dl className="flex flex-col gap-5">
           {FAQS.map((f) => (
@@ -297,56 +396,34 @@ sigrank submit      # reads logs, scores, signs, publishes`}
         </dl>
       </section>
 
-      {/* CTA */}
-      <section className="flex flex-col gap-3 rounded-lg border border-bg-border bg-bg-surface p-6">
-        <h2 className="font-mono text-base font-bold text-text-primary">
-          Ready to see your yield?
-        </h2>
-        <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Keep your Claude Code leaderboard for the ccgather crowd. Add the
-          cross-platform yield ranking that Claude Code-only leaderboards cannot
-          provide. Install SigRank and submit your first signed snapshot in
-          under a minute.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/score"
-            className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
-          >
-            Calculate your Υ Yield
-          </Link>
-          <Link
-            href="/board/all"
-            className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
-          >
-            See the leaderboard
-          </Link>
-        </div>
+      <section className="flex flex-wrap gap-3">
+        <Link
+          href="/score"
+          className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
+        >
+          Calculate your Υ Yield
+        </Link>
+        <Link
+          href="/board/all"
+          className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
+        >
+          See the leaderboard
+        </Link>
       </section>
 
-      {/* ── Cross-links ── */}
       <section className="mt-4 border-t border-bg-border-subtle pt-6">
         <p className="font-sans text-sm text-text-muted">
           Related:{" "}
-          <Link
-            href="/alternatives/ccusage-alternatives"
-            className="text-gold underline underline-offset-2"
-          >
+          <Link href="/vs/viberank" className={hostLink}>
+            SigRank vs viberank
+          </Link>
+          {" · "}
+          <Link href="/alternatives/ccusage-alternatives" className={hostLink}>
             ccusage Alternatives
           </Link>
-          {" \u00B7 "}
-          <Link
-            href="/tools/yield-calculator"
-            className="text-gold underline underline-offset-2"
-          >
+          {" · "}
+          <Link href="/tools/yield-calculator" className={hostLink}>
             Yield Calculator
-          </Link>
-          {" \u00B7 "}
-          <Link
-            href="/wiki/local-agent"
-            className="text-gold underline underline-offset-2"
-          >
-            The Local Agent (MCP)
           </Link>
         </p>
       </section>
