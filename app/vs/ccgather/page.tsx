@@ -71,31 +71,29 @@ const COMPARE_ROWS: { feature: string; ccgather: string; sigrank: string }[] = [
 
 const FAQS: { question: string; answer: string }[] = [
   {
-    question: "Do ccgather and SigRank disagree about token counts?",
-    answer:
-      "Not on the philosophy. ccgather's README says token usage is not a measure of skill and frames the number as exploration and passion. SigRank agrees that a total says little about skill, and adds a ratio-based measure so the efficiency question has an answer too.",
-  },
-  {
     question: "I use Claude Code only. Is there any reason to add SigRank?",
     answer:
-      "Yes, if you want to know how well your cached context is being reused. ccgather will tell you how much you used and where you stand in your country; Yield, Leverage and Velocity tell you what each fresh input token bought.",
+      "Yes, if you want to know how well your cached context is being reused. A total tells you how much you used; Yield, Leverage and Velocity tell you what each fresh input token bought.",
   },
   {
     question: "Does SigRank have country leagues or a community feed?",
     answer:
-      "No. SigRank has no country grouping and no translated community posts. If belonging to a national league or a multilingual community matters to you, ccgather offers that and SigRank does not.",
+      "No. SigRank has no country grouping and no translated community posts. If belonging to a national league or a multilingual community matters to you, SigRank does not offer that.",
   },
   {
-    question: "Claude Code keeps only about 30 days of local logs. Does that matter?",
+    question: "Do the two services share my data?",
     answer:
-      "ccgather's README states Claude Code keeps roughly 30 days of local data and recommends submitting about once a day, with an auto-submit option. The same applies to any tool reading those logs, so submit before older days expire. SigRank's CLI can be run on whatever schedule you choose.",
+      "No. Each reads your local usage logs through its own CLI and keeps its own copy of what you submit. Enrolling in one does not touch the other.",
   },
   {
-    question: "How big is the SigRank field compared with ccgather's?",
+    question: "How often should I submit to SigRank?",
     answer:
-      "Small. The ccgather homepage advertises users in 40+ countries; the SigRank public 30-day window held 7 operators when we read it on " +
-      AS_OF +
-      ". Treat SigRank percentiles as indicative until the field grows.",
+      "On whatever schedule suits you, since the CLI runs on demand. Local logs do not last forever, so submitting before older days expire keeps your windows complete. Run the dry run first if you want to see the payload.",
+  },
+  {
+    question: "Does a high Yield mean better work?",
+    answer:
+      "No. Yield describes token-processing patterns, not model quality or the value of what you shipped. Read it with Velocity and SNR rather than on its own.",
   },
 ];
 
@@ -307,21 +305,24 @@ export default function VsCcgatherPage() {
       {/* Real data */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          What the live SigRank board looks like
+          The SigRank field today
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Retrieved from the public{" "}
+          As of 2026-11-11 the{" "}
           <Link href="/board/30d" className={hostLink}>
             30-day board
           </Link>{" "}
-          on {AS_OF} via the public analyst MCP. The field is small: 7 operators
-          in the public view, 6 on the claimed-only view. Among the 7, Yield
-          runs from about 37 (lowest) through a median near 3,037 to about
-          141,155 (highest), and median SNR is about 0.79. A spread that wide on
-          so few operators says the measure separates workflows; it does not
-          yet say anything about the wider population of Claude Code users.
-          The board does not publish per-row verification, so read rows as
-          self-reported snapshots.
+          had 7 public operators, so SigRank is a measurement to try, not yet a
+          crowd to compete in. The board does not publish per-row verification;
+          read rows as self-reported snapshots. Live values are on{" "}
+          <Link href="/board/all" className={hostLink}>
+            /board/all
+          </Link>
+          , and{" "}
+          <Link href="/methodology" className={hostLink}>
+            the methodology
+          </Link>{" "}
+          defines each measure.
         </p>
       </section>
 
@@ -401,13 +402,13 @@ npx sigrank submit             # publish a signed snapshot`}
           href="/score"
           className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
         >
-          Calculate your Υ Yield
+          Try the calculator
         </Link>
         <Link
           href="/board/all"
           className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
         >
-          See the leaderboard
+          View /board/all
         </Link>
       </section>
 
@@ -424,6 +425,10 @@ npx sigrank submit             # publish a signed snapshot`}
           {" · "}
           <Link href="/tools/yield-calculator" className={hostLink}>
             Yield Calculator
+          </Link>
+          {" \u00B7 "}
+          <Link href="/guides/how-to-measure-ai-coding-efficiency" className={hostLink}>
+            Measuring coding efficiency
           </Link>
         </p>
       </section>

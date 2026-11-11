@@ -138,6 +138,18 @@ test("googlebot noindex covers every /vs/[x] page except the two rebuilt ones, a
   assert.equal(isGoogleOnlyNoindex("/vs"), false);
 });
 
+test("rebuilt /vs/viberank and /vs/ccgather are Google-indexable and sitemap-promoted; other /vs pages stay googlebot-noindex", () => {
+  for (const p of ["/vs/viberank", "/vs/ccgather"]) {
+    assert.equal(googleOnlyRobots(p), undefined, p);
+    assert.equal(isSitemapPromoted(p), true, p);
+  }
+  assert.deepEqual(googleOnlyRobots("/vs/tokenmaxxer"), {
+    index: true,
+    follow: true,
+    googleBot: { index: false, follow: true },
+  });
+});
+
 test("googlebot noindex covers /alternatives/[x] except the two kept pages", () => {
   const alts = childRoutes("alternatives");
   for (const k of KEEP_ALTERNATIVES) assert.ok(alts.includes(k), `${k} should exist`);

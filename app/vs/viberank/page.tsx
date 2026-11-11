@@ -64,25 +64,20 @@ const COMPARE_ROWS: { feature: string; viberank: string; sigrank: string }[] = [
   {
     feature: "Community size",
     viberank: "About 1.4K developers listed on its homepage",
-    sigrank: "A small field: 7 operators in the 30-day window (see below)",
+    sigrank: "A small field; the live count is on the board",
   },
 ];
 
 const FAQS: { question: string; answer: string }[] = [
-  {
-    question: "Does viberank rank by efficiency?",
-    answer:
-      "Its homepage lists three sort options: Cost, Tokens and Efficiency. The default view and its tier ladder are spend based, and its page does not define the Efficiency sort, so this comparison does not assume what it computes. Check viberank directly if that view matters to you.",
-  },
   {
     question: "My viberank spend is high. Will my SigRank Yield be high?",
     answer:
       "Not necessarily, and the two can move in opposite directions. Spend grows with every token you send, including repeated fresh input. Yield divides by fresh input twice, so a workflow that re-sends large context each turn can post a big spend and a modest Yield.",
   },
   {
-    question: "Does viberank's cost figure use the same inputs SigRank does?",
+    question: "Which inputs does SigRank use that a spend board does not?",
     answer:
-      "Both start from local usage logs. viberank reads them through ccusage and reports cost and token totals. SigRank reads the four token pillars (input, output, cache-write, cache-read) and derives Leverage, Velocity, SNR, Yield, 10xDEV and Scale V from them.",
+      "Both start from local usage logs. SigRank reads the four token pillars (input, output, cache-write, cache-read) and derives Leverage, Velocity, SNR, Yield, 10xDEV and Scale V from them, so cache reuse shows up as its own number instead of being folded into a cost total.",
   },
   {
     question: "Will submitting to SigRank change my viberank rank?",
@@ -90,11 +85,14 @@ const FAQS: { question: string; answer: string }[] = [
       "No. The two services are independent. Submitting to one does not send anything to the other, and each keeps its own copy of what you submitted.",
   },
   {
-    question: "Is the SigRank field big enough to compare against viberank's?",
+    question: "Is a high Yield always good?",
     answer:
-      "No. viberank shows roughly 1.4K developers; the SigRank 30-day window held 7 operators when we checked on " +
-      AS_OF +
-      ". Percentiles on a field this small move a lot when one person joins. SigRank is a measurement of how you operate, not yet a large community.",
+      "No. Yield describes token-processing patterns, not model quality or the value of what you shipped. A workflow that mostly re-reads a large cache can post a high Yield, so read it alongside Velocity and SNR.",
+  },
+  {
+    question: "Can I try the numbers before enrolling?",
+    answer:
+      "Yes. The yield calculator takes token counts you paste in and returns Leverage, Velocity, SNR and Yield without creating an account or sending anything.",
   },
 ];
 
@@ -145,9 +143,7 @@ export default function VsViberankPage() {
           audience as developers ranked by API spend and token usage across
           Claude Code, OpenAI Codex, Gemini CLI, Copilot and the other agents
           that ccusage tracks. The header strip on the day we read it showed
-          about 1.4K developers, $24.8M tracked and 34.6T tokens burned. That is
-          a community about two hundred times the size of the SigRank field, and it is the
-          reason to be listed there if you want to see where your raw usage
+          about 1.4K developers, $24.8M tracked and 34.6T tokens burned. That is a far larger crowd than SigRank has, and it is the reason to be listed there if you want to see where your raw usage
           stands against a crowd.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
@@ -163,7 +159,7 @@ export default function VsViberankPage() {
           server-side for token math, cost-to-token ratio and date sanity.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-muted">
-          Sources: viberank.app homepage and FAQ, read {AS_OF}. Figures change
+          Its homepage also lists an Efficiency sort next to Cost and Tokens; the page does not define it, so we make no claim about what it computes. Sources: viberank.app homepage and FAQ, read {AS_OF}. Figures change
           continuously; open the site for current values.
         </p>
       </section>
@@ -280,34 +276,26 @@ export default function VsViberankPage() {
       {/* Real data */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          The same effect on the real SigRank board
+          How big is the SigRank field?
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Read from the public{" "}
+          Small. As of 2026-11-11 the{" "}
           <Link href="/board/30d" className={hostLink}>
             30-day board
           </Link>{" "}
-          through the public analyst MCP on {AS_OF}: the rank-1 operator had
-          about 13.0B tokens across all four pillars and a Yield of about
-          141,155. The rank-5 claimed operator had about 54.1B tokens and a
-          Yield of about 177. The second has four times the raw volume and would
-          lead a volume board; on Yield it sits some 800 times lower. That is
-          one pair on a small board, an illustration, not a statistical result.
+          had 7 public operators, against the roughly 1.4K developers viberank
+          listed. Percentiles on a field this size move when one person joins,
+          and the board does not publish per-row verification, so read rows as
+          self-reported snapshots. Current values are on the{" "}
+          <Link href="/board/all" className={hostLink}>
+            live board
+          </Link>
+          ; the definitions are in the{" "}
+          <Link href="/methodology" className={hostLink}>
+            methodology
+          </Link>
+          .
         </p>
-        <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wide text-text-muted">
-            Field size, 30-day window, {AS_OF}
-          </p>
-          <ul className="mt-3 flex flex-col gap-1.5 font-sans text-sm text-text-secondary">
-            <li>7 operators in the public field (6 on the claimed-only view).</li>
-            <li>Median Yield about 3,037; lowest about 37; highest about 141,155.</li>
-            <li>Median Leverage about 809; median SNR about 0.79.</li>
-          </ul>
-          <p className="mt-3 font-sans text-xs text-text-muted">
-            The board does not publish per-row verification state, so treat
-            these as self-reported snapshots.
-          </p>
-        </div>
       </section>
 
       {/* When to use which */}
@@ -393,13 +381,13 @@ npx sigrank submit             # publish a signed snapshot`}
           href="/score"
           className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
         >
-          Calculate your Υ Yield
+          Score your own totals
         </Link>
         <Link
           href="/board/all"
           className="rounded-lg border border-bg-border bg-bg-elevated px-4 py-2 font-mono text-xs uppercase tracking-wide text-text-primary transition-colors hover:border-gold"
         >
-          See the leaderboard
+          Open the Yield board
         </Link>
       </section>
 
@@ -416,6 +404,10 @@ npx sigrank submit             # publish a signed snapshot`}
           {" · "}
           <Link href="/tools/yield-calculator" className={hostLink}>
             Yield Calculator
+          </Link>
+          {" \u00B7 "}
+          <Link href="/guides/how-to-measure-ai-coding-efficiency" className={hostLink}>
+            Measuring coding efficiency
           </Link>
         </p>
       </section>

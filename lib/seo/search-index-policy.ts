@@ -192,7 +192,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/ai-model-safety-evaluation-benchmark-continuous-testing": "HOLD",
 
   // ── HOLD — late competitor comparison batches (2026-08-27 + 09-26) ──────
-  "/vs/viberank": "HOLD",
+  "/vs/viberank": "SUPPORTED",
   "/vs/tokenmaxxer": "HOLD",
   "/vs/whoburnedmore": "HOLD",
   "/vs/aiusage": "HOLD",
@@ -209,7 +209,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/vs/lineman": "HOLD",
   "/vs/codeburn": "HOLD",
   "/vs/claudecount": "HOLD",
-  "/vs/ccgather": "HOLD",
+  "/vs/ccgather": "SUPPORTED",
   "/vs/clauderank": "HOLD",
   "/vs/ccrank": "HOLD",
   "/vs/tokenmaxxing": "HOLD",
