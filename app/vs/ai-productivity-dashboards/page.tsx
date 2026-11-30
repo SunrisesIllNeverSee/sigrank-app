@@ -22,6 +22,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs AI Productivity Dashboards \u2014 Dashboards vs Competition",
+  titleAbsolute: "SigRank vs AI Productivity Dashboards · SignalAF",
   description:
     "AI productivity dashboards show what you spent. SigRank scores how well you spent it. Dashboards report usage; SigRank ranks operators by cascade efficiency. Dashboards vs competition.",
   path: "/vs/ai-productivity-dashboards",

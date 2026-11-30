@@ -18,6 +18,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs Straude — Practice History vs Operator Evaluation",
+  titleAbsolute: "SigRank vs Straude — History vs Operator Evaluation · SignalAF",
   description:
     "Straude is the Strava for AI coding — daily pace, streaks, and practice history from local agent logs. SigRank evaluates the operator behind the sessions — Υ Yield, Leverage, SNR, class tiers. Showing up vs driving well.",
   path: "/vs/straude",

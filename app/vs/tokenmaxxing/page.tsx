@@ -22,6 +22,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs tokenmaxxing.sh — Spend Board vs Efficiency Score",
+  titleAbsolute: "SigRank vs tokenmaxxing.sh — Spend vs Efficiency Score · SignalAF",
   description:
     "tokenmaxxing.sh is the minimalist spend leaderboard — a clean ccusage-based board ranking who spent and burned the most. SigRank scores whether the spend compounded. The honest counter vs the efficiency layer.",
   path: "/vs/tokenmaxxing",

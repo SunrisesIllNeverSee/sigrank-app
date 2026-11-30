@@ -22,6 +22,7 @@ const AS_OF = "11 November 2026";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs ccgather — Claude Code Community Board vs Yield Board",
+  titleAbsolute: "SigRank vs ccgather — Community Board vs Yield Board · SignalAF",
   description:
     "ccgather is an open-source Claude Code leaderboard with country leagues and levels; SigRank ranks operators by Υ Yield. What each measures, a worked example, and how to join both.",
   path: "/vs/ccgather",

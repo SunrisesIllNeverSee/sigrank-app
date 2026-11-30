@@ -20,6 +20,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs DevBurn — Activity Points vs Operator Evaluation",
+  titleAbsolute: "SigRank vs DevBurn — Activity vs Operator Evaluation · SignalAF",
   description:
     "DevBurn scores AI coding activity — sessions, turns, and spend with a consistency-rewarding formula, auto-synced via a Claude Code stop hook. SigRank evaluates the operator — Υ Yield, Leverage, SNR, class tiers, signed snapshots.",
   path: "/vs/devburn",

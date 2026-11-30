@@ -19,6 +19,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs SWE-bench \u2014 Model Benchmark vs Operator Benchmark",
+  titleAbsolute: "SigRank vs SWE-bench — Model vs Operator Benchmark · SignalAF",
   description:
     "SWE-bench evaluates AI models on real software engineering tasks. SigRank evaluates operators by token cascade efficiency. SWE-bench asks can the model fix the bug. SigRank asks how efficiently did you drive it.",
   path: "/vs/swe-bench",
