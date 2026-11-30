@@ -19,7 +19,7 @@ import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
 
 export const metadata: Metadata = withOG({
   title: "AI Evaluation — Measuring the Operator, Not Just the Model",
-  titleAbsolute: "AI Evaluation — The Operator, Not Just the Model · SignalAF",
+  titleAbsolute: "AI Evaluation — The Operator, Not Just the Model",
   description:
     "AI evaluation has four layers: model, output, safety, and operator. SigRank covers the operator layer — privacy-preserving token telemetry, the Yield metric, and ed25519-signed snapshots. The missing piece of AI evaluation.",
   path: "/ai-evaluation",

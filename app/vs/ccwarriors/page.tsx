@@ -19,7 +19,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs ccwarriors — The Burn Arena vs the Efficiency Score",
-  titleAbsolute: "SigRank vs ccwarriors — Burn Arena vs Efficiency Score · SignalAF",
+  titleAbsolute: "SigRank vs ccwarriors — Burn Arena vs Efficiency",
   description:
     "ccwarriors ranks token burn with collectible warrior cards, badges, GitHub-verified profiles, and org boards. SigRank scores what the burn produced — Υ Yield, Leverage, SNR, class tiers, signed snapshots.",
   path: "/vs/ccwarriors",

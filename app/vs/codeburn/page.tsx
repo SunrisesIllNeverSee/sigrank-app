@@ -20,7 +20,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs CodeBurn \u2014 Spend Optimization vs Operator Scoring",
-  titleAbsolute: "SigRank vs CodeBurn — Spend vs Operator Scoring · SignalAF",
+  titleAbsolute: "SigRank vs CodeBurn — Spend vs Operator Scoring",
   description:
     "CodeBurn optimizes AI coding spend across 41 tools — waste scanning, model comparison, budget guarding, and git-linked yield. SigRank scores operator cascade efficiency (Υ) and ranks on a public leaderboard. Different questions, same token logs.",
   path: "/vs/codeburn",
