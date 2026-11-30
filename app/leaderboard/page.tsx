@@ -12,21 +12,13 @@
  * yet — FilterBar was already removed). Re-add if/when the board grows filters.
  */
 
-import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { withOG } from "@/lib/seo";
-
-export const metadata: Metadata = withOG({
-  title: "Leaderboard",
-  description:
-    "The SigRank leaderboard — rank AI operators by token-cascade yield (Υ = cache_read × output / input²). Browse by platform, time window, or signal class.",
-  path: "/leaderboard",
-});
+import { permanentRedirect } from "next/navigation";
 
 export default function LeaderboardPage() {
   // Owner 2026-06-27: the board now opens on the operator-TOTAL view at /board/all —
   // ONE entry per operator (their cross-platform 'multi' total, all-time), with the
   // per-platform / per-window breakdowns as URL filters (?view=platforms, ?platform=…).
+  // Permanent (308): /leaderboard is a renamed entry URL (see header), so crawlers should consolidate on /board/all.
   // (Was /board/off, the allSnapshots firehose — every operator×platform×window row.)
-  redirect("/board/all");
+  permanentRedirect("/board/all");
 }
