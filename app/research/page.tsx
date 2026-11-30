@@ -8,7 +8,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { withOG, fitTitle, AUTHOR_NAME } from "@/lib/seo";
+import { withOG, AUTHOR_NAME } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CitationMeta } from "@/components/seo/CitationMeta";
 import { FaqSection } from "@/components/seo/FaqSection";
@@ -20,7 +20,6 @@ export const revalidate = 3600; // 1h — the seed corpus is stable
 
 export const metadata: Metadata = withOG({
   title: "State of the Index — AI Operator Token Efficiency",
-  titleAbsolute: fitTitle("State of the Index — AI Operator Token Efficiency"),
   description:
     "Anonymized seed dataset of 1,628 AI operators across 17 platforms and 3,304 models: token telemetry and cascade metrics, CC-BY-4.0 on Zenodo.",
   path: "/research",

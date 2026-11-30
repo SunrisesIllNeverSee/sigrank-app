@@ -107,3 +107,6 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
         run: npm run build
+
+      - name: Page titles within SERP budget
+        run: node scripts/check-title-budget.mjs

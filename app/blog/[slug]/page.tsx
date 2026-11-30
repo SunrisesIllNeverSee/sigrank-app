@@ -16,7 +16,7 @@ import matter from "gray-matter";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { withOG, fitTitle, AUTHOR_NAME } from "@/lib/seo";
+import { withOG, TITLE_BUDGET, AUTHOR_NAME } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, articleJsonLd } from "@/lib/jsonld";
 import { BlogWorkspaceFrame } from "@/components/blog/BlogWorkspaceFrame";
@@ -33,6 +33,18 @@ function isoDate(v: string | Date | undefined): string {
 }
 
 async function getPost(slug: string) {
+  const post = await readPost(slug);
+  const seoTitle = post?.frontmatter.seo_title?.trim();
+  if (seoTitle && seoTitle.length > TITLE_BUDGET) {
+    // Fail the build rather than ship an over-budget <title>.
+    throw new Error(
+      `blog/${slug}: seo_title is ${seoTitle.length} chars (budget ${TITLE_BUDGET})`,
+    );
+  }
+  return post;
+}
+
+async function readPost(slug: string) {
   try {
     const raw = await readFile(join(CONTENT_DIR, `${slug}.md`), "utf-8");
     const { data, content } = matter(raw);
@@ -46,6 +58,8 @@ async function getPost(slug: string) {
         /** Meta/OG description (~120–158 chars). Absent → `description`.
          *  `description` stays the visible lede on the post + /articles. */
         seo_description?: string;
+        /** Exact <title> when `title` is a long headline (keep ≤ TITLE_BUDGET). Absent → withOG fits `title` automatically. */
+        seo_title?: string;
         /** Raster share image (PNG/JPG) when `hero` is SVG — social cards reject SVG. */
         og_image?: string;
         author?: string;
@@ -87,7 +101,7 @@ export async function generateMetadata({
   const published = isoDate(fm.timestamp);
   return withOG({
     title,
-    titleAbsolute: fitTitle(title),
+    titleAbsolute: fm.seo_title?.trim() || undefined,
     description,
     path: `/blog/${slug}`,
     ...(shareImage ? { ogImage: { url: shareImage, alt: title } } : {}),

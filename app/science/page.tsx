@@ -30,7 +30,6 @@ import { SCIENCE_FAQS } from "@/lib/seo/page-faqs";
 
 export const metadata: Metadata = withOG({
   title: "Science — The Conservation Law of Commitment",
-  titleAbsolute: fitTitle("Science — The Conservation Law of Commitment"),
   description:
     "The academic foundation of SigRank: the Conservation Law of Commitment, the Commitment Theory program, the MO\u00A7ES\u2122 architecture, and Zenodo deposits.",
   path: "/science",

@@ -19,6 +19,7 @@ import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
 export const metadata: Metadata = withOG({
   title:
     "AI Model Safety Evaluation, Benchmarks, and Continuous Testing",
+  titleAbsolute: "AI Model Safety Evaluation, Benchmarks & Continuous Testing",
   description:
     "AI model safety evaluation uses benchmarks and continuous testing. SigRank extends continuous testing to operators — privacy-preserving token telemetry, the Yield metric, and ed25519-signed snapshots. Safety is not just a model property.",
   path: "/ai-model-safety-evaluation-benchmark-continuous-testing",

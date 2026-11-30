@@ -72,6 +72,10 @@ export function withOG(opts: {
   titleAbsolute?: string;
 }): Metadata {
   const { title, description, path, ogImage, article, titleAbsolute } = opts;
+  // Explicit override wins; otherwise drop the long brand suffix when the
+  // default template would exceed TITLE_BUDGET (fitTitle returns undefined
+  // when it already fits).
+  const absoluteTitle = titleAbsolute ?? fitTitle(title);
   const image = ogImage ?? OG_IMAGE;
   const url = path ? `${SITE_ORIGIN}${path}` : SITE_ORIGIN;
   const robots = googleOnlyRobots(path);
@@ -83,7 +87,7 @@ export function withOG(opts: {
     images: [image],
   };
   return {
-    title: titleAbsolute ? { absolute: titleAbsolute } : title,
+    title: absoluteTitle ? { absolute: absoluteTitle } : title,
     description,
     alternates: path ? { canonical: path } : undefined,
     // Google-only noindex for templated pages (see lib/seo/search-index-policy.ts).
@@ -111,7 +115,11 @@ export function withOG(opts: {
 /** SERP-friendly title budget (chars) for the full <title>. */
 export const TITLE_BUDGET = 60;
 
-/** If `${title} · SigRank SignalAF` exceeds the budget, return an absolute
+/** withOG() applies this by default: when the brand cannot fit within
+ *  TITLE_BUDGET it is shortened to " · SignalAF" and, failing that, dropped
+ *  entirely (the title itself is never truncated or reworded).
+ *
+ *  If `${title} · SigRank SignalAF` exceeds the budget, return an absolute
  *  title with the short brand (" · SignalAF"), or the bare title if even that
  *  is too long. Returns undefined when the default template already fits.
  *  Pass the result as withOG({ titleAbsolute }). */
