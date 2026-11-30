@@ -57,6 +57,31 @@ export function operatorProfileRobots(
     : { index: false, follow: true };
 }
 
+/** Structural subset of a LeaderboardRow the link policy needs. */
+export interface IndexableRowLike {
+  operator: SearchIndexableOperator;
+  pending?: boolean;
+}
+
+/**
+ * Is the /user/<codename> page for this leaderboard row index-eligible? Same
+ * predicate the profile page uses for its robots decision
+ * (`!row.pending` == "has a snapshot").
+ */
+export function isIndexableLeaderboardRow(row: IndexableRowLike): boolean {
+  return isIndexableOperatorProfile(row.operator, !row.pending);
+}
+
+/**
+ * `rel` for a server-rendered link to a profile (/user/*) or share (/s/*)
+ * page. Index-eligible profiles get a normal link; the rest get
+ * `nofollow` so list pages stop spending crawl on noindex profiles. The link
+ * stays clickable for users. Anything not known to be eligible is nofollow.
+ */
+export function profileLinkRel(indexable: boolean | undefined): "nofollow" | undefined {
+  return indexable === true ? undefined : "nofollow";
+}
+
 export interface SitemapOperatorRecord extends SearchIndexableOperator {
   codename: string;
 }

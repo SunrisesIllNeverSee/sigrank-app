@@ -58,6 +58,9 @@ export function operatorSitemapEntries(
 }
 
 /** Static routes (manually maintained — add new static pages here). */
+// Thin pages kept live and indexable-by-meta but deliberately NOT submitted
+// (SEO crawl-focus, 2026-11-30): /contact, /live, /tools, /upsilon,
+// /exchange/signals, /articles. Do not re-add without content depth.
 export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/", priority: 1.0, changeFrequency: "daily" },
   { path: "/sigrank", priority: 0.8, changeFrequency: "daily" },
@@ -76,9 +79,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/blog/sigrank-dashboards", priority: 0.8, changeFrequency: "weekly" },
   { path: "/blog/the-three-modes-behind-the-ai-operator-board", priority: 0.8, changeFrequency: "weekly" },
   { path: "/blog/a-tour-of-the-new-signalaf", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/articles", priority: 0.8, changeFrequency: "weekly" },
   { path: "/methodology", priority: 0.8, changeFrequency: "daily" },
-  { path: "/upsilon", priority: 0.9, changeFrequency: "weekly" },
   { path: "/standard", priority: 0.9, changeFrequency: "weekly" },
   {
     path: "/standard/open-vs-proprietary",
@@ -160,9 +161,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   // /login removed from sitemap — utility page, not index-worthy (P8)
 
   // ── Core public pages (2026-09-04 audit — were missing from sitemap) ──────
-  { path: "/contact", priority: 0.5, changeFrequency: "monthly" },
   { path: "/learn", priority: 0.7, changeFrequency: "weekly" },
-  { path: "/live", priority: 0.7, changeFrequency: "hourly" },
   // /marketplace removed — page serves noindex,nofollow; sitemap must not
   // advertise non-indexable URLs (SEARCH-RECOVERY closeout).
   { path: "/platforms", priority: 0.6, changeFrequency: "monthly" },
@@ -174,7 +173,6 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   // ── Contribution Exchange pages ──────────────────────────────────────────
   { path: "/exchange", priority: 0.7, changeFrequency: "weekly" },
   { path: "/exchange/propose", priority: 0.6, changeFrequency: "weekly" },
-  { path: "/exchange/signals", priority: 0.8, changeFrequency: "hourly" },
   { path: "/agents.md", priority: 0.5, changeFrequency: "weekly" },
 
   // ── SEO content pages (2026-07-07) ──────────────────────────────────────
@@ -182,7 +180,6 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/metrics", priority: 0.8, changeFrequency: "weekly" },
   { path: "/vs", priority: 0.8, changeFrequency: "weekly" },
   { path: "/guides", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/tools", priority: 0.8, changeFrequency: "weekly" },
   { path: "/alternatives", priority: 0.8, changeFrequency: "weekly" },
 
   // Comparison pages — commercial intent

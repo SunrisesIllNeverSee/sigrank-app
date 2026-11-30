@@ -86,6 +86,7 @@ import { BoardCards } from "../board-mobile/BoardCards";
 import { BoardFilterSheet, BoardMobileBar } from "../board-mobile/BoardMobileBar";
 import { YouRow } from "./RankMe";
 import { usePhone } from "../board-mobile/usePhone";
+import { useHydrated } from "./useHydrated";
 import {
   OperatorDock,
   OperatorProfileTile,
@@ -1143,6 +1144,7 @@ export function LiveBoardWorkspace({
   const [railOn, setRailOn] = useState(true);
   const [acctPop, setAcctPop] = useState(false);
   const [ftrMin, setFtrMin] = useState(false);
+  const hydrated = useHydrated();
   /* Narrow screens (owner 2026-10-21, same rule as WorkspaceShell): at <=1050px
      the board opens with both sidebars collapsed — stage full width, no pan.
      Tablets open them as overlay drawers (reopen tab / rail toggle); phones use
@@ -2407,7 +2409,7 @@ export function LiveBoardWorkspace({
                   name; SHARE renders only when a real /s/<codename> share
                   target exists (no dead "#" anchors). */}
               {selOp && (
-                <a href={`/s/${encodeURIComponent(selOp.slug)}`}>SHARE</a>
+                <a href={hydrated ? `/s/${encodeURIComponent(selOp.slug)}` : undefined}>SHARE</a>
               )}
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>

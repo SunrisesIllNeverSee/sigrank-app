@@ -30,6 +30,7 @@ import { recordValue } from "@/lib/analytics/record-value";
 import { HallHeader } from "@/components/hall/HallHeader";
 import { MetricTopTen } from "@/components/hall/MetricTopTen";
 import { RecordTicker } from "@/components/hall/RecordTicker";
+import { isIndexableLeaderboardRow, profileLinkRel } from "@/lib/seo/indexing-policy";
 
 /** Op-ratio variant board ids (Y.10–Y.12) — split out of DISPLAY_METRICS so they
  *  render in their own "Operating Ratio Records" section. */
@@ -128,6 +129,7 @@ export function HallContentClient({ windowsData }: Props) {
       holder: top.operator.display_name || top.operator.codename,
       value: v,
       href: `/user/${top.operator.codename}`,
+      rel: profileLinkRel(isIndexableLeaderboardRow(top)),
       outlier: isOutlierRow(top),
     };
   }).filter((x): x is NonNullable<typeof x> => x !== null);

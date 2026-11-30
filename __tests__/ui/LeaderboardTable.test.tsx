@@ -106,4 +106,20 @@ describe("LeaderboardTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(push).toHaveBeenLastCalledWith("/board/all");
   });
+
+  it("profile links are plain for index-eligible operators and rel=nofollow otherwise", () => {
+    const entries: LeaderboardEntry[] = [
+      { ...mockEntries[0], codename: "eligibleop", anonId: "EligibleOp", indexable: true },
+      { ...mockEntries[0], rank: 2, codename: "ineligibleop", anonId: "IneligibleOp", indexable: false },
+      { ...mockEntries[0], rank: 3, codename: "unknownop", anonId: "UnknownOp" },
+    ];
+    const { container } = render(<LeaderboardTable entries={entries} />);
+    const rel = (c: string) =>
+      [...container.querySelectorAll(`a[href="/user/${c}"]`)].map((a) => a.getAttribute("rel"));
+    expect(rel("eligibleop").length).toBeGreaterThan(0);
+    expect(rel("eligibleop").every((r) => r === null)).toBe(true);
+    expect(rel("ineligibleop").length).toBeGreaterThan(0);
+    expect(rel("ineligibleop").every((r) => r === "nofollow")).toBe(true);
+    expect(rel("unknownop").every((r) => r === "nofollow")).toBe(true);
+  });
 });

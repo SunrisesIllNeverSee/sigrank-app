@@ -29,6 +29,7 @@
  * reference's single polygon.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { useHydrated } from "./useHydrated";
 import type {
   LiveOperator,
   LivePopulation,
@@ -247,7 +248,10 @@ export function SharePreview({
     return () => observer.disconnect();
   }, [hasOperator]);
   const slug = encodeURIComponent(d.op?.slug ?? d.codename);
-  const href = `/s/${slug}#share-holocard`;
+  // /s/<codename> is a noindex share page: reachable by users after
+  // hydration, absent from the server-rendered HTML crawlers read.
+  const hydrated = useHydrated();
+  const href = hydrated ? `/s/${slug}#share-holocard` : undefined;
   const op = d.op;
   if (!op) return <p className="drill-note">— SELECT AN OPERATOR</p>;
   const valid = !op.nc && [op.num.yield, op.snr, op.vel, op.num.lev, op.dev, op.scalev].every(Number.isFinite);

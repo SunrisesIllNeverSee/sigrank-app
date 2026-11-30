@@ -528,3 +528,35 @@ test("operator profile workspace does not bail out of server rendering", async (
   const ws = await source("components/profile-v2/ProfileWorkspace.tsx");
   assert.doesNotMatch(ws, /useSearchParams\(/);
 });
+
+// ── Crawl focus (2026-11-30) ─────────────────────────────────────────────────
+
+import {
+  isIndexableLeaderboardRow,
+  profileLinkRel,
+} from "../../lib/seo/indexing-policy.ts";
+
+test("profile link rel follows the same eligibility as the profile robots", () => {
+  const ok = { operator: CLAIMED_PUBLIC_ACTIVE, pending: false };
+  const seed = { operator: { ...CLAIMED_PUBLIC_ACTIVE, claimed: false }, pending: false };
+  const pending = { operator: CLAIMED_PUBLIC_ACTIVE, pending: true };
+  assert.equal(profileLinkRel(isIndexableLeaderboardRow(ok)), undefined);
+  assert.equal(profileLinkRel(isIndexableLeaderboardRow(seed)), "nofollow");
+  assert.equal(profileLinkRel(isIndexableLeaderboardRow(pending)), "nofollow");
+  assert.equal(profileLinkRel(undefined), "nofollow");
+});
+
+test("sitemap excludes the thin pages (still live, just not submitted)", () => {
+  const emitted = new Set(emittedStaticPlusBoardUrls().map((u) => new URL(u).pathname));
+  for (const p of ["/contact", "/live", "/tools", "/upsilon", "/exchange/signals", "/articles"]) {
+    assert.equal(emitted.has(p), false, `${p} must not be in the sitemap`);
+  }
+  assert.ok(emitted.has("/metrics") && emitted.has("/token-telemetry"));
+});
+
+test("homepage share link is not in server HTML (hydration-gated)", async () => {
+  const dock = await source("components/live/OperatorDock.tsx");
+  assert.match(dock, /hydrated \? `\/s\/\$\{slug\}#share-holocard` : undefined/);
+  const ws = await source("components/live/LiveBoardWorkspace.tsx");
+  assert.match(ws, /hydrated \? `\/s\/\$\{encodeURIComponent\(selOp\.slug\)\}` : undefined/);
+});

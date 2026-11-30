@@ -46,6 +46,7 @@ import { MetricTopTen } from "./MetricTopTen";
 import { RecordTicker } from "./RecordTicker";
 import { WorkspaceShell } from "@/components/live/WorkspaceShell";
 import "./hall-workspace.css";
+import { isIndexableLeaderboardRow, profileLinkRel } from "@/lib/seo/indexing-policy";
 
 /** Op-ratio variant board ids (Y.10–Y.12). */
 const OP_RATIO_IDS = new Set(["Y.10", "Y.11", "Y.12"]);
@@ -258,6 +259,7 @@ export function HallWorkspace({ windowsData, windowsDataAll }: Props) {
           holder: top.operator.display_name || top.operator.codename,
           value: v,
           href: `/user/${top.operator.codename}`,
+          rel: profileLinkRel(isIndexableLeaderboardRow(top)),
           outlier: isOutlierRow(top),
         };
       }).filter((x): x is NonNullable<typeof x> => x !== null),
@@ -446,7 +448,7 @@ export function HallWorkspace({ windowsData, windowsDataAll }: Props) {
         <div className="mini-h"><span className="sq"></span>ACTIONS</div>
         {selOp && selReal ? (
           <div className="ws-ctl">
-            <a className="ws-note" style={{ color: "var(--ac)" }} href={`/user/${selOp.operator.codename}`}>
+            <a className="ws-note" style={{ color: "var(--ac)" }} href={`/user/${selOp.operator.codename}`} rel={profileLinkRel(isIndexableLeaderboardRow(selOp))}>
               VIEW OPERATOR →
             </a>
             <a className="ws-note" style={{ color: "var(--ac)" }} href={`/compare?a=${encodeURIComponent(selOp.operator.codename)}`}>
