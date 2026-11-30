@@ -72,6 +72,10 @@ export function withOG(opts: {
   titleAbsolute?: string;
 }): Metadata {
   const { title, description, path, ogImage, article, titleAbsolute } = opts;
+  // Explicit override wins; otherwise drop the long brand suffix when the
+  // default template would exceed TITLE_BUDGET (fitTitle returns undefined
+  // when it already fits).
+  const absoluteTitle = titleAbsolute ?? fitTitle(title);
   const image = ogImage ?? OG_IMAGE;
   const url = path ? `${SITE_ORIGIN}${path}` : SITE_ORIGIN;
   const robots = googleOnlyRobots(path);
@@ -83,7 +87,7 @@ export function withOG(opts: {
     images: [image],
   };
   return {
-    title: titleAbsolute ? { absolute: titleAbsolute } : title,
+    title: absoluteTitle ? { absolute: absoluteTitle } : title,
     description,
     alternates: path ? { canonical: path } : undefined,
     // Google-only noindex for templated pages (see lib/seo/search-index-policy.ts).

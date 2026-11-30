@@ -46,6 +46,8 @@ async function getPost(slug: string) {
         /** Meta/OG description (~120–158 chars). Absent → `description`.
          *  `description` stays the visible lede on the post + /articles. */
         seo_description?: string;
+        /** Exact <title> when `title` is a long headline (keep ≤ TITLE_BUDGET). Absent → fitTitle(title). */
+        seo_title?: string;
         /** Raster share image (PNG/JPG) when `hero` is SVG — social cards reject SVG. */
         og_image?: string;
         author?: string;
@@ -87,7 +89,7 @@ export async function generateMetadata({
   const published = isoDate(fm.timestamp);
   return withOG({
     title,
-    titleAbsolute: fitTitle(title),
+    titleAbsolute: fm.seo_title ?? fitTitle(title),
     description,
     path: `/blog/${slug}`,
     ...(shareImage ? { ogImage: { url: shareImage, alt: title } } : {}),

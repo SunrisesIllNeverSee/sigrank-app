@@ -16,6 +16,7 @@ import { breadcrumb, faqPage } from "@/lib/jsonld";
 
 export const metadata: Metadata = withOG({
   title: "AI Coding Benchmarks — How to Benchmark Your AI Coding Workflow",
+  titleAbsolute: "AI Coding Benchmarks: How to Benchmark Your Workflow",
   description:
     "Complete guide to AI coding benchmarks. What they are, types of benchmarks, how to measure AI coding productivity with token cascade metrics, and how to compare on the SigRank leaderboard.",
   path: "/guides/how-to-benchmark-ai-coding-workflow",
