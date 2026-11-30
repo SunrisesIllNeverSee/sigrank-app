@@ -115,7 +115,11 @@ export function withOG(opts: {
 /** SERP-friendly title budget (chars) for the full <title>. */
 export const TITLE_BUDGET = 60;
 
-/** If `${title} · SigRank SignalAF` exceeds the budget, return an absolute
+/** withOG() applies this by default: when the brand cannot fit within
+ *  TITLE_BUDGET it is shortened to " · SignalAF" and, failing that, dropped
+ *  entirely (the title itself is never truncated or reworded).
+ *
+ *  If `${title} · SigRank SignalAF` exceeds the budget, return an absolute
  *  title with the short brand (" · SignalAF"), or the bare title if even that
  *  is too long. Returns undefined when the default template already fits.
  *  Pass the result as withOG({ titleAbsolute }). */
