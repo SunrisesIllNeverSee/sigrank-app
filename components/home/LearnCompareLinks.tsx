@@ -38,7 +38,9 @@ const NAMES: Record<string, string> = {
 
 function labelFor(path: string, prefix: "vs" | "alternatives"): string {
   const slug = path.split("/")[2] ?? path;
-  const name = NAMES[slug] ?? slug;
+  const name =
+    NAMES[slug] ??
+    slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   return prefix === "vs" ? `SigRank vs ${name}` : name;
 }
 

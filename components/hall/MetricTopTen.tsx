@@ -98,7 +98,7 @@ export function MetricTopTen({
                 // profile — emitting href would mint dead /user/* links.
                 // Real rows keep the profile link (SEARCH-RECOVERY D).
                 href={real ? `/user/${row.operator.codename}` : undefined}
-                hrefRel={profileLinkRel(isIndexableLeaderboardRow(row))}
+                hrefRel={real ? profileLinkRel(isIndexableLeaderboardRow(row)) : undefined}
                 outlier={isOutlierRow(row)}
               />
             );

@@ -36,9 +36,13 @@ describe("homepage Learn / Compare links", () => {
     }
   });
 
-  it("is plain visible text links, no hidden or sr-only copy", () => {
+  it("every link has a readable label (no raw slug) and markup is plain links", () => {
     const { container } = render(<LearnCompareLinks />);
     expect(container.innerHTML).not.toMatch(/sr-only|hidden|display:\s*none/);
+    for (const a of container.querySelectorAll("a")) {
+      expect(a.textContent).not.toMatch(/^[a-z0-9-]+$/);
+      expect((a.textContent ?? "").length).toBeGreaterThan(3);
+    }
   });
 });
 

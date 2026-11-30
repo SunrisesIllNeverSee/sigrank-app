@@ -1347,7 +1347,7 @@ export function LeaderboardTable({
                           ) : (
                           <Link
                             href={`/user/${encodeURIComponent(e.codename)}`}
-                  rel={profileLinkRel(e.indexable)}
+                            rel={profileLinkRel(e.indexable)}
                             style={st.opLink}
                           >
                             <span
@@ -1695,7 +1695,7 @@ export function LeaderboardTable({
                           ) : (
                           <Link
                             href={`/user/${encodeURIComponent(e.codename)}`}
-                  rel={profileLinkRel(e.indexable)}
+                            rel={profileLinkRel(e.indexable)}
                             style={st.opLink}
                           >
                             <span

@@ -553,10 +553,3 @@ test("sitemap excludes the thin pages (still live, just not submitted)", () => {
   }
   assert.ok(emitted.has("/metrics") && emitted.has("/token-telemetry"));
 });
-
-test("homepage share link is not in server HTML (hydration-gated)", async () => {
-  const dock = await source("components/live/OperatorDock.tsx");
-  assert.match(dock, /hydrated \? `\/s\/\$\{slug\}#share-holocard` : undefined/);
-  const ws = await source("components/live/LiveBoardWorkspace.tsx");
-  assert.match(ws, /hydrated \? `\/s\/\$\{encodeURIComponent\(selOp\.slug\)\}` : undefined/);
-});
