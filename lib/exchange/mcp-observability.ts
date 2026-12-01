@@ -23,7 +23,9 @@ import { createHash } from "node:crypto";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
 import { bucketToolOutcome } from "@/lib/mcp/tool-result";
-import { attributeClient } from "@/lib/mcp/client-attribution";
+import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
+
+export { boundClientField };
 
 export type McpServerId = "sigrank" | "contribution-exchange" | "analyst";
 export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
@@ -157,16 +159,46 @@ export function classifyInsertError(err: unknown): string {
   return "unknown";
 }
 
+/** Hosts that count as production traffic for persistence monitoring (see lib/infra/request-host.ts). */
+export const PRODUCTION_HOSTS = ["signalaf.com", "www.signalaf.com", "analyst.signalaf.com"] as const;
+
+/**
+ * Insert-failure events are sampled per serverless instance: at most one per
+ * INSERT_FAILURE_SAMPLE_MS, carrying the number of failures suppressed since
+ * the previous event. This bounds the extra outbound PostHog flush an outage
+ * adds to every failed request. The bound is per instance (module state is
+ * not shared), so N warm instances emit up to N events per interval; the
+ * monitor needs only a handful of events per window as evidence.
+ */
+export const INSERT_FAILURE_SAMPLE_MS = 30_000;
+let failureSampler = { lastAt: 0, suppressed: 0 };
+export function resetInsertFailureSampler(): void {
+  failureSampler = { lastAt: 0, suppressed: 0 };
+}
+
 /**
  * Report a failed durable insert independently of Supabase, as a payload-free
  * PostHog event, so persistence incidents are visible even when the table is empty.
+ * Sampled (see INSERT_FAILURE_SAMPLE_MS). `client_unconfigured` is only reported
+ * on production deployments: previews and local dev legitimately have no
+ * Supabase client and must not look like an incident.
  */
 async function reportInsertFailure(record: McpCallRecord, errorClass: string): Promise<void> {
+  if (errorClass === "client_unconfigured" && process.env.VERCEL_ENV !== "production") return;
+  const now = Date.now();
+  if (now - failureSampler.lastAt < INSERT_FAILURE_SAMPLE_MS && failureSampler.lastAt !== 0) {
+    failureSampler.suppressed += 1;
+    return;
+  }
+  const suppressed = failureSampler.suppressed;
+  failureSampler = { lastAt: now, suppressed: 0 };
   await captureServer("mcp-persistence", "mcp_persistence_insert_failed", {
     server_id: record.server_id,
     operation: record.operation,
     transport: record.transport,
     error_class: errorClass,
+    host: record.host ?? null,
+    suppressed_since_last: suppressed,
     $process_person_profile: false,
   }).catch(() => {});
 }
@@ -179,12 +211,19 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
   try {
     const client = getAdminClient();
     if (!client) {
-      await reportInsertFailure(record, "client_unconfigured");
+      await reportInsertFailure(record, "client_unconfigured"); // prod deployments only
       return; // No Supabase configured
     }
 
     const probe = isProbeRequest(record.client_name ?? "", record.user_agent ?? "", record.tool_name ?? "");
-    const traffic = probe ? "probe" : "client";
+    // Pre-handler rejections (origin 403, rate limit, malformed body) are not calls:
+    // they get their own traffic class and PostHog event so adoption counts never include them.
+    const rejected = record.metadata?.rejection === true;
+    const traffic = rejected ? "rejected" : probe ? "probe" : "client";
+    // Bounded copies of the client-controlled header strings are what get stored/exported;
+    // the raw values are used only for classification above and attribution below.
+    const clientName = boundClientField(record.client_name);
+    const clientVersion = boundClientField(record.client_version);
     const surface = mcpSurface(record.client_name ?? "", record.user_agent ?? "");
     const protocol = bucketProtocolVersion(record.protocol_version);
     // Bounded, privacy-safe attribution (lib/mcp/client-attribution.ts). Same field
@@ -209,8 +248,8 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       agent_identity: record.agent_identity ?? null,
       auth_tier: record.auth_tier ?? "anonymous",
       scopes: record.scopes ?? null,
-      client_name: record.client_name ?? null,
-      client_version: record.client_version ?? null,
+      client_name: clientName ?? null,
+      client_version: clientVersion ?? null,
       result: record.result,
       error_code: record.error_code ?? null,
       duration_ms: record.duration_ms ?? null,
@@ -260,7 +299,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       : ">1s";
     await captureServer(
       record.agent_identity ?? "mcp-anonymous",
-      "exchange_mcp_call",
+      rejected ? "mcp_request_rejected" : "exchange_mcp_call",
       {
         server_id: record.server_id,
         transport: record.transport,
@@ -282,8 +321,15 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         error_code: record.error_code ?? null,
         duration_bucket: durationBucket,
         idempotent_replay: record.idempotent_replay ?? false,
-        client_name: record.client_name ?? null,
+        client_name: clientName ?? null,
         host: record.host ?? null,
+        ...(rejected
+          ? {
+              rejection_reason: record.error_code ?? null,
+              // An aggregate row stands for suppressed_count requests; sum this, not rows.
+              rejected_requests: typeof record.metadata?.suppressed_count === "number" ? record.metadata.suppressed_count : 1,
+            }
+          : {}),
         method:
           record.operation === "unsupported_method" && typeof record.metadata?.method === "string"
             ? bucketMcpMethod(record.metadata.method)
@@ -324,6 +370,8 @@ export async function getObservabilitySummary(filters: {
   by_auth_tier: Record<string, number>;
   avg_duration_ms: number | null;
   idempotent_replays: number;
+  /** Pre-handler rejections (migration 0063); excluded from every other count. requests weights aggregate rows by suppressed_count. */
+  rejections?: { rows: number; requests: number };
   funnel: {
     initializations: number;
     tool_list_requests: number;

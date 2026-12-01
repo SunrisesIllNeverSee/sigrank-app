@@ -19,7 +19,7 @@ import { instrument, getRequestHeaders, type MCPAnalyticsOptions } from "@postho
 import type { PostHog } from "posthog-node";
 
 import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
-import { attributeClient } from "@/lib/mcp/client-attribution";
+import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
 export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 
 function text(value: unknown): string {
@@ -87,6 +87,14 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       }));
       // Never keep the raw User-Agent: ua_family above replaces it.
       delete props.$mcp_client_user_agent;
+      // clientInfo name/version are client-supplied: keep only bounded copies (<= 64 chars, restricted charset).
+      for (const k of ["$mcp_client_name", "$mcp_client_version"] as const) {
+        if (k in props) {
+          const bounded = boundClientField(props[k]);
+          if (bounded) props[k] = bounded;
+          else delete props[k];
+        }
+      }
       return event;
     },
   };

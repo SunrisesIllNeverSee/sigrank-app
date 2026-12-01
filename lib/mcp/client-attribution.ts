@@ -211,3 +211,15 @@ export function attributeClient(input: AttributionInput): ClientAttribution {
     attribution_confidence: confidence,
   };
 }
+
+/**
+ * Bound a client-supplied header string before it is stored or exported:
+ * at most 64 chars from a small charset (anything else becomes "_"). Raw
+ * mcp-client-name / mcp-client-version headers are untrusted input; unbounded
+ * they would let any caller write arbitrary text into Supabase and PostHog.
+ */
+export function boundClientField(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const s = value.slice(0, 64).replace(/[^A-Za-z0-9._/+ -]/g, "_").trim();
+  return s || undefined;
+}

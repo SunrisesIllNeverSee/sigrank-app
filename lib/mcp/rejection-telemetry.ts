@@ -15,6 +15,24 @@
  * Counts held by an instance that is recycled before the window rolls are
  * lost (best effort, by design).
  *
+ * IMPORTANT, these bounds are PER SERVERLESS INSTANCE (module memory, reset on
+ * cold start), not global. With N concurrent instances the worst case is
+ * N x DETAIL_HOURLY rows/hour (about 600 B/row incl. indexes). The global
+ * backstop is the daily retention job's row ceiling (migration 0062), which
+ * runs once a day, so a sustained flood can exceed the ceiling between runs.
+ * A single attacker can also exhaust a shared (server, reason) budget, after
+ * which legitimate rejections of that kind are only counted in the aggregate
+ * row (which carries no ip_hash). Rejection rows are labelled
+ * sigrank_traffic = 'rejected' and are exported as the PostHog event
+ * `mcp_request_rejected`, never as `exchange_mcp_call`; they do not count as
+ * calls or adoption. An aggregate row stands for suppressed_count requests.
+ * Rejection rows deliberately carry no User-Agent/clientInfo attribution
+ * (attribution_confidence 'none'): these requests are rejected before parsing,
+ * and the raw UA is never stored. Mapping note: body_timeout / handler_timeout rows use result 'error' under
+ * operation 'invalid_request' (the existing CHECK values); error_code carries
+ * the real reason. unsupported_protocol is defined for the routes but not yet
+ * emitted by them.
+ *
  * Rows use operation 'invalid_request' (valid under the existing CHECK) and
  * result denied | rate_limited | invalid_request, so this works before the
  * retention migration. Only server_id 'analyst' needs the migration.
@@ -22,6 +40,7 @@
 
 import { recordMcpCall, hashIp, type McpResult, type McpServerId } from "@/lib/exchange/mcp-observability";
 import { requestHost } from "@/lib/infra/request-host";
+import { trustedClientIp } from "@/lib/mcp/untrusted";
 
 export type McpRejectionReason =
   | "origin_forbidden"
@@ -66,7 +85,7 @@ export interface McpRejection {
   route: string;
   status: number;
   reason: McpRejectionReason;
-  /** Already-hashed client name header, if the caller has it; optional. */
+  /** Raw client name header, if the caller has it; recordMcpCall clips and charset-restricts it before storing. */
   clientName?: string;
 }
 
@@ -111,7 +130,8 @@ export async function recordMcpRejection(r: McpRejection): Promise<void> {
 
     await recordMcpCall({
       ...common(r.route, r.status, r.reason),
-      ip_hash: hashIp(r.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()),
+      // Same platform-trusted client IP the rate limiter uses (not the first raw x-forwarded-for entry).
+      ip_hash: ((ip) => (ip === "unknown" ? undefined : hashIp(ip)))(trustedClientIp(r.req.headers)),
       protocol_version: r.req.headers.get("mcp-protocol-version") ?? undefined,
       client_name: r.clientName,
     });

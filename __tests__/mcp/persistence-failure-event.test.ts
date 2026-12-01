@@ -18,7 +18,7 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
-import { recordMcpCall, classifyInsertError } from "@/lib/exchange/mcp-observability";
+import { recordMcpCall, classifyInsertError, resetInsertFailureSampler, INSERT_FAILURE_SAMPLE_MS } from "@/lib/exchange/mcp-observability";
 
 const rec = { server_id: "sigrank", transport: "remote_mcp", operation: "tools_call", result: "success" } as const;
 const events = () => h.capture.mock.calls.map((c) => c[1]);
@@ -28,6 +28,8 @@ describe("insert-failure observability", () => {
     h.capture.mockClear();
     h.result.error = null;
     h.throwOn = false;
+    resetInsertFailureSampler();
+    vi.useRealTimers();
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://x.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -46,7 +48,7 @@ describe("insert-failure observability", () => {
     expect(distinct).toBe("mcp-persistence");
     expect(props).toEqual({
       server_id: "sigrank", operation: "tools_call", transport: "remote_mcp",
-      error_class: "check_violation", $process_person_profile: false,
+      error_class: "check_violation", host: null, suppressed_since_last: 0, $process_person_profile: false,
     });
     expect(JSON.stringify(props)).not.toContain("secret_detail");
     expect(JSON.stringify(props)).not.toContain("actor_1");
@@ -59,6 +61,38 @@ describe("insert-failure observability", () => {
     expect(h.capture.mock.calls[0][1]).toBe("mcp_persistence_insert_failed");
     expect(props.error_class).toBe("exception");
     expect(JSON.stringify(props)).not.toContain("secret-value");
+  });
+
+  it("M7: failure events are sampled per instance and carry the suppressed count", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+    h.result.error = { message: "x", code: "23514" };
+    for (let i = 0; i < 50; i++) await recordMcpCall({ ...rec });
+    const failEvents = () => h.capture.mock.calls.filter((c) => c[1] === "mcp_persistence_insert_failed");
+    expect(failEvents()).toHaveLength(1); // 49 suppressed
+    vi.setSystemTime(new Date(Date.now() + INSERT_FAILURE_SAMPLE_MS + 1));
+    await recordMcpCall({ ...rec });
+    expect(failEvents()).toHaveLength(2);
+    expect((failEvents()[1][2] as Record<string, unknown>).suppressed_since_last).toBe(49);
+    // exchange_mcp_call is NOT sampled: every call still reaches PostHog.
+    expect(h.capture.mock.calls.filter((c) => c[1] === "exchange_mcp_call")).toHaveLength(51);
+  });
+
+  it("M4: client_unconfigured is reported only on production deployments", async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    vi.resetModules();
+    const fresh = await import("@/lib/exchange/mcp-observability");
+    fresh.resetInsertFailureSampler();
+    vi.stubEnv("VERCEL_ENV", "preview");
+    await fresh.recordMcpCall({ ...rec });
+    expect(events()).toEqual([]);
+    vi.stubEnv("VERCEL_ENV", "production");
+    await fresh.recordMcpCall({ ...rec, host: "signalaf.com" });
+    expect(events()).toEqual(["mcp_persistence_insert_failed"]);
+    expect((h.capture.mock.calls[0][2] as Record<string, unknown>)).toMatchObject({ error_class: "client_unconfigured", host: "signalaf.com" });
+    vi.unstubAllEnvs();
   });
 
   it("classifies common errors", () => {
