@@ -140,4 +140,23 @@ describe("PostHog first pageview (MEAS-01)", () => {
     expect(mocks.ph.capture.mock.calls[0][0]).toBe(`e${extra}`);
     expect(mocks.ph.capture.mock.calls.at(-1)![0]).toBe(`e${client.MAX_QUEUED_CALLS + extra - 1}`);
   });
+
+  it("returns to no-ops when the SDK chunk fails to load: nothing queues afterwards", async () => {
+    vi.resetModules();
+    vi.doMock("posthog-js", () => {
+      throw new Error("chunk load failed");
+    });
+    const client = await import("@/lib/infra/posthog/client");
+    client.posthog.capture("before"); // not initialised yet: no-op, not queued
+    const p = client.initPostHog();
+    client.posthog.capture("during");
+    expect(client.queuedCallCount()).toBe(1);
+    await p;
+    expect(client.queuedCallCount()).toBe(0);
+    for (let i = 0; i < client.MAX_QUEUED_CALLS * 2; i++) client.posthog.capture(`late${i}`);
+    client.posthog.identify("x");
+    expect(client.queuedCallCount()).toBe(0);
+    expect(mocks.ph.init).not.toHaveBeenCalled();
+    expect(mocks.ph.capture).not.toHaveBeenCalled();
+  });
 });

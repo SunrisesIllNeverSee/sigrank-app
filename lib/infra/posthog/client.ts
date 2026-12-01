@@ -7,6 +7,10 @@ let initialized = false;
 // The real posthog instance — null until dynamically imported + initialized.
 let realPosthog: typeof posthogType | null = null;
 
+// Set when the dynamic import fails (offline, blocker). The proxy then goes back
+// to plain no-ops so nothing is queued that could never be flushed.
+let loadFailed = false;
+
 // Fire-and-forget methods that are safe to defer. Calls made before the lazy
 // import resolves are queued and replayed in order right after `init`, so the
 // first `$pageview` of a page load is no longer lost (MEAS-01). Methods that
@@ -36,6 +40,11 @@ export function hasPostHogKey(): boolean {
   );
 }
 
+/** Number of calls waiting for the SDK (exposed for tests). */
+export function queuedCallCount(): number {
+  return pending.length;
+}
+
 function flushPending(ph: typeof posthogType) {
   const calls = pending;
   pending = [];
@@ -60,7 +69,7 @@ const posthog = new Proxy({} as typeof posthogType, {
     if (realPosthog) {
       return (realPosthog as unknown as Record<string, unknown>)[prop];
     }
-    if (initialized && QUEUED_METHODS.has(prop)) {
+    if (initialized && !loadFailed && QUEUED_METHODS.has(prop)) {
       return (...args: unknown[]) => {
         if (realPosthog) {
           return (realPosthog as unknown as Record<string, (...a: unknown[]) => unknown>)[prop](...args);
@@ -94,7 +103,8 @@ export async function initPostHog() {
   try {
     mod = await import("posthog-js");
   } catch {
-    pending = []; // chunk failed to load (offline, blocker): drop, never retain
+    loadFailed = true; // chunk failed to load (offline, blocker): stop queuing for good
+    pending = []; // and drop what was queued, never retain
     return;
   }
   const ph = mod.default;
