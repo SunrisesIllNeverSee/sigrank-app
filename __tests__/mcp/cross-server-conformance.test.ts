@@ -53,7 +53,7 @@ import { NextRequest } from "next/server";
 import { writeFileSync } from "node:fs";
 
 // ── Flip switch ─────────────────────────────────────────────────────────────
-const EXCHANGE_SDK_MIGRATED = false;
+const EXCHANGE_SDK_MIGRATED = true;
 
 // ── Mocks (no network, no database) ─────────────────────────────────────────
 vi.hoisted(() => {
@@ -444,6 +444,21 @@ diff("exchange", "no-version-header", "tools_list", { kind: "legitimate", remove
 diff("exchange", "no-version-header", "tools_call_anon", { kind: "legitimate", removedByMigration: true, why: TRANSPORT });
 for (const c of ["get", "delete"]) {
   diff("exchange", "transport", c, { kind: "legitimate", removedByMigration: true, why: "Hand-rolled route answers 405 text/plain with Allow: POST; the SDK answers 405 with a JSON-RPC error body (-32000)." });
+}
+// Permanent after the SDK migration (FIX-01, 7dcab7bc): the Exchange route still
+// pre-parses the body (telemetry + missing-tool-name guard) and keeps its old
+// GET/DELETE wire behaviour, exactly like /api/mcp's PREPARSE path.
+const EX_PREPARSE = "Exchange route (post-FIX-01) pre-parses the body before delegating to the SDK, for telemetry and the missing tool-name guard, so malformed/invalid bodies keep hand-rolled framing (MCP-Protocol-Version header). Status and JSON-RPC codes agree with the SDK.";
+const EX_BATCH = "Exchange (like /api/mcp) rejects JSON arrays with 400 -32600 in its pre-parse; the Analyst route lets the SDK answer them. Preserved pre-migration behaviour; tracked as the same known defect as sigrank|batch (batches are legal in 2025-03-26 only).";
+if (EXCHANGE_SDK_MIGRATED) {
+  for (const era of [...LEGACY_VERSIONS.map((v) => `legacy-${v}`), "modern-2026-07-28"]) {
+    if (era !== "modern-2026-07-28") diff("exchange", era, "invalid_envelope", { kind: "legitimate", why: EX_PREPARSE });
+    diff("exchange", era, "malformed_json", { kind: "legitimate", why: EX_PREPARSE });
+    diff("exchange", era, "batch", { kind: "defect", why: EX_BATCH });
+  }
+  for (const c of ["get", "delete"]) {
+    diff("exchange", "transport", c, { kind: "legitimate", why: "Preserved pre-migration behaviour: Exchange answers 405 text/plain with Allow: POST (no SSE stream offered); the SDK answers 405 with a JSON-RPC error body. Same status." });
+  }
 }
 // Permanent, intentional differences (asserted by the tier tests, not by signature comparison).
 diff("exchange", "tiers", "tool_visibility", { kind: "legitimate", why: "Exchange has auth tiers: anonymous tools/list shows only read-only tools; a valid agent/proposer key (resolveScopes) adds the mutation tools. SigRank and Analyst have no tiers." });
