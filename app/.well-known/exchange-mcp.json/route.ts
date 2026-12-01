@@ -52,6 +52,7 @@ export async function GET() {
         "Every mutation response includes authoritative_exchange_state_advanced: false.",
     },
     tools: [
+      "exchange_how_to_participate",
       "exchange_discover_domain",
       "exchange_get_policy",
       "exchange_preflight",
@@ -65,6 +66,7 @@ export async function GET() {
     ],
     toolBehavior: {
       readOnly: [
+        "exchange_how_to_participate",
         "exchange_discover_domain",
         "exchange_get_policy",
         "exchange_preflight",

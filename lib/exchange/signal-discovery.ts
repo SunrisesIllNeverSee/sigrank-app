@@ -1,0 +1,35 @@
+import { z } from "zod";
+import { SignalTypeSchema, VerificationModeSchema } from "@/lib/exchange-gateway/src/signal-schema";
+
+const timestamp = z.string().min(10).max(64).refine(v => /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(v) && Number.isFinite(Date.parse(v)), "Use an ISO 8601 date or timestamp");
+
+export const SignalDiscoveryFilters = z.object({
+  domain: z.string().trim().min(3).max(253).optional(),
+  type: SignalTypeSchema.optional(),
+  status: z.enum(["published", "paused", "closed", "expired", "withdrawn"]).optional(),
+  label: z.string().trim().min(1).max(100).optional(),
+  verification_mode: VerificationModeSchema.optional(),
+  consideration_mode: z.enum(["fixed", "maximum", "negotiable"]).optional(),
+  accepting_attempts: z.boolean().optional(),
+  published_after: timestamp.optional(),
+  expires_before: timestamp.optional(),
+  cursor: timestamp.optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+}).strict();
+
+export function parseHttpSignalFilters(params: URLSearchParams) {
+  const textFields = ["domain", "type", "status", "label", "verification_mode", "consideration_mode", "published_after", "expires_before", "cursor"];
+  const raw: Record<string, unknown> = {};
+  for (const key of textFields) {
+    if (params.has(key)) raw[key] = params.get(key);
+  }
+  if (params.has("limit")) {
+    const limit = params.get("limit")!;
+    raw.limit = /^\d+$/.test(limit) ? Number(limit) : limit;
+  }
+  if (params.has("accepting_attempts")) {
+    const flag = params.get("accepting_attempts");
+    raw.accepting_attempts = flag === "true" ? true : flag === "false" ? false : flag;
+  }
+  return SignalDiscoveryFilters.safeParse(raw);
+}

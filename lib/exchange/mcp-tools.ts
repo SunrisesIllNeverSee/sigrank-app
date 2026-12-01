@@ -1003,6 +1003,7 @@ export async function handleListSignals(args: {
   });
 
   return {
+    outcome: result.signals.length > 0 ? "signals_found" : "signals_empty",
     signals: result.signals.map((s) => ({
       signal_id: s.signal_id,
       revision: s.revision,
@@ -1036,6 +1037,7 @@ export async function handleGetSignal(args: {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
   return {
+    outcome: "signal_found",
     signal,
     authoritative_exchange_state_advanced: false,
     note: "A signal describes potential work. It is not an agreement to perform or pay. Verification of a signal attempt cannot advance exchange state.",
@@ -1058,6 +1060,7 @@ export async function handleGetAttempt(
   }
   const verification = await getVerification(args.attempt_id);
   return {
+    outcome: "attempt_found",
     attempt,
     verification: verification ?? null,
     authoritative_exchange_state_advanced: false,
