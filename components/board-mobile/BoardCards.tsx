@@ -63,7 +63,7 @@ const Card = memo(function Card({
         <span className="bc-av" style={avatarStyle(i)} aria-hidden="true">
           {o.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element -- operator avatar URL; fixed 36px tile */
-            <img src={o.avatarUrl} alt="" loading="lazy" />
+            <img src={o.avatarUrl} alt={`${o.name} avatar`} loading="lazy" />
           ) : (
             (o.name[0] ?? "·")
           )}

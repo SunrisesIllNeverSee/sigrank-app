@@ -316,7 +316,7 @@ export const BoardRow = memo(function BoardRow({
             {o.avatarUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element --
                  operator avatar URL; 24px fixed tile, no loader needed */
-              <img src={o.avatarUrl} alt="" loading="lazy" />
+              <img src={o.avatarUrl} alt={`${o.name} avatar`} loading="lazy" />
             ) : (
               o.name[0]
             )}

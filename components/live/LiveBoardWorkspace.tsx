@@ -268,7 +268,7 @@ function MedalDeck({
               <span className="mav">
                 {o.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={o.avatarUrl} alt="" loading="lazy" />
+                  <img src={o.avatarUrl} alt={`${o.name} avatar`} loading="lazy" />
                 ) : (
                   o.name[0]
                 )}
@@ -2229,7 +2229,7 @@ export function LiveBoardWorkspace({
                                     <span className="av" style={avatarStyle(member.position - 1)}>
                                       {member.avatar_url ? (
                                         // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={member.avatar_url} alt="" loading="lazy" />
+                                        <img src={member.avatar_url} alt={`${member.display_label} avatar`} loading="lazy" />
                                       ) : (member.display_label.charAt(0).toUpperCase() || "◌")}
                                     </span>
                                     <span>

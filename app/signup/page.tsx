@@ -36,7 +36,7 @@ export default function SignupPage() {
           <div className="account-access-content mx-auto flex max-w-md flex-col gap-6 py-12">
             <header className="flex flex-col items-center gap-2 text-center">
               <span className="font-mono text-3xl font-bold tracking-[0.1em] text-gold">SIGRANK</span>
-              <h1 className="font-mono text-lg font-bold tracking-wide text-text-primary">Create your operator profile</h1>
+              <h2 className="font-mono text-lg font-bold tracking-wide text-text-primary">Create your operator profile</h2>
             </header>
           </div>
         }

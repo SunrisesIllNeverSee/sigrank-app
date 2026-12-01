@@ -143,7 +143,7 @@ export function AccountMenu() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={operator.avatarUrl}
-                alt=""
+                alt={`${displayName} avatar`}
                 width={20}
                 height={20}
                 className="h-5 w-5 rounded-full object-cover"

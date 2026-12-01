@@ -130,7 +130,7 @@ export function MoversRail({
             <span className="mav">
               {m.avatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element -- profile image */
-                <img src={m.avatarUrl} alt="" loading="lazy" />
+                <img src={m.avatarUrl} alt={`${m.name} avatar`} loading="lazy" />
               ) : m.placeholder ? "·" : m.name[0] === "@" ?
                 (m.name[1] ?? "·") : (m.name[0] ?? "·")}
               {m.verified && !m.placeholder ? (
@@ -310,7 +310,7 @@ export function RotatingMovers({
               <span className="mav">
                 {m.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element -- profile image */
-                  <img src={m.avatarUrl} alt="" loading="lazy" />
+                  <img src={m.avatarUrl} alt={`${m.name} avatar`} loading="lazy" />
                 ) : m.name[0] === "@" ? (m.name[1] ?? "·") : (m.name[0] ?? "·")}
               </span>
               <span title={m.name}>{m.name}</span>

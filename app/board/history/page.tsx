@@ -10,6 +10,7 @@
 import type { Metadata } from "next";
 import { withOG } from "@/lib/seo";
 import { getHistoricalBoard } from "@/lib/history/board-2026-07-31";
+import { toClientBoard } from "@/lib/history/client-board";
 import { HistoryIsland } from "@/components/history/HistoryIsland";
 
 export const dynamic = "force-static";
@@ -22,5 +23,5 @@ export const metadata: Metadata = withOG({
 });
 
 export default function HistoricalBoardPage() {
-  return <HistoryIsland board={getHistoricalBoard()} />;
+  return <HistoryIsland board={toClientBoard(getHistoricalBoard())} />;
 }

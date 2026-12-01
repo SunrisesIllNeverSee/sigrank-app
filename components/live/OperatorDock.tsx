@@ -295,7 +295,7 @@ export function OperatorProfileTile({ d }: { d: ProfileView }) {
           {d.op?.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element --
                operator avatar URL; 38px fixed tile */
-            <img src={d.op.avatarUrl} alt="" loading="lazy" />
+            <img src={d.op.avatarUrl} alt={`${d.name} avatar`} loading="lazy" />
           ) : (
             d.name[0]
           )}

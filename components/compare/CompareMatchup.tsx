@@ -141,7 +141,7 @@ export function CompareMatchup({
             aria-hidden="true">
             {r.operator.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- public operator profile avatar
-              <img src={r.operator.avatar_url} alt="" loading="lazy" />
+              <img src={r.operator.avatar_url} alt={`${name} avatar`} loading="lazy" />
             ) : (
               <span className="cmp-profile-glyph">{glyphFor(cls)}</span>
             )}

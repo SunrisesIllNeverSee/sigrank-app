@@ -189,7 +189,7 @@ export function HallSpot({
           {h.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element --
                operator avatar URL; fixed tile */
-            <img src={h.avatarUrl} alt="" loading="lazy" />
+            <img src={h.avatarUrl} alt={`${hn ?? "Operator"} avatar`} loading="lazy" />
           ) : (
             (hn ?? "·")[0]
           )}
