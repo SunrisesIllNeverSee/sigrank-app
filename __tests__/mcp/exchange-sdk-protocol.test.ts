@@ -24,7 +24,7 @@ import { POST, GET, DELETE } from "@/app/api/exchange/mcp/route";
 const URL_ = "https://signalaf.com/api/exchange/mcp";
 const KEY = "test-admin-key-for-sdk-protocol";
 const READ_ONLY = [
-  "exchange_discover_domain", "exchange_get_policy", "exchange_preflight",
+  "exchange_how_to_participate", "exchange_discover_domain", "exchange_get_policy", "exchange_preflight",
   "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt",
 ];
 const MUTATING = [
@@ -143,14 +143,14 @@ describe("unsupported protocol versions", () => {
 describe("scope filtering and denial are unchanged", () => {
   beforeEach(() => h.record.mockClear());
 
-  it("authenticated tier lists all 10 tools (legacy and modern)", async () => {
+  it("authenticated tier lists all 11 tools (legacy and modern)", async () => {
     for (const r of [
       req({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { "x-exchange-agent-key": KEY, "mcp-protocol-version": "2025-11-25" }),
       modern("tools/list", {}, { "x-exchange-agent-key": KEY }),
     ]) {
       const names = (await parse(await POST(r))).result.tools.map((t: { name: string }) => t.name);
       expect(names).toEqual(expect.arrayContaining([...READ_ONLY, ...MUTATING]));
-      expect(names).toHaveLength(10);
+      expect(names).toHaveLength(11);
     }
     expect(last()).toMatchObject({ operation: "tools_list", auth_tier: expect.not.stringMatching(/^anonymous$/) });
   });

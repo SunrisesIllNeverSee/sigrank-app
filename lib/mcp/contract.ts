@@ -44,14 +44,18 @@ export const MCP_LATEST_PROTOCOL_VERSION = MCP_STATELESS_PROTOCOL_VERSION;
 export const MCP_PROTOCOL_VERSIONS_TEXT = MCP_ADVERTISED_PROTOCOL_VERSIONS.join(", ");
 
 /**
- * Exchange credential headers. A valid key (checked against the database)
- * grants BOTH exchange:attempt and exchange:propose. The x-exchange-actor-id
- * header grants nothing: it is observability metadata only.
+ * Exchange credential headers. resolveScopes reads a key from either header
+ * name, but only a registered agent key (or the reference bootstrap key,
+ * validated by validateAgentKey) grants scopes: it grants BOTH
+ * exchange:attempt and exchange:propose. A per-exchange proposer key is
+ * resource-specific and grants nothing here. The x-exchange-actor-id header
+ * grants nothing: it is observability metadata only.
  */
 export const EXCHANGE_KEY_HEADERS = ["x-exchange-agent-key", "x-exchange-proposer-key"] as const;
 export const EXCHANGE_METADATA_ONLY_HEADERS = ["x-exchange-actor-id"] as const;
 
 export const EXCHANGE_ANONYMOUS_TOOLS = [
+  "exchange_how_to_participate",
   "exchange_discover_domain",
   "exchange_get_policy",
   "exchange_preflight",

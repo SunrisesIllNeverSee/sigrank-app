@@ -22,7 +22,7 @@ describe("compareClaimsToLive", () => {
     expect(compareClaimsToLive(claims, allVersions(claims.tools))).toEqual([]);
   });
   it("flags a manifest tool the live server does not serve", () => {
-    const p = compareClaimsToLive(claims, allVersions(claims.tools.slice(1)));
+    const p = compareClaimsToLive(claims, allVersions(claims.tools.filter((t: string) => t !== "exchange_discover_domain")));
     expect(p.join("\n")).toMatch(/not served live: exchange_discover_domain/);
   });
   it("flags live tools missing from the manifest (e.g. mutation tools leaking to anonymous)", () => {

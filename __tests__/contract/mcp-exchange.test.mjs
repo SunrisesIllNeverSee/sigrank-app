@@ -37,6 +37,7 @@ async function source(relPath) {
 // ─── MCP tool registry tests ─────────────────────────────────────────────────
 
 const EXPECTED_EXCHANGE_TOOLS = [
+  "exchange_how_to_participate",
   "exchange_discover_domain",
   "exchange_get_policy",
   "exchange_preflight",
@@ -85,7 +86,7 @@ test("Exchange tool schemas reject unknown properties (additionalProperties: fal
 
 test("Read-only Exchange tools have readOnlyHint: true", async () => {
   const mod = await source("lib/exchange/mcp-server.ts");
-  const readOnlyTools = ["exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt"];
+  const readOnlyTools = ["exchange_how_to_participate", "exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt"];
   for (const tool of readOnlyTools) {
     const toolIdx = mod.indexOf(`name: "${tool}"`);
     assert.ok(toolIdx > -1, `Tool ${tool} must exist`);

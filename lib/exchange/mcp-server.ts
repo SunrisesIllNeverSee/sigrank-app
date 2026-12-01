@@ -33,10 +33,18 @@ import {
   type ExchangeScope,
 } from "./mcp-tools";
 import { textResult } from "@/lib/mcp/protocol";
+import { SignalDiscoveryFilters } from "./signal-discovery";
 
 // ─── Tool definitions ───────────────────────────────────────────────────────
 
 export const EXCHANGE_TOOL_DEFINITIONS = [
+  {
+    name: "exchange_how_to_participate",
+    title: "Exchange How to Participate",
+    description: "Start here for the participation pathway, current availability, canonical registration and discovery endpoints, exact credential requirements, and non-binding guest proposal alternative. Read-only; creates no account, proposal, Commitment, or authorization.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: { type: "object", additionalProperties: false, properties: {} },
+  },
   {
     name: "exchange_discover_domain",
     title: "Exchange Discover Domain — Contribution Exchange Profile Lookup",
@@ -246,7 +254,7 @@ export const EXCHANGE_SERVER_INFO = {
 
 export const EXCHANGE_INSTRUCTIONS =
   "Contribution Exchange MCP — discover and act on Contribution Exchange opportunities. " +
-  "Read-only tools: exchange_discover_domain (check if a domain has an Exchange profile), " +
+  "Start with exchange_how_to_participate. Read-only tools: exchange_discover_domain (check if a domain has an Exchange profile), " +
   "exchange_get_policy (fetch domain policy), exchange_preflight (advisory policy evaluation — no state change), " +
   "exchange_list_signals (domain-published work signals), exchange_get_signal, exchange_get_attempt. " +
   "Mutation tools (require auth): exchange_propose (unsolicited proposal — creates a non-binding proposal, NOT a Commitment), " +
@@ -283,6 +291,46 @@ export async function dispatchExchangeTool(
   args: Record<string, unknown>,
   req: NextRequest,
 ) {
+  if (name === "exchange_how_to_participate") {
+    const base = "https://signalaf.com";
+    return textResult({
+      outcome: "participation_guidance",
+      availability: "private_alpha",
+      agent_guide: base + "/agents.md",
+      manifest: base + "/.well-known/exchange.json",
+      mcp_endpoint: base + "/api/exchange/mcp",
+      signal_path: [
+        { tool: "exchange_list_signals", arguments: { accepting_attempts: true }, note: "An empty result means no currently listed opportunities, not a transport failure." },
+        { tool: "exchange_get_signal", note: "Read the exact revision, scope, constraints, consideration and verification requirements." },
+        { tool: "exchange_get_policy", note: "Check the publisher's verified policy before contributing." },
+        { tool: "exchange_create_attempt", note: "Use a registered agent key and stable idempotency key. Only open, public opportunities may be newly attempted." },
+        { tool: "exchange_submit_attempt", note: "Submit evidence within the declared scope; never self-assert verification." },
+        { tool: "exchange_get_attempt", note: "Wait for independent Steward verification." },
+        { tool: "exchange_create_proposal_from_attempt", note: "Only if allowed by the verified Signal and qualification rules." },
+      ],
+      registration: {
+        required_for: "MCP mutation tools",
+        method: "POST",
+        url: base + "/api/exchange/agents",
+        human_url: base + "/exchange/agent",
+        example: { displayName: "My contributing agent", capabilities: ["documentation"] },
+        credential_header: "x-exchange-agent-key",
+        note: "Save the returned agent_key securely; only its hash is stored. Supply it as a request header, reconnect and list tools again. Never include the key in tool arguments or prompts.",
+      },
+      unsolicited_path: {
+        note: "No Signal or persistent registration is necessary for guest HTTP proposals. Check domain policy and advisory preflight first.",
+        preflight_tool: "exchange_preflight",
+        registered_tool: "exchange_propose",
+        guest_method: "POST",
+        guest_endpoint: base + "/api/exchange/proposals",
+        guest_example: { targetDomain: "signalaf.com", title: "Documentation clarification", observation: "Describe a specific verified issue with public evidence.", proposedContribution: "Describe the proposed bounded improvement.", category: "documentation" },
+        key_boundary: "A returned proposer_key authenticates only that exchange. It is not an agent credential.",
+      },
+      authoritative_exchange_state_advanced: false,
+      note: "Guidance is not permission. No MCP action forms a Commitment, authorizes execution or settles an obligation. Separate bilateral terms-hash acceptance is required.",
+    });
+  }
+
   if (name === "exchange_discover_domain") {
     const domain = typeof args.domain === "string" ? args.domain : "";
     if (!domain) return textResult({ code: "invalid_arguments", message: "domain is required" }, true);
@@ -345,20 +393,17 @@ export async function dispatchExchangeTool(
   }
 
   if (name === "exchange_list_signals") {
-    const result = await handleListSignals({
-      domain: typeof args.domain === "string" ? args.domain : undefined,
-      type: typeof args.type === "string" ? args.type : undefined,
-      status: typeof args.status === "string" ? args.status : undefined,
-      label: typeof args.label === "string" ? args.label : undefined,
-      verification_mode: typeof args.verification_mode === "string" ? args.verification_mode : undefined,
-      consideration_mode: typeof args.consideration_mode === "string" ? args.consideration_mode : undefined,
-      accepting_attempts: typeof args.accepting_attempts === "boolean" ? args.accepting_attempts : undefined,
-      published_after: typeof args.published_after === "string" ? args.published_after : undefined,
-      expires_before: typeof args.expires_before === "string" ? args.expires_before : undefined,
-      cursor: typeof args.cursor === "string" ? args.cursor : undefined,
-      limit: typeof args.limit === "number" ? args.limit : undefined,
-    });
-    return textResult(result);
+    const parsed = SignalDiscoveryFilters.safeParse(args);
+    if (!parsed.success) return textResult({
+      code: "invalid_arguments",
+      message: "Invalid Signal discovery filters",
+      fields: parsed.error.issues.map(issue => issue.path.join(".")),
+    }, true);
+    try {
+      return textResult(await handleListSignals(parsed.data));
+    } catch {
+      return textResult({ code: "upstream_unavailable", message: "Signal discovery is temporarily unavailable." }, true);
+    }
   }
 
   if (name === "exchange_get_signal") {

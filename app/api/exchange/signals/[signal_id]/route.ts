@@ -26,7 +26,7 @@ export async function GET(
   }
 
   try {
-    const signal = await getSignal(signal_id);
+    const signal = await getSignal(signal_id, { publicOnly: true });
     if (!signal) {
       await logEncounter({
         targetDomain: "",

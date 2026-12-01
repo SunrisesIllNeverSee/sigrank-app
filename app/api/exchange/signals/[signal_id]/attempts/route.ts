@@ -37,12 +37,18 @@ export async function POST(
   }
 
   // Get the signal to check participation rules
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) {
     return NextResponse.json(
       { error: "Signal not found" },
       { status: 404, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
+  }
+
+  // Non-open eligibility requires an invitation/participant ACL, which is
+  // not implemented on the public attempt ingress. Fail closed.
+  if (signal.participation.eligibility !== "open") {
+    return NextResponse.json({ error: "Signal participation is not open" }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-attempt") });
   }
 
   // Check if signal is accepting attempts
