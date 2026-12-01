@@ -12,6 +12,23 @@
  * lifecycle (legacy 2025-era sessions AND stateless 2026-07-28) owned by the
  * SDK's createMcpHandler. Exchange surface: lib/exchange/mcp-sdk-server.ts.
  *
+ * Route code that remains on top of the SDK (each one justified, each pinned by
+ * __tests__/mcp/exchange-sdk-protocol.test.ts or the conformance matrix):
+ * - Origin check (403) and GET/DELETE 405 (Allow: POST), preserved from the
+ *   pre-migration route.
+ * - Telemetry: the body is parsed once for lifecycle/rejection telemetry, and
+ *   every SDK rejection is recorded with a bounded error_code.
+ * - Unexpected handler failures: the adapter throws a fixed generic -32603 (no
+ *   internal text); the route maps it to HTTP 500 like the pre-migration route.
+ * - Non-object tools/call `arguments` are coerced to {} before the SDK sees them
+ *   so the pre-migration tool-level `invalid_arguments` result is kept.
+ * - Accept leniency: a client that does not offer both application/json and
+ *   text/event-stream (curl, health probes, older registries) is still served,
+ *   as the pre-migration route did; the SDK would answer 406. Such clients get
+ *   a plain JSON body (single SSE frame unwrapped).
+ * - JSON-RPC batches are NOT rejected here: the SDK decides per negotiated era
+ *   (accepted by the legacy 2025-03-26 transport, rejected for the later eras).
+ *
  * Invariants:
  * - No tool creates a Commitment, authorization, or settlement
  * - Every mutation response includes authoritative_exchange_state_advanced: false
@@ -20,29 +37,77 @@
  */
 
 import type { NextRequest } from "next/server";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import { createMcpHandler, DEFAULT_MAX_REQUEST_BODY_SIZE } from "@modelcontextprotocol/server";
 import { requestHost } from "@/lib/infra/request-host";
 import { rpcError, allowedOrigin, type RpcRequest } from "@/lib/mcp/protocol";
 import { recordMcpCall, hashIp } from "@/lib/exchange/mcp-observability";
-import { createExchangeServer, type ExchangeObservability } from "@/lib/exchange/mcp-sdk-server";
+import {
+  createExchangeServer,
+  INTERNAL_ERROR_MESSAGE,
+  type ExchangeObservability,
+  type ExchangeRequestState,
+} from "@/lib/exchange/mcp-sdk-server";
 
 export const dynamic = "force-dynamic";
 
-/** JSON-RPC error code of an SDK response (plain JSON or a single SSE data frame). */
-async function rpcErrorCodeOf(res: Response): Promise<{ code?: number; message?: string }> {
-  try {
-    let text = await res.clone().text();
-    const frame = text.match(/^data:\s*(.+)$/m);
-    if (frame) text = frame[1];
-    const parsed = JSON.parse(text) as { error?: { code?: unknown; message?: unknown } };
-    return {
-      code: typeof parsed.error?.code === "number" ? parsed.error.code : undefined,
-      message: typeof parsed.error?.message === "string" ? parsed.error.message : undefined,
-    };
-  } catch {
-    return {};
+const MAX_BODY_BYTES = DEFAULT_MAX_REQUEST_BODY_SIZE;
+/** At most this many distinct SDK rejections are recorded for one (batch) request. */
+const MAX_REJECTIONS_RECORDED = 10;
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Request-scoped state, handed to the per-request factory through a stamped header. */
+const requestStates = new Map<string, ExchangeRequestState>();
+const STATE_HEADER = "x-mcp-state-token";
+
+/**
+ * Bounded error_code for an SDK-originated rejection. Values are a closed set
+ * (never derived from caller text), so telemetry cardinality stays fixed.
+ */
+function classifyRejection(status: number, code: number | undefined, message: string | undefined): string {
+  if (status === 415) return "unsupported_media_type";
+  if (status === 406) return "not_acceptable";
+  if (status === 413) return "payload_too_large";
+  if (status === 405) return "method_not_allowed";
+  if (code === -32022 || /unsupported protocol version/i.test(message ?? "")) return "unsupported_protocol";
+  switch (code) {
+    case -32020: return "header_mismatch";
+    case -32602: return "invalid_params";
+    case -32600: return "invalid_request";
+    case -32700: return "parse_error";
+    case -32603: return "internal_error";
+    default: return "sdk_rejected";
   }
 }
+
+/**
+ * Every JSON-RPC message in an SDK response: plain JSON (object or array) or
+ * SSE, where the data lines of one event are concatenated (SSE framing) and
+ * empty priming events are skipped.
+ */
+function parseMessages(text: string, contentType: string): Json[] {
+  const t = text.trim();
+  if (!t) return [];
+  const out: unknown[] = [];
+  const push = (v: unknown) => (Array.isArray(v) ? out.push(...v) : out.push(v));
+  if (contentType.includes("text/event-stream")) {
+    for (const event of t.split(/\r?\n\r?\n/)) {
+      const data = event
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).replace(/^ /, ""))
+        .join("\n");
+      if (!data.trim()) continue;
+      try { push(JSON.parse(data)); } catch { /* not JSON: ignore */ }
+    }
+  } else {
+    try { push(JSON.parse(t)); } catch { /* not JSON: ignore */ }
+  }
+  return out.filter(isObject);
+}
+
+const isRpcResponse = (m: Json) => "result" in m || "error" in m;
 
 // createMcpHandler: modern (2026-07-28 stateless) + legacy (2025-era) traffic.
 // The factory runs per request; request context rides on stamped headers.
@@ -58,13 +123,56 @@ const mcpHandler = createMcpHandler(({ requestInfo }) => {
     protocol_version: h.get("mcp-protocol-version") ?? undefined,
     host: requestHost(req),
     start_time: Number(h.get("x-mcp-start-time")) || Date.now(),
+    state: requestStates.get(h.get(STATE_HEADER) ?? ""),
   };
   return createExchangeServer(req, obs);
 }, {
   // Exchange tools emit no mid-call notifications; keep the plain-JSON
   // response body the pre-SDK route always returned.
   responseMode: "json",
+  maxRequestBodySize: MAX_BODY_BYTES,
 });
+
+/** Read the body as text, refusing (null) once it exceeds MAX_BODY_BYTES. */
+async function readBoundedBody(req: NextRequest): Promise<string | null> {
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+  return new TextDecoder().decode(buf);
+}
+
+/**
+ * Non-object tools/call `arguments` are coerced to {} so the Exchange handler
+ * returns its tool-level `invalid_arguments` result (pre-migration behaviour)
+ * instead of the SDK's -32602. Returns true when anything was changed.
+ */
+function coerceToolArguments(message: unknown): boolean {
+  let changed = false;
+  for (const m of Array.isArray(message) ? message : [message]) {
+    if (!isObject(m) || m.method !== "tools/call" || !isObject(m.params)) continue;
+    if ("arguments" in m.params && m.params.arguments !== undefined && !isObject(m.params.arguments)) {
+      m.params.arguments = {};
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 export async function POST(req: NextRequest) {
   if (!allowedOrigin(req)) {
@@ -95,47 +203,48 @@ export async function POST(req: NextRequest) {
       ...fields,
     });
 
-  // The body is read once here (envelope checks + lifecycle telemetry) and
-  // handed to the SDK unchanged.
-  let rawBody: string;
-  let message: RpcRequest;
+  // The body is read once here (bounded; envelope checks + telemetry) and
+  // handed to the SDK (unchanged except for the tools/call arguments coercion).
+  let rawBody = await readBoundedBody(req);
+  if (rawBody === null) {
+    await record({ operation: "invalid_request", result: "invalid_request", error_code: "payload_too_large" });
+    return rpcError(null, -32600, `Payload Too Large: Request body must not exceed ${MAX_BODY_BYTES} bytes`, undefined, 413);
+  }
+  let parsed: unknown;
   try {
-    rawBody = await req.text();
-    message = JSON.parse(rawBody) as RpcRequest;
+    parsed = JSON.parse(rawBody);
   } catch {
     await record({ operation: "invalid_request", result: "invalid_request", error_code: "parse_error" });
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+  // Arrays (JSON-RPC batches) go straight to the SDK, which decides per era.
+  const isBatch = Array.isArray(parsed);
+  const message = (isBatch ? undefined : parsed) as RpcRequest | undefined;
+  if (!isBatch && (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string")) {
     await record({ operation: "invalid_request", result: "invalid_request", error_code: "invalid_request" });
-    return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
+    return rpcError((message as RpcRequest | undefined)?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
-  const id = message.id ?? null;
-  const method = message.method;
+  const id = message?.id ?? null;
+  const method = message?.method;
 
-  if (method === "initialize") {
-    // Recorded even for an unsupported requested version: the SDK negotiates
-    // (a legacy initialize with an unknown version is answered with the
-    // server's latest, per the 2025 lifecycle) and clients retry or disconnect.
-    await record({
-      operation: "initialize",
-      protocol_version: (message.params?.protocolVersion as string | undefined) ?? requestTelemetry.protocol_version,
-      result: "success",
-    });
-  }
-
-  if (method === "tools/call" && typeof message.params?.name !== "string") {
+  if (method === "tools/call" && typeof message?.params?.name !== "string") {
     await record({ operation: "tools_call", result: "invalid_request", error_code: "missing_tool_name" });
     return rpcError(id, -32602, "Invalid params", { required: "params.name" });
   }
 
+  if (coerceToolArguments(parsed)) rawBody = JSON.stringify(parsed);
+
   // Stamp observability context for the factory / handlers (tools/list and
   // tools/call are recorded there, with the actual scopes, result and duration).
+  const state: ExchangeRequestState = { recorded: false };
+  const token = crypto.randomUUID();
+  requestStates.set(token, state);
   const forwardedHeaders = new Headers(req.headers);
   forwardedHeaders.set("x-mcp-start-time", String(startTime));
   forwardedHeaders.set("x-request-id", requestId);
+  forwardedHeaders.set(STATE_HEADER, token);
   // The pre-SDK route never required an Accept header; keep accepting such
   // clients (the SDK's Streamable HTTP transport otherwise answers 406).
   const accept = forwardedHeaders.get("accept") ?? "";
@@ -145,38 +254,94 @@ export async function POST(req: NextRequest) {
   }
   const sdkRequest = new Request(req.url, { method: "POST", headers: forwardedHeaders, body: rawBody });
 
-  const response = await mcpHandler.fetch(sdkRequest);
+  let response: Response;
+  let bodyText: string;
+  try {
+    response = await mcpHandler.fetch(sdkRequest);
+    bodyText = await response.text();
+  } finally {
+    requestStates.delete(token);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  const isSse = contentType.includes("text/event-stream");
+  const messages = parseMessages(bodyText, contentType);
+  const responses = messages.filter(isRpcResponse);
+  const errors = responses.filter((m) => isObject(m.error));
+  const codeOf = (m: Json) => (isObject(m.error) && typeof m.error.code === "number" ? m.error.code : undefined);
+  const textOf = (m: Json) => (isObject(m.error) && typeof m.error.message === "string" ? m.error.message : undefined);
 
-  // Rejections the SDK produced before any handler ran.
-  if (response.status >= 400 || method !== "tools/list" && method !== "tools/call" && method !== "initialize") {
-    const { code, message: errMessage } = await rpcErrorCodeOf(response);
-    if (code === -32022 || (response.status === 400 && /unsupported protocol version/i.test(errMessage ?? ""))) {
-      await record({ operation: "invalid_request", result: "invalid_request", error_code: "unsupported_protocol" });
-    } else if (code === -32601) {
+  // ── Telemetry for what the SDK decided (handlers record their own rows) ──
+  if (method === "initialize") {
+    // A legacy initialize with an unknown version is answered with the server's
+    // latest (a legitimate 200); anything the SDK rejected is not a success.
+    const err = errors[0];
+    const initVersion = (message?.params?.protocolVersion as string | undefined) ?? requestTelemetry.protocol_version;
+    if (response.status < 400 && !err) {
+      await record({ operation: "initialize", protocol_version: initVersion, result: "success" });
+    } else {
       await record({
-        operation: "unsupported_method",
-        result: "error",
-        error_code: "method_not_found",
-        metadata: { method: method.slice(0, 64) },
+        operation: "initialize",
+        protocol_version: initVersion,
+        result: "invalid_request",
+        error_code: classifyRejection(response.status, err ? codeOf(err) : undefined, err ? textOf(err) : undefined),
       });
     }
+  } else if (response.status >= 400 && errors.length === 0) {
+    // Rejected with no JSON-RPC error body (415/406/413 plain responses...).
+    await record({ operation: "invalid_request", result: "invalid_request", error_code: classifyRejection(response.status, undefined, undefined) });
+  } else {
+    const seen = new Set<string>();
+    for (const err of errors) {
+      const code = codeOf(err);
+      if (code === -32603 && state.recorded) continue; // the handler already recorded internal_error
+      const key = `${code}`;
+      if (seen.has(key) || seen.size >= MAX_REJECTIONS_RECORDED) continue;
+      seen.add(key);
+      if (code === -32601) {
+        await record({
+          operation: "unsupported_method",
+          result: "error",
+          error_code: "method_not_found",
+          ...(method ? { metadata: { method: method.slice(0, 64) } } : {}),
+        });
+      } else if (code === -32603) {
+        await record({ operation: "invalid_request", result: "error", error_code: "internal_error" });
+      } else {
+        await record({
+          operation: "invalid_request",
+          result: "invalid_request",
+          error_code: classifyRejection(response.status, code, textOf(err)),
+        });
+      }
+    }
   }
-  return clientAcceptsSse ? response : sseToJson(response);
-}
 
-/**
- * The SDK's legacy leg frames a single reply as one SSE event. A client that
- * did not ask for text/event-stream gets the plain JSON body the route has
- * always returned (Exchange tools never stream, so there is exactly one frame).
- */
-async function sseToJson(res: Response): Promise<Response> {
-  if (!res.headers.get("content-type")?.includes("text/event-stream")) return res;
-  const frame = (await res.text()).match(/^data:\s*(.+)$/m);
-  if (!frame) return res;
-  const headers = new Headers(res.headers);
-  headers.set("content-type", "application/json");
+  // ── Response shaping ──
+  const only = responses.length === 1 && messages.length >= 1 && !isBatch ? responses[0] : undefined;
+
+  // Unexpected handler failure: fixed generic body, HTTP 500 (as before the migration).
+  if (only && codeOf(only) === -32603) {
+    return rpcError((only.id as string | number | null | undefined) ?? null, -32603, INTERNAL_ERROR_MESSAGE, undefined, 500);
+  }
+
+  const headers = new Headers(response.headers);
   headers.delete("content-length");
-  return new Response(frame[1], { status: res.status, headers });
+  // Restore the pre-migration negotiated-version header on initialize.
+  if (method === "initialize" && only && isObject(only.result) && typeof only.result.protocolVersion === "string") {
+    headers.set("MCP-Protocol-Version", only.result.protocolVersion);
+  }
+
+  if (!clientAcceptsSse && isSse && responses.length > 0) {
+    // This client did not ask for text/event-stream: give it the plain JSON the
+    // route has always returned (Exchange emits no notifications, so the
+    // response message(s) are the whole exchange). Drop SSE-only headers.
+    for (const h of ["connection", "x-accel-buffering", "cache-control"]) headers.delete(h);
+    headers.set("cache-control", "no-store");
+    headers.set("content-type", "application/json");
+    const payload = isBatch || responses.length > 1 ? responses : responses[0];
+    return new Response(JSON.stringify(payload), { status: response.status, headers });
+  }
+  return new Response(bodyText === "" ? null : bodyText, { status: response.status, statusText: response.statusText, headers });
 }
 
 export async function GET() {
