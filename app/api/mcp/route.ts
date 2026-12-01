@@ -51,6 +51,7 @@ import {
   hashIp,
   deriveAuthTier,
 } from "@/lib/exchange/mcp-observability";
+import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
 import { requestHost } from "@/lib/infra/request-host";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { posthogMcp } from "@/lib/mcp/server";
@@ -81,6 +82,10 @@ export async function POST(req: NextRequest) {
   const clientVersion = req.headers.get("mcp-client-version") ?? undefined;
   const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
   const host = requestHost(req);
+  const requestTelemetry = {
+    user_agent: req.headers.get("user-agent") ?? undefined,
+    protocol_version: req.headers.get("mcp-protocol-version") ?? undefined,
+  };
 
   // 2. Parse the request body to check for Exchange tool calls and record telemetry
   let message: RpcRequest;
@@ -92,8 +97,8 @@ export async function POST(req: NextRequest) {
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  if (message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    return rpcError(message.id ?? null, -32600, "Invalid Request", undefined, 400);
+  if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+    return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
   const id = message.id ?? null;
@@ -102,10 +107,12 @@ export async function POST(req: NextRequest) {
   // 3. Observability for initialize and tools/list
   if (method === "initialize") {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "sigrank",
       transport: "remote_mcp",
       operation: "initialize",
+      protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
       result: "success",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
@@ -117,6 +124,7 @@ export async function POST(req: NextRequest) {
 
   if (method === "tools/list") {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "sigrank",
       transport: "remote_mcp",
@@ -146,11 +154,13 @@ export async function POST(req: NextRequest) {
       if (scopeError) {
         const authTier = deriveAuthTier(scopes);
         await recordMcpCall({
+          ...requestTelemetry,
           request_id: requestId,
           server_id: "sigrank",
           transport: "remote_mcp",
           operation: "tools_call",
           tool_name: name,
+          known_tool: true,
           auth_tier: authTier,
           scopes: [...scopes],
           result: "denied",
@@ -171,14 +181,17 @@ export async function POST(req: NextRequest) {
         result = await dispatchExchangeTool(name, toolArgs, req);
       } catch {
         await recordMcpCall({
+          ...requestTelemetry,
           request_id: requestId,
           server_id: "sigrank",
           transport: "remote_mcp",
           operation: "tools_call",
           tool_name: name,
+          known_tool: true,
           auth_tier: deriveAuthTier(scopes),
           scopes: [...scopes],
           result: "error",
+          error_code: "internal_error",
           duration_ms: Date.now() - startTime,
           ip_hash: ipHash,
           client_name: clientName,
@@ -207,18 +220,17 @@ export async function POST(req: NextRequest) {
       }
 
       // Record the legacy bridge call
-      const isError = result && typeof result === "object" && "isError" in result
-        ? (result as { isError: boolean }).isError
-        : false;
       await recordMcpCall({
+        ...requestTelemetry,
         request_id: requestId,
         server_id: "sigrank",
         transport: "remote_mcp",
         operation: "tools_call",
         tool_name: name,
+        known_tool: true,
         auth_tier: deriveAuthTier(scopes),
         scopes: [...scopes],
-        result: isError ? "error" : "success",
+        ...classifyMcpToolResult(result),
         duration_ms: Date.now() - startTime,
         ip_hash: ipHash,
         client_name: clientName,
@@ -233,6 +245,7 @@ export async function POST(req: NextRequest) {
         "exchange_mcp_legacy_bridge_call",
         {
           tool_name: name,
+          known_tool: true,
           migration_target: "https://signalaf.com/api/exchange/mcp",
           removal_date: "2026-12-31",
           client_name: clientName ?? null,

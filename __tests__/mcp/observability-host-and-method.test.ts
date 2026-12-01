@@ -7,7 +7,8 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }),
 }));
 
-import { recordMcpCall, bucketMcpMethod } from "@/lib/exchange/mcp-observability";
+import { recordMcpCall, bucketMcpMethod, bucketProtocolVersion } from "@/lib/exchange/mcp-observability";
+import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
 import { requestHost } from "@/lib/infra/request-host";
 
 describe("MCP analytics host and method properties", () => {
@@ -52,5 +53,35 @@ describe("MCP analytics host and method properties", () => {
     await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation: "tools_call", tool_name: "rank_paste", result: "success" });
     const props = h.capture.mock.calls[0][2] as Record<string, unknown>;
     expect(props).toMatchObject({ operation: "tools_call", host: null, method: null });
+  });
+
+  it("tags user-agent probes and keeps unknown tool names and raw user agents out of PostHog", async () => {
+    await recordMcpCall({ server_id: "contribution-exchange", transport: "remote_mcp",
+      operation: "tools_call", result: "error", tool_name: "__mcp_index_nonexistent__",
+      known_tool: false, user_agent: "mcp-index/0.1 (private marker)", protocol_version: "unexpected secret" });
+    const props = h.capture.mock.calls[0][2] as Record<string, unknown>;
+    expect(props).toMatchObject({ sigrank_traffic: "probe", is_probe: true, tool_name: "unknown_tool", mcp_tool_known: false, protocol_version: "other", $process_person_profile: false });
+    expect(JSON.stringify(props)).not.toContain("private marker");
+    expect(JSON.stringify(props)).not.toContain("unexpected secret");
+  });
+
+  it("does not equate unknown tools with probes and filters known scanner discovery", async () => {
+    await recordMcpCall({ server_id: "contribution-exchange", transport: "remote_mcp",
+      operation: "initialize", result: "success", user_agent: "mcp-index/0.1" });
+    expect(h.capture).not.toHaveBeenCalled();
+    await recordMcpCall({ server_id: "contribution-exchange", transport: "remote_mcp",
+      operation: "tools_call", result: "error", tool_name: "typo", known_tool: false, user_agent: "claude-code/2" });
+    expect(h.capture.mock.calls[0][2]).toMatchObject({ sigrank_traffic: "client", is_probe: false, mcp_tool_known: false });
+  });
+
+  it("keeps MCP error codes and business outcomes distinct, with finite buckets", () => {
+    const response = (data: object, isError = false) => ({ isError, content: [{ type: "text", text: JSON.stringify(data) }] });
+    expect(classifyMcpToolResult(response({ code: "invalid_arguments" }, true))).toEqual({ result: "error", error_code: "invalid_arguments" });
+    expect(classifyMcpToolResult(response({ code: "secret string" }, true))).toEqual({ result: "error", error_code: "tool_error" });
+    expect(classifyMcpToolResult(response({ outcome: "not_found" }))).toEqual({ result: "success", tool_outcome: "not_found" });
+    expect(classifyMcpToolResult(response({ outcome: "created" }))).toEqual({ result: "success", tool_outcome: "created" });
+    expect(classifyMcpToolResult(response({ outcome: "private payload" }))).toEqual({ result: "success" });
+    expect(bucketProtocolVersion("2025-11-25")).toBe("2025-11-25");
+    expect(bucketProtocolVersion(null)).toBe("unspecified");
   });
 });

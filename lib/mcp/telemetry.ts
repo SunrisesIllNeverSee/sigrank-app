@@ -16,6 +16,7 @@
 
 import type { NextRequest } from "next/server";
 import { recordMcpCall, hashIp } from "@/lib/exchange/mcp-observability";
+import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
 import { requestHost } from "@/lib/infra/request-host";
 
 /**
@@ -44,6 +45,8 @@ export interface ToolCallObservability {
   ip_hash: string | undefined;
   client_name: string | undefined;
   client_version: string | undefined;
+  user_agent?: string;
+  protocol_version?: string;
   host: string | undefined;
   start_time: number;
 }
@@ -59,6 +62,8 @@ export function observabilityFromRequest(req: NextRequest): ToolCallObservabilit
     ip_hash: hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()),
     client_name: req.headers.get("mcp-client-name") ?? undefined,
     client_version: req.headers.get("mcp-client-version") ?? undefined,
+    user_agent: req.headers.get("user-agent") ?? undefined,
+    protocol_version: req.headers.get("mcp-protocol-version") ?? undefined,
     host: requestHost(req),
     start_time: startTimeHeader ? Number(startTimeHeader) : Date.now(),
   };
@@ -74,16 +79,15 @@ export async function recordToolCallResult(
   toolName: string,
   result: unknown,
 ): Promise<void> {
-  const isError =
-    result && typeof result === "object" && "isError" in result
-      ? (result as { isError: boolean }).isError
-      : false;
   await recordToolCall({
     request_id: obs.request_id,
     operation: "tools_call",
     tool_name: toolName,
     auth_tier: "anonymous",
-    result: isError ? "error" : "success",
+    ...classifyMcpToolResult(result),
+    known_tool: true,
+    user_agent: obs.user_agent,
+    protocol_version: obs.protocol_version,
     duration_ms: Date.now() - obs.start_time,
     ip_hash: obs.ip_hash,
     client_name: obs.client_name,

@@ -33,6 +33,7 @@ import {
   EXCHANGE_INSTRUCTIONS,
   filterExchangeToolsByScope,
   dispatchExchangeTool,
+  isExchangeTool,
   resolveScopes,
   enforceScopeForCall,
 } from "@/lib/exchange/mcp-server";
@@ -43,8 +44,8 @@ import {
   deriveAuthTier,
   type McpTransport,
   type McpOperation,
-  type McpResult,
 } from "@/lib/exchange/mcp-observability";
+import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
 
 export const dynamic = "force-dynamic";
 
@@ -69,12 +70,17 @@ export async function POST(req: NextRequest) {
   const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
   const transport: McpTransport = "remote_mcp";
   const host = requestHost(req);
+  const requestTelemetry = {
+    user_agent: req.headers.get("user-agent") ?? undefined,
+    protocol_version: req.headers.get("mcp-protocol-version") ?? undefined,
+  };
 
   let message: RpcRequest;
   try {
     message = (await req.json()) as RpcRequest;
   } catch {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
@@ -90,8 +96,9 @@ export async function POST(req: NextRequest) {
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  if (message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+  if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
@@ -104,7 +111,7 @@ export async function POST(req: NextRequest) {
       client_version: clientInfo.version,
       host,
     });
-    return rpcError(message.id ?? null, -32600, "Invalid Request", undefined, 400);
+    return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
   const id = message.id ?? null;
@@ -113,10 +120,12 @@ export async function POST(req: NextRequest) {
   if (method === "initialize") {
     const negotiated = negotiateProtocolVersion(message.params?.protocolVersion);
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
       operation: "initialize",
+      protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
       result: "success",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
@@ -142,6 +151,7 @@ export async function POST(req: NextRequest) {
   const version = req.headers.get("mcp-protocol-version");
   if (version && !SUPPORTED_VERSIONS.has(version)) {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
@@ -171,6 +181,7 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key"),
     );
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
@@ -193,6 +204,7 @@ export async function POST(req: NextRequest) {
     const args = message.params?.arguments;
     if (typeof name !== "string") {
       await recordMcpCall({
+        ...requestTelemetry,
         request_id: requestId,
         server_id: "contribution-exchange",
         transport,
@@ -213,11 +225,13 @@ export async function POST(req: NextRequest) {
     if (scopeError) {
       const authTier = deriveAuthTier(scopes);
       await recordMcpCall({
+        ...requestTelemetry,
         request_id: requestId,
         server_id: "contribution-exchange",
         transport,
         operation: "tools_call",
         tool_name: name,
+        known_tool: isExchangeTool(name),
         auth_tier: authTier,
         scopes: [...scopes],
         result: "denied",
@@ -247,22 +261,19 @@ export async function POST(req: NextRequest) {
     const targetDomain = typeof argsRecord.target_domain === "string" ? argsRecord.target_domain
       : typeof argsRecord.domain === "string" ? argsRecord.domain
       : undefined;
-    // Determine result status from the tool result
-    const isError = result && typeof result === "object" && "isError" in result
-      ? (result as { isError: boolean }).isError
-      : false;
-    const callResult: McpResult = isError ? "error" : "success";
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
       transport,
       operation: "tools_call",
       tool_name: name,
+      known_tool: isExchangeTool(name),
       target_domain: targetDomain,
       auth_tier: authTier,
       scopes: [...scopes],
       agent_identity: agentIdentity,
-      result: callResult,
+      ...classifyMcpToolResult(result),
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
       client_name: clientInfo.name,
@@ -273,6 +284,7 @@ export async function POST(req: NextRequest) {
   }
 
   await recordMcpCall({
+    ...requestTelemetry,
     request_id: requestId,
     server_id: "contribution-exchange",
     transport,

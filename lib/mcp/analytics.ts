@@ -18,52 +18,11 @@ import { createHash } from "node:crypto";
 import { instrument, getRequestHeaders, type MCPAnalyticsOptions } from "@posthog/mcp";
 import type { PostHog } from "posthog-node";
 
-type Surface = "chatgpt" | "claude" | "codex" | "other" | "unknown";
-
-const PROBE =
-  /probe|sentinel|scan|monitor|uptime|health|liveness|census|crawl|collector|harvest|index|catalog|registry|bench|trust|watch|archive|tripwire|glama|\bcheck|bot\b|bot\/|spike/i;
-
-const CHATGPT = /openai-mcp|chatgpt|openai/i;
-const CLAUDE = /claude-ai|claude-user|claude-code|claude desktop|claude-desktop|anthropic/i;
-const CODEX = /codex-mcp-client|codex[-_ ]cli|^codex$/i;
+import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
+export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-export function mcpSurface(clientName: string, userAgent: string): Surface {
-  const seen = `${clientName} ${userAgent}`;
-  if (!seen.trim()) return "unknown";
-  if (CODEX.test(clientName) || CODEX.test(userAgent)) return "codex";
-  if (CHATGPT.test(seen)) return "chatgpt";
-  if (CLAUDE.test(seen)) return "claude";
-  return "other";
-}
-
-export function mcpTraffic(clientName: string, userAgent: string): "probe" | "client" {
-  return PROBE.test(`${clientName} ${userAgent}`) ? "probe" : "client";
-}
-
-/** Tool names that only scanners and registry monitors call on purpose. */
-const PROBE_TOOL = /__.*nonexistent.*__|nonexistent|probe|authprobe/i;
-
-/**
- * True for traffic that is not real use: monitor/registry/scanner clients, tool
- * names that are probes by their own name, and calls to tools this server does
- * not have. `$mcp_tool_call` events carry this as `is_probe` so error rates can
- * exclude them. `knownTools` is the server's own tool list (undefined = skip
- * the unknown-tool test).
- */
-export function isProbeCall(
-  clientName: string,
-  userAgent: string,
-  toolName: string,
-  isKnownTool?: (name: string) => boolean,
-): boolean {
-  if (mcpTraffic(clientName, userAgent) === "probe") return true;
-  if (!toolName) return false;
-  if (PROBE_TOOL.test(toolName)) return true;
-  return isKnownTool ? !isKnownTool(toolName) : false;
 }
 
 /**
@@ -109,7 +68,10 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       // Sessions stay anonymous events: no PostHog person profile per session id.
       props.$process_person_profile = false;
       if (event.event === "$mcp_tool_call") {
-        props.is_probe = isProbeCall(clientName, userAgent, text(props.$mcp_tool_name), isKnownTool);
+        const toolName = text(props.$mcp_tool_name);
+        props.is_probe = isProbeCall(clientName, userAgent, toolName);
+        props.sigrank_traffic = props.is_probe ? "probe" : "client";
+        props.mcp_tool_known = toolName && isKnownTool ? isKnownTool(toolName) : null;
       }
       return event;
     },
