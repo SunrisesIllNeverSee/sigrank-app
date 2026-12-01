@@ -21,6 +21,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { captureServer } from "@/lib/infra/posthog/server";
+import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
+import { bucketToolOutcome } from "@/lib/mcp/tool-result";
 
 export type McpServerId = "sigrank" | "contribution-exchange";
 export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
@@ -50,6 +52,11 @@ export interface McpCallRecord {
   scopes?: string[];
   client_name?: string;
   client_version?: string;
+  /** Transient only; never persist or export raw user-agent or version strings. */
+  user_agent?: string;
+  protocol_version?: unknown;
+  known_tool?: boolean;
+  tool_outcome?: string;
   /** Site the request was served on (e.g. signalaf.com); lowercase hostname, no port. */
   host?: string;
   result: McpResult;
@@ -111,40 +118,11 @@ export function deriveAgentIdentity(
   return undefined;
 }
 
-/**
- * Known MCP scanner/probe/monitor client names.
- * These bots crawl public MCP servers for directories, uptime monitoring,
- * and registry indexing. They generate ~99% of initialize/tools_list noise
- * but almost no real tool_call usage.
- *
- * We still record their calls to Supabase (durable log) but skip PostHog
- * for initialize/tools_list to keep behavioral analytics clean.
- * tools_call events are always recorded (even from scanners) because
- * those represent actual tool invocations.
- */
-const SCANNER_CLIENT_PATTERNS = [
-  "probe",
-  "scan",
-  "watch",
-  "monitor",
-  "beat",
-  "drift",
-  "index",
-  "hubspot",
-  "bench",
-  "audit",
-  "centinela",
-  "glama",
-  "agent-tools.cloud",
-  "rugpull",
-  "reliability-bureau",
-  "acton-skill",
-];
+const PROTOCOL_VERSIONS = new Set(["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"]);
 
-function isScannerClient(clientName: string | undefined): boolean {
-  if (!clientName) return false;
-  const lower = clientName.toLowerCase();
-  return SCANNER_CLIENT_PATTERNS.some((p) => lower.includes(p));
+export function bucketProtocolVersion(version: unknown): string {
+  if (version == null || version === "") return "unspecified";
+  return typeof version === "string" && PROTOCOL_VERSIONS.has(version) ? version : "other";
 }
 
 /**
@@ -165,6 +143,11 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     const client = getAdminClient();
     if (!client) return; // No Supabase configured — skip silently
 
+    const probe = isProbeRequest(record.client_name ?? "", record.user_agent ?? "", record.tool_name ?? "");
+    const traffic = probe ? "probe" : "client";
+    const surface = mcpSurface(record.client_name ?? "", record.user_agent ?? "");
+    const protocol = bucketProtocolVersion(record.protocol_version);
+    const outcome = bucketToolOutcome(record.tool_outcome) ?? null;
     const insertPayload = {
       request_id: record.request_id ?? null,
       server_id: record.server_id,
@@ -185,7 +168,14 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       attempt_id: record.attempt_id ?? null,
       proposal_id: record.proposal_id ?? null,
       ip_hash: record.ip_hash ?? null,
-      metadata: record.metadata ?? {},
+      metadata: {
+        ...record.metadata,
+        sigrank_traffic: traffic,
+        is_probe: probe,
+        protocol_version: protocol,
+        ...(record.known_tool !== undefined ? { mcp_tool_known: record.known_tool } : {}),
+        ...(outcome ? { tool_outcome: outcome } : {}),
+      },
     };
     const { error } = await (client.from("exchange_mcp_calls") as unknown as {
       insert: (payload: typeof insertPayload) => Promise<{ error: { message: string } | null }>;
@@ -205,7 +195,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     // (directory crawlers, uptime monitors, registry indexers) but almost
     // no real usage. tools_call events are always recorded because they
     // represent actual tool invocations. Supabase still gets the full log.
-    const isScannerNoise = isScannerClient(record.client_name)
+    const isScannerNoise = probe
       && (record.operation === "initialize" || record.operation === "tools_list");
     if (isScannerNoise) return;
 
@@ -222,7 +212,16 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         server_id: record.server_id,
         transport: record.transport,
         operation: record.operation,
-        tool_name: record.tool_name ?? null,
+        // Default-mask: only a tool confirmed as one of ours is sent to PostHog by name.
+        // (Supabase keeps the raw name in the durable log.)
+        tool_name: record.known_tool === true ? record.tool_name ?? null : record.tool_name ? "unknown_tool" : null,
+        sigrank_traffic: traffic,
+        sigrank_mcp_surface: surface,
+        is_probe: probe,
+        mcp_tool_known: record.known_tool ?? null,
+        protocol_version: protocol,
+        tool_outcome: outcome,
+        $process_person_profile: false,
         target_domain: record.target_domain ?? null,
         auth_tier: record.auth_tier ?? "anonymous",
         result: record.result,

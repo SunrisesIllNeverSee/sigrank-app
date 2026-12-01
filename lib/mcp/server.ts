@@ -74,7 +74,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
   // no exception autocapture for expected isError results, no parameters
   // injected into tool schemas, and surface/traffic labels on every event.
   // Every tool name this endpoint serves (its own 16 plus the legacy Exchange
-// bridge) counts as known; anything else is tagged is_probe.
+  // bridge) counts as known; unknown tools are tracked separately from probes.
   const ownTools = new Set<string>(TOOLS.map((t) => t.name));
   instrumentMcp(server, posthogMcp, (name) => ownTools.has(name) || isExchangeTool(name));
 

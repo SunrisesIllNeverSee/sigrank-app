@@ -64,4 +64,18 @@ describe("exchange MCP records the real operation", () => {
     await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: {} });
     expect(last()).toMatchObject({ operation: "tools_call", error_code: "missing_tool_name" });
   });
+
+  it("rejects null and array envelopes without throwing", async () => {
+    for (const value of [null, []]) {
+      const res = await call(value);
+      expect(res.status).toBe(400);
+      expect(last()).toMatchObject({ operation: "invalid_request", error_code: "invalid_request" });
+    }
+  });
+
+  it("records structured argument errors without changing tool responses", async () => {
+    const res = await call({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "exchange_get_signal", arguments: {} } }, { "user-agent": "mcp-index/0.1" });
+    expect((await res.json()).result.isError).toBe(true);
+    expect(last()).toMatchObject({ operation: "tools_call", result: "error", error_code: "invalid_arguments", known_tool: true, user_agent: "mcp-index/0.1" });
+  });
 });

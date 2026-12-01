@@ -74,16 +74,14 @@ describe("remote sigrank input validation", () => {
 });
 
 describe("remote sigrank probe flag and session id", () => {
-  it("flags nonexistent tools and probe names, not real tools", () => {
-    const known = (n: string) => n === "rank_paste";
-    expect(isProbeCall("", "", "__mcp_index_nonexistent__", known)).toBe(true);
-    expect(isProbeCall("", "", "__orank_nonexistent_tool_probe__", known)).toBe(true);
-    expect(isProbeCall("", "", "calculate", known)).toBe(true);
-    expect(isProbeCall("mcp-registry-call-probe", "x", "rank_paste", known)).toBe(true);
-    expect(isProbeCall("claude-code", "x", "rank_paste", known)).toBe(false);
+  it("flags explicit probe names, not ordinary unknown or real tools", () => {
+    expect(isProbeCall("", "", "__mcp_index_nonexistent__")).toBe(true);
+    expect(isProbeCall("", "", "__orank_nonexistent_tool_probe__")).toBe(true);
+    expect(isProbeCall("claude-code", "x", "calculate")).toBe(false);
+    expect(isProbeCall("mcp-registry-call-probe", "x", "rank_paste")).toBe(true);
+    expect(isProbeCall("claude-code", "x", "rank_paste")).toBe(false);
     // Exchange tools served through /api/mcp are known, not probes.
-    const withExchange = (n: string) => known(n) || n.startsWith("exchange_");
-    expect(isProbeCall("claude-code", "x", "exchange_get_policy", withExchange)).toBe(false);
+    expect(isProbeCall("claude-code", "x", "exchange_get_policy")).toBe(false);
   });
 
   it("stamps is_probe on tool-call events", async () => {
@@ -93,6 +91,8 @@ describe("remote sigrank probe flag and session id", () => {
     const calls = h.captured.filter(e => e.event === "$mcp_tool_call");
     expect(calls.find(c => c.properties.$mcp_tool_name === "__mcp_index_nonexistent__")?.properties.is_probe).toBe(true);
     expect(calls.find(c => c.properties.$mcp_tool_name === "rank_paste")?.properties.is_probe).toBe(false);
+    expect(calls.find(c => c.properties.$mcp_tool_name === "__mcp_index_nonexistent__")?.properties.mcp_tool_known).toBe(false);
+    expect(calls.find(c => c.properties.$mcp_tool_name === "rank_paste")?.properties.mcp_tool_known).toBe(true);
   });
 
   it("hashes the session id and never echoes it", () => {
