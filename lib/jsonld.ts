@@ -16,6 +16,7 @@ import { elloCelloLLC, sigrank as sigrankCanon, dericMcHenry, CANON_PROVENANCE_C
 import { activeProfile } from "@/lib/site-profile";
 import { MCP_VERSION } from "@/lib/constants";
 import type { HallRecord } from "@/lib/board";
+import { STUDY_FIELD, liveBoardCountLabel } from "@/lib/stats/operator-counts";
 
 const ORG_ID = `${SITE_ORIGIN}/#org`;
 const SITE_ID = `${SITE_ORIGIN}/#website`;
@@ -207,9 +208,9 @@ export function organization() {
     },
     sameAs: [
       "https://orcid.org/0009-0002-9904-5390",
-      "https://github.com/SunrisesIllneverSee",
-      "https://github.com/SunrisesIllneverSee/sigrank-app",
-      "https://github.com/SunrisesIllneverSee/sigrank-mcp",
+      "https://github.com/SunrisesIllNeverSee",
+      "https://github.com/SunrisesIllNeverSee/sigrank-app",
+      "https://github.com/SunrisesIllNeverSee/sigrank-mcp",
       "https://www.npmjs.com/package/sigrank",
       "https://pypi.org/project/sigrank/",
       "https://x.com/signalaf",
@@ -403,13 +404,22 @@ export function aggregateStats(opts: {
   };
 }
 
-/** Leaderboard / board window → ItemList of operators. */
+/**
+ * Leaderboard / board window → ItemList of operators.
+ *
+ * Google's carousel rules allow one of two ListItem patterns and treat them as
+ * mutually exclusive: a summary page (each ListItem has only `position` and
+ * `url`, pointing at the detail page) or an all-in-one page (each ListItem has
+ * an `item` that carries its own url). The board is a summary page: every row
+ * links to the operator's profile, and the Person markup lives on that profile
+ * (operatorProfile). So each ListItem carries `position`, `url` and a plain
+ * `name`, and never an `item`.
+ */
 export function leaderboardItemList(
   entries: {
     codename: string;
     display_name?: string | null;
     rank: number;
-    classTier?: string;
   }[],
   path: string,
 ) {
@@ -417,16 +427,13 @@ export function leaderboardItemList(
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: "SigRank SignalAF Leaderboard",
+    url: `${SITE_ORIGIN}${path}`,
     numberOfItems: entries.length,
     itemListElement: entries.map((e) => ({
       "@type": "ListItem",
       position: e.rank,
+      name: e.display_name || e.codename,
       url: `${SITE_ORIGIN}/user/${encodeURIComponent(e.codename)}`,
-      item: {
-        "@type": "Person",
-        name: e.display_name || e.codename,
-        ...(e.classTier ? { jobTitle: e.classTier } : {}),
-      },
     })),
   };
 }
@@ -506,6 +513,82 @@ export function definedTerm(term: string, definition: string, path: string) {
   };
 }
 
+/** Newest snapshot date (YYYY-MM-DD) among board rows; null when none carry one. */
+export function latestSnapshotDate(
+  rows: readonly { snapshot_date?: string | null }[],
+): string | null {
+  let latest: string | null = null;
+  for (const r of rows) {
+    const d = r.snapshot_date?.slice(0, 10);
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!latest || d > latest)) latest = d;
+  }
+  return latest;
+}
+
+/**
+ * The live board as a Dataset, described as what the page actually shows:
+ * the claimed operators ranked right now. The count is passed in from the
+ * same rows the page renders, so markup and visible text cannot disagree.
+ * The July 2026 study dataset (sigrankDataset, Zenodo DOI) is a different,
+ * fixed cohort; it is referenced through isBasedOn and never restated here.
+ *
+ * `asOf` is the newest snapshot date among the ranked rows (YYYY-MM-DD), not
+ * the render time. Omitted when no row carries one.
+ */
+export function liveBoardDataset(opts: {
+  /** Claimed operators ranked on the board this markup describes. */
+  operatorCount: number;
+  /** Page path the Dataset describes, e.g. "/board/all". */
+  path: string;
+  /** Window wording for the name, e.g. "all-time" or "30-day". */
+  windowLabel?: string;
+  platformCount?: number;
+  asOf?: string | null;
+}) {
+  const windowLabel = opts.windowLabel ?? "all-time";
+  const platforms = opts.platformCount
+    ? ` across ${opts.platformCount} ${opts.platformCount === 1 ? "platform" : "platforms"}`
+    : "";
+  const asOf = opts.asOf ? ` Data as of ${opts.asOf}.` : "";
+  return {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "@id": `${SITE_ORIGIN}${opts.path}#live-board`,
+    name: `SigRank live leaderboard (${windowLabel})`,
+    alternateName: "SigRank Index live board",
+    description:
+      `${liveBoardCountLabel(opts.operatorCount)}${platforms}, ordered by Yield ` +
+      "(cache_read × output / input²) computed from signed, on-device token-count " +
+      "snapshots. No message content is read or stored." +
+      asOf +
+      " This is the live ranking; it is not the July 2026 study dataset, which is published separately on Zenodo.",
+    url: `${SITE_ORIGIN}${opts.path}`,
+    isAccessibleForFree: true,
+    license: "https://creativecommons.org/licenses/by/4.0/",
+    creator: personAuthor(),
+    publisher: {
+      "@type": "Organization",
+      "@id": ORG_ID,
+      name: ORG_NAME,
+      legalName: elloCelloLLC.name,
+      url: SITE_ORIGIN,
+    },
+    isBasedOn: { "@id": `https://doi.org/${STUDY_FIELD.doi}` },
+    ...(opts.asOf ? { dateModified: opts.asOf } : {}),
+    measurementTechnique:
+      "On-device token telemetry; operators submit ed25519-signed snapshots verified server-side. " +
+      "No message content is read or stored (token counts only).",
+    variableMeasured: [
+      { "@type": "PropertyValue", name: "ranked_operators", value: opts.operatorCount },
+      {
+        "@type": "PropertyValue",
+        name: "Yield (Υ)",
+        description: "Token-cascade efficiency: cache_read × output / input².",
+      },
+    ],
+  };
+}
+
 // ── WS1: Dataset + FAQPage (citation play) ───────────────────────────────
 
 const DATASET_ID = `${SITE_ORIGIN}/#sigrank-index`;
@@ -514,8 +597,10 @@ const DATASET_ID = `${SITE_ORIGIN}/#sigrank-index`;
  * The SigRank Index as a citable Schema.org Dataset.
  *
  * This is the block that makes SigRank recognizable as a primary data source
- * by Google Dataset Search and answer engines. Attach on /methodology and
- * /board/all.
+ * by Google Dataset Search and answer engines. It describes the July 2026
+ * STUDY dataset on Zenodo (a fixed cohort), so it is attached only where that
+ * study is the subject (/research). The live board and /methodology describe
+ * the live ranking instead: see liveBoardDataset.
  *
  * License is CC-BY-4.0 (LOCKED by owner 2026-06-29): MIT governs the code;
  * CC-BY governs the DATA. The attribution requirement IS the citation
@@ -540,8 +625,8 @@ export function sigrankDataset(opts?: {
     name: "SigRank Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (v3.1)",
     alternateName: "SigRank Index",
     description:
-      "Anonymized operator-level token telemetry for 1,628 AI operators across 17 platforms " +
-      "and 3,304 models. Raw token counts (input, output, cache_read, cache_write, reasoning, " +
+      `Anonymized operator-level token telemetry for ${STUDY_FIELD.operators.toLocaleString("en-US")} AI operators across ${STUDY_FIELD.platforms} platforms ` +
+      `and ${STUDY_FIELD.models.toLocaleString("en-US")} models. Raw token counts (input, output, cache_read, cache_write, reasoning, ` +
       "total), derived cascade metrics (yield, leverage, velocity, SNR, efficiency), per-platform " +
       "breakdowns, 10 build archetypes, and a 24-stage experience ladder. Built from on-device, " +
       "ed25519-signed token-telemetry snapshots scraped from the tokscale.ai leaderboard on " +
@@ -550,7 +635,6 @@ export function sigrankDataset(opts?: {
     sameAs: [
       ZENODO_RECORD,
       "https://doi.org/10.5281/zenodo.21875675",
-      `${SITE_ORIGIN}/board/all`,
       "https://www.npmjs.com/package/sigrank",
       "https://github.com/SunrisesIllNeverSee/sigrank-mcp",
     ],

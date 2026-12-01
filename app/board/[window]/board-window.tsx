@@ -58,8 +58,9 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { VercelMarketplaceBadge } from "@/components/vercel/VercelMarketplaceBadge";
 import { LeaderboardKey } from "@/components/leaderboard/LeaderboardKey";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { leaderboardItemList, sigrankDataset, faqPage, SIGRANK_DATASET_PUBLISHED } from "@/lib/jsonld";
+import { leaderboardItemList, liveBoardDataset, latestSnapshotDate, faqPage } from "@/lib/jsonld";
 import { FaqSection } from "@/components/seo/FaqSection";
+import { liveBoardScope } from "@/lib/board/public-numbers";
 import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import { withOG } from "@/lib/seo";
 import { BoardTableClient } from "@/components/board/BoardTableClient";
@@ -92,13 +93,7 @@ const ALL_TIME_HEADING = { a: "All-Time ", b: "Leaderboard" };
  * The param literal keeps its key order: it must match getLiveBoardInitialState.
  */
 const readBoardResult = cache((windowEnum: string) =>
-  getLeaderboardResult({
-    window: windowEnum,
-    windowFilter: windowEnum !== "all_time",
-    operatorTotal: true,
-    claimedOnly: true,
-    mode: "all",
-  }),
+  getLeaderboardResult(liveBoardScope(windowEnum)),
 );
 
 /**
@@ -280,20 +275,28 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
     <>
       <JsonLd
         data={[
-          // Static DOI dataset (v3.1) — its real modification date, never render time.
-          sigrankDataset({ updated: SIGRANK_DATASET_PUBLISHED }),
-          // No empty ItemList while the live data is unavailable.
-          ...(boardUnavailable
+          // The live board described as itself (claimed operators ranked now),
+          // counted from the same rows the page renders. The July 2026 study
+          // Dataset (Zenodo DOI) belongs to /research, not here. The homepage
+          // renders the all-time board, so it describes /board/all.
+          // Nothing is emitted while the live data is unavailable, or for a
+          // window with no ranked operators (no "0 operators" Dataset or empty list).
+          ...(boardUnavailable || totalCount === 0
             ? []
             : [
+                liveBoardDataset({
+                  operatorCount: totalCount,
+                  path: `/board/${win.slug}`,
+                  windowLabel: isAllTime ? "all-time" : `${win.days}-day`,
+                  asOf: latestSnapshotDate(liveRows),
+                }),
                 leaderboardItemList(
                   jsonLdEntries.map((e) => ({
                     codename: e.codename,
                     display_name: e.anonId !== e.codename ? e.anonId : null,
                     rank: e.rank,
-                    classTier: e.signalClass,
                   })),
-                  `/board/${slug}`,
+                  `/board/${win.slug}`,
                 ),
               ]),
           // AEO: FAQPage schema targeting "who is the best AI user?" queries

@@ -470,8 +470,13 @@ test("llms.txt advertises topic pages only through the sitemap manifest", async 
 
 test("board Dataset JSON-LD never stamps render time as dateModified", async () => {
   const board = await source("app/board/[window]/board-window.tsx");
-  assert.doesNotMatch(board, /sigrankDataset\(\{\s*updated:\s*new Date\(/);
-  assert.match(board, /sigrankDataset\(\{\s*updated:\s*SIGRANK_DATASET_PUBLISHED\s*\}\)/);
+  // 2026-12-01 (SCH-02): the board emits liveBoardDataset, dated by the newest
+  // snapshot among its rows. The study Dataset (sigrankDataset) is /research only.
+  assert.doesNotMatch(board, /sigrankDataset/);
+  assert.doesNotMatch(board, /(?:asOf|updated|dateModified):\s*new Date\(/);
+  assert.match(board, /liveBoardDataset\(\{[\s\S]{0,400}?asOf:\s*latestSnapshotDate\(liveRows\)/);
+  const research = await source("app/research/page.tsx");
+  assert.match(research, /sigrankDataset\(\{\s*updated:\s*DATA_MODIFIED\s*\}\)/);
 });
 
 // ── Redesign discovery refresh (2026-10-22) ─────────────────────────────────
