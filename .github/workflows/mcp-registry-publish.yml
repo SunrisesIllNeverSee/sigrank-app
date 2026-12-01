@@ -5,6 +5,12 @@ name: Publish remote MCP servers to the MCP Registry
 # Auth: HTTP domain proof for signalaf.com. The public key is served at
 # https://signalaf.com/.well-known/mcp-registry-auth; the private key is the
 # MCP_REGISTRY_PRIVATE_KEY repository secret.
+#
+# Staged publication: never republish before production serves what the
+# manifests claim. A real publish needs dry_run=false AND production_verified=true,
+# and the live gate (scripts/mcp-registry-live-gate.mjs) must pass: it calls the
+# production tools/list per protocol era and compares to the manifest. In a dry
+# run the gate reports but does not fail the job.
 
 on:
   workflow_dispatch:
@@ -13,6 +19,10 @@ on:
         description: "Validate only, don't publish"
         type: boolean
         default: true
+      production_verified:
+        description: "Owner confirms the production deploy serving these manifests is live and verified (required to publish)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +49,16 @@ jobs:
             echo "Validating $f"
             ./mcp-publisher validate "$f"
           done
+
+      - name: Refuse real publish without production_verified
+        if: ${{ !inputs.dry_run && !inputs.production_verified }}
+        run: |
+          echo "::error::Publishing requires production_verified=true (production deploy checked)."
+          exit 1
+
+      - name: Live production gate (tools/list per protocol era vs manifest)
+        continue-on-error: ${{ inputs.dry_run }}
+        run: node scripts/mcp-registry-live-gate.mjs --dir mcp-registry
 
       - name: Log in with the signalaf.com domain key
         if: ${{ !inputs.dry_run }}
