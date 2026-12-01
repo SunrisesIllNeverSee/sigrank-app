@@ -32,8 +32,11 @@ describe("avatar images have descriptive alt text", () => {
   for (const f of AVATAR_FILES) {
     it(`${f} has no empty-alt avatar <img>`, () => {
       const src = readFileSync(f, "utf8");
-      expect(/<img[^>]*alt=""/s.test(src)).toBe(false);
-      expect(src).toMatch(/alt=\{`[^`]*avatar`\}/);
+      // No empty alt in any spelling, and every avatar goes through avatarAlt().
+      expect(/<img[^>]*alt=(""|\{""\}|\{''\})/s.test(src)).toBe(false);
+      const avatarImgs = src.match(/<img[^>]*avatar[^>]*>/gis) ?? [];
+      expect(avatarImgs.length).toBeGreaterThan(0);
+      for (const tag of avatarImgs) expect(tag).toMatch(/alt=\{avatarAlt\(/);
     });
   }
 });

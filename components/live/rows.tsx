@@ -34,6 +34,7 @@
  * LiveBoardWorkspace.
  */
 import { memo } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { WorkflowMark } from "@/components/profile-v2/WorkflowMark";
 import "./board-cols.css";
 import { PixelBadge, badgeForPct, BADGE_LABELS, type PixelBadgeName } from "./PixelBadge";
@@ -316,7 +317,7 @@ export const BoardRow = memo(function BoardRow({
             {o.avatarUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element --
                  operator avatar URL; 24px fixed tile, no loader needed */
-              <img src={o.avatarUrl} alt={`${o.name} avatar`} loading="lazy" />
+              <img src={o.avatarUrl} alt={avatarAlt(o.name)} loading="lazy" />
             ) : (
               o.name[0]
             )}

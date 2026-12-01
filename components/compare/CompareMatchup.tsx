@@ -12,6 +12,7 @@
  */
 
 import type { CSSProperties } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import type { LeaderboardRow } from "@/lib/board";
 import { operatorDisplayName } from "@/lib/identity/operator-name";
 import type { SignalClass } from "@/components/sigrank/types";
@@ -141,7 +142,7 @@ export function CompareMatchup({
             aria-hidden="true">
             {r.operator.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- public operator profile avatar
-              <img src={r.operator.avatar_url} alt={`${name} avatar`} loading="lazy" />
+              <img src={r.operator.avatar_url} alt={avatarAlt(name)} loading="lazy" />
             ) : (
               <span className="cmp-profile-glyph">{glyphFor(cls)}</span>
             )}

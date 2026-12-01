@@ -21,13 +21,18 @@ export const UNUSED_CLIENT_FIELDS = [
   "primaryDomain",
 ] as const satisfies readonly (keyof HistoricalEntry)[];
 
-export function toClientBoard(board: HistoricalBoard): HistoricalBoard {
+/** A row as the client island receives it: the unused fields are gone, so the
+ * compiler rejects any read of them. */
+export type ClientHistoricalEntry = Omit<HistoricalEntry, (typeof UNUSED_CLIENT_FIELDS)[number]>;
+export type ClientHistoricalBoard = Omit<HistoricalBoard, "entries"> & { entries: ClientHistoricalEntry[] };
+
+export function toClientBoard(board: HistoricalBoard): ClientHistoricalBoard {
   return {
     meta: board.meta,
     entries: board.entries.map((e) => {
-      const copy: HistoricalEntry = { ...e };
+      const copy: Partial<HistoricalEntry> = { ...e };
       for (const k of UNUSED_CLIENT_FIELDS) delete copy[k];
-      return copy;
+      return copy as ClientHistoricalEntry;
     }),
   };
 }
