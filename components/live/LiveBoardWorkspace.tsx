@@ -77,6 +77,7 @@ import type {
   LiveOperator,
 } from "@/lib/board/live-types";
 import type { URMember } from "@/lib/board/unranked-status";
+import { urMemberProfileRel } from "@/lib/seo/indexing-policy";
 import { lbwFontVars } from "./fonts";
 import { mountRankedBoardCaptureSurface } from "@/lib/board/board-capture-surface";
 import "./proto-scoped.css";
@@ -2234,7 +2235,7 @@ export function LiveBoardWorkspace({
                                     <span>
                                       <span className="nm" title={member.location ? `${member.display_label} · ◍ ${member.location}` : member.display_label}>
                                         {member.profile_slug ? (
-                                          <Link className="nmtxt" rel="nofollow" href={"/user/" + encodeURIComponent(member.profile_slug)}>
+                                          <Link className="nmtxt" rel={urMemberProfileRel(member)} href={"/user/" + encodeURIComponent(member.profile_slug)}>
                                             {member.display_label}
                                           </Link>
                                         ) : <span className="nmtxt">{member.display_label}</span>}

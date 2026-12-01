@@ -119,6 +119,14 @@ describe("leaderboard row name (server HTML + click behaviour)", () => {
     expect(onSelect).toHaveBeenCalledWith(3);
   });
 
+  it("a plain click on any other cell of the row still selects it (handler ignores defaultPrevented)", () => {
+    const onSelect = vi.fn();
+    const { container } = render(row(op(), onSelect));
+    const cell = container.querySelector("td.pin-rank") as Element;
+    fireEvent.click(cell);
+    expect(onSelect).toHaveBeenCalledWith(3);
+  });
+
   it("Alt+click still opens the quickview, not the profile", () => {
     const onSelect = vi.fn();
     const onPeek = vi.fn();
@@ -140,5 +148,21 @@ describe("leaderboard row name (server HTML + click behaviour)", () => {
   it("adds no extra tab stop to the row", () => {
     const { container } = render(row(op()));
     expect(container.querySelector("a.nmtxt")?.getAttribute("tabindex")).toBe("-1");
+  });
+});
+
+describe("unranked member profile links use the shared policy", () => {
+  const member = (over = {}) => ({ identity_status: "public_profile" as const, metrics: null, ...over });
+  it("are rel=nofollow while a member has no metric snapshot or the switch is off", async () => {
+    const { urMemberProfileRel } = await import("@/lib/seo/indexing-policy");
+    expect(urMemberProfileRel(member())).toBe("nofollow");
+    expect(urMemberProfileRel(member({ identity_status: "not_publicly_listed" }))).toBe("nofollow");
+    expect(urMemberProfileRel(member({ metrics: {} }))).toBe("nofollow"); // switch off
+  });
+  it("the workspace no longer hard-codes nofollow on the member link; /s/ share stays nofollow", () => {
+    const ws = readFileSync(resolve(__dirname, "../../components/live/LiveBoardWorkspace.tsx"), "utf8");
+    expect(ws).toContain("rel={urMemberProfileRel(member)}");
+    expect(ws).not.toMatch(/<Link className="nmtxt" rel="nofollow"/);
+    expect(ws).toMatch(/href=\{`\/s\/\$\{encodeURIComponent\(selOp\.slug\)\}`\} rel="nofollow"/);
   });
 });

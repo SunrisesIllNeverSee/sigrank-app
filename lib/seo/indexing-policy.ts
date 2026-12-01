@@ -143,6 +143,28 @@ export function profileLinkRel(indexable: boolean | undefined): "nofollow" | und
   return indexable === true ? undefined : "nofollow";
 }
 
+/**
+ * `rel` for the profile link of an unranked-registered (UR) member row. A UR
+ * member is a registered, claimed account with no metric snapshot yet
+ * (`metrics: null`), so the shared eligibility rule decides, not a hard-coded
+ * value: it is nofollow today and follows the policy if a UR member ever
+ * qualifies.
+ */
+export function urMemberProfileRel(member: {
+  identity_status: "public_profile" | "not_publicly_listed";
+  metrics: unknown;
+}): "nofollow" | undefined {
+  return profileLinkRel(
+    isIndexableOperatorProfile(
+      {
+        claimed: true,
+        profile_visibility: member.identity_status === "public_profile" ? "public" : "private",
+      },
+      member.metrics != null,
+    ),
+  );
+}
+
 export interface SitemapOperatorRecord extends SearchIndexableOperator {
   codename: string;
 }
