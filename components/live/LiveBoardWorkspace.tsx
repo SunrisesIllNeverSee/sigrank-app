@@ -144,6 +144,7 @@ import {
   type LiveOperatorDetail,
 } from "./enrich";
 import { useBoardSession } from "./session";
+import { archiveCountLabel } from "@/lib/stats/operator-counts";
 
 export interface LiveBoardWorkspaceProps {
   /** SSR payload — see lib/board/live-types.ts. */
@@ -1912,7 +1913,7 @@ export function LiveBoardWorkspace({
                     Operators ranked by how efficiently they use tokens, not how many.
                   </p>
                   <p className="bd-sub">
-                    Where would you place in the July 2026 field of 1,642? Run{" "}
+                    Where would you place among the {archiveCountLabel()}? Run{" "}
                     <code>npx sigrank</code> to see your Yield.{" "}
                     <Link href="/board/history" onClick={() => liveTrack.bannerCtaClicked({ target: "archive" })}>
                       See the archive →
