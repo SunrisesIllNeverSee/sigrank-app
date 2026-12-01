@@ -98,6 +98,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+    await recordMcpCall({
+      ...requestTelemetry,
+      request_id: requestId,
+      server_id: "sigrank",
+      transport: "remote_mcp",
+      operation: "invalid_request",
+      result: "invalid_request",
+      error_code: "invalid_request",
+      duration_ms: Date.now() - startTime,
+      ip_hash: ipHash,
+      client_name: clientName,
+      client_version: clientVersion,
+      host,
+    });
     return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 

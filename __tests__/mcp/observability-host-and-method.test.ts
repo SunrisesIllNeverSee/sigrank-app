@@ -10,6 +10,7 @@ vi.mock("@supabase/supabase-js", () => ({
 import { recordMcpCall, bucketMcpMethod, bucketProtocolVersion } from "@/lib/exchange/mcp-observability";
 import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
 import { requestHost } from "@/lib/infra/request-host";
+import { isProbeCall, isProbeRequest } from "@/lib/mcp/traffic";
 
 describe("MCP analytics host and method properties", () => {
   beforeEach(() => {
@@ -83,5 +84,53 @@ describe("MCP analytics host and method properties", () => {
     expect(classifyMcpToolResult(response({ outcome: "private payload" }))).toEqual({ result: "success" });
     expect(bucketProtocolVersion("2025-11-25")).toBe("2025-11-25");
     expect(bucketProtocolVersion(null)).toBe("unspecified");
+  });
+});
+
+describe("MCP probe classification coverage", () => {
+  beforeEach(() => {
+    h.capture.mockClear();
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://x.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
+  });
+
+  it("legacy scanner names (drift, audit, hubspot, beat) keep initialize/tools_list out of PostHog", async () => {
+    for (const name of ["drift-monitor", "acme-audit", "hubspot-mcp-check", "heartbeat-client"]) {
+      for (const operation of ["initialize", "tools_list"] as const) {
+        await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation, result: "success", client_name: name });
+      }
+    }
+    expect(h.capture).not.toHaveBeenCalled();
+  });
+
+  it("a broad word in the raw user-agent alone does not make a real client a probe", async () => {
+    await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation: "initialize", result: "success",
+      client_name: "neutral-client", user_agent: "some-agent-registry-client/1.0" });
+    expect(h.capture).toHaveBeenCalledTimes(1);
+    const props = h.capture.mock.calls[0][2] as Record<string, unknown>;
+    expect(props).toMatchObject({ is_probe: false, sigrank_traffic: "client" });
+  });
+
+  it("explicit scanner user-agents are still probes", async () => {
+    await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation: "initialize", result: "success",
+      client_name: "neutral-client", user_agent: "SealKeeperBot/1.0" });
+    expect(h.capture).not.toHaveBeenCalled();
+  });
+
+  it("probe-named tools stay is_probe, including unanchored variants", () => {
+    for (const t of ["authprobe", "nonexistent_tool", "probe_x", "__mcp_index_nonexistent__"]) {
+      expect(isProbeRequest("claude-code", "x", t), t).toBe(true);
+      expect(isProbeCall("claude-code", "x", t), t).toBe(true);
+    }
+    expect(isProbeCall("claude-code", "x", "rank_paste")).toBe(false);
+  });
+
+  it("tool_name reaches PostHog only when the tool is known", async () => {
+    await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation: "tools_call", result: "success",
+      tool_name: "rank_paste", known_tool: true });
+    await recordMcpCall({ server_id: "sigrank", transport: "remote_mcp", operation: "tools_call", result: "error",
+      tool_name: "secret-looking-name" });
+    expect((h.capture.mock.calls[0][2] as Record<string, unknown>).tool_name).toBe("rank_paste");
+    expect((h.capture.mock.calls[1][2] as Record<string, unknown>).tool_name).toBe("unknown_tool");
   });
 });

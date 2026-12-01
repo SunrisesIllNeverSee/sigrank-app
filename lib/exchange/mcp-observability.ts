@@ -21,7 +21,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { captureServer } from "@/lib/infra/posthog/server";
-import { isProbeCall, mcpSurface } from "@/lib/mcp/traffic";
+import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
 import { bucketToolOutcome } from "@/lib/mcp/tool-result";
 
 export type McpServerId = "sigrank" | "contribution-exchange";
@@ -143,7 +143,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     const client = getAdminClient();
     if (!client) return; // No Supabase configured — skip silently
 
-    const probe = isProbeCall(record.client_name ?? "", record.user_agent ?? "", record.tool_name ?? "");
+    const probe = isProbeRequest(record.client_name ?? "", record.user_agent ?? "", record.tool_name ?? "");
     const traffic = probe ? "probe" : "client";
     const surface = mcpSurface(record.client_name ?? "", record.user_agent ?? "");
     const protocol = bucketProtocolVersion(record.protocol_version);
@@ -212,7 +212,9 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         server_id: record.server_id,
         transport: record.transport,
         operation: record.operation,
-        tool_name: record.known_tool === false ? "unknown_tool" : record.tool_name ?? null,
+        // Default-mask: only a tool confirmed as one of ours is sent to PostHog by name.
+        // (Supabase keeps the raw name in the durable log.)
+        tool_name: record.known_tool === true ? record.tool_name ?? null : record.tool_name ? "unknown_tool" : null,
         sigrank_traffic: traffic,
         sigrank_mcp_surface: surface,
         is_probe: probe,
