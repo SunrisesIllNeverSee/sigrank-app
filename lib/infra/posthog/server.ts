@@ -120,7 +120,7 @@ export async function captureExceptionServer(
     if (!c) return;
     const errMsg = error instanceof Error ? error.message : String(error);
     const errStack = error instanceof Error ? error.stack : undefined;
-    // posthog-node 6: options object after `error` (5.x positional form removed).
+    // posthog-node 6: options object after `error` (the 5.x positional form is deprecated and logs a warning).
     c.captureException(error, {
       distinctId: distinctId || "server",
       properties: {

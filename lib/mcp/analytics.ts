@@ -40,7 +40,7 @@ export type KnownTools = readonly string[] | ((name: string) => boolean);
 export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
   const isKnownTool = Array.isArray(known) ? ((n: string) => (known as readonly string[]).includes(n)) : (known as ((name: string) => boolean) | undefined);
   return {
-    // Keep the published tool schemas exactly as written: in @posthog/mcp 0.25
+    // Keep the published tool schemas exactly as written: in @posthog/mcp (0.25 and 1.x)
     // these features inject extra tool parameters (conversation_id, llm_model,
     // context) by default, with context and llm_model marked required.
     enableConversationId: false,
