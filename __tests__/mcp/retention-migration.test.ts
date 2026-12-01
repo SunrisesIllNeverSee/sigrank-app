@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const dir = join(__dirname, "..", "..", "supabase", "migrations");
 const read = (prefix: string) => readFileSync(join(dir, readdirSync(dir).find((f) => f.startsWith(prefix))!), "utf8");
-const sql = read("20261201130000_0062");
+const sql = read("20261202000200_0062");
 
 describe("migration 0062 (retention)", () => {
   it("keeps the forensic floor on every delete and on the ceiling count", () => {
@@ -54,7 +54,7 @@ describe("migration 0062 (retention)", () => {
 });
 
 describe("migration 0063 (summary excludes rejections)", () => {
-  const s63 = read("20261201140000_0063");
+  const s63 = read("20261202000300_0063");
   it("drops rejection rows from every total and reports them weighted by suppressed_count", () => {
     expect(s63).toContain("metadata->>'rejection', 'false') <> 'true'");
     expect(s63).toContain("suppressed_count");
@@ -72,5 +72,5 @@ describe("migration 0063 (summary excludes rejections)", () => {
 });
 
 describe("migration 0061 (monitor state)", () => {
-  it("is idempotent", () => expect(read("20261201120000_0061")).toContain("CREATE TABLE IF NOT EXISTS"));
+  it("is idempotent", () => expect(read("20261202000100_0061")).toContain("CREATE TABLE IF NOT EXISTS"));
 });
