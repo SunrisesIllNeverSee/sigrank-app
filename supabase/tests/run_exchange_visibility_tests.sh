@@ -26,7 +26,7 @@ SELECT id,1,now(),'{"participation":{"visibility":"public"}}' FROM public.exchan
 UPDATE public.exchange_signal_revisions SET canonical_document='{"participation":{"visibility":"private"}}' WHERE signal_id='public' AND revision=1;
 INSERT INTO public.exchange_signal_revisions VALUES ('public',2,now(),'{"participation":{"visibility":"public"}}'),('public',3,now(),'{"participation":{"visibility":"public"}}'),('public',0,NULL,'{"participation":{"visibility":"public"}}');
 SQL
-M="$ROOT/supabase/migrations/20261201223828_exchange_signal_revision_visibility.sql"
+M="$ROOT/supabase/migrations/20261201224906_exchange_signal_revision_visibility.sql"
 q -f "$M"
 q -f "$M"
 for role in anon authenticated service_role; do
