@@ -22,7 +22,8 @@ vi.mock("@/lib/infra/distributed-rate-limit", () => ({ checkDistributedRateLimit
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-import { POST, MAX_BATCH_LENGTH } from "@/app/api/exchange/mcp/route";
+import { POST } from "@/app/api/exchange/mcp/route";
+const MAX_BATCH_LENGTH = 10; // mirrors the non-exported route constant (Next.js route files may export handlers only)
 
 const call = (body: unknown, headers: Record<string, string> = {}) =>
   new NextRequest("https://signalaf.com/api/exchange/mcp", {
