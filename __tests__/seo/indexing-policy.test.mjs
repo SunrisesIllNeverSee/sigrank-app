@@ -23,6 +23,7 @@ import {
   isIndexableOperatorProfile,
   meetsProfileEligibility,
   buildOperatorSitemapEntry,
+  googleMayIndex,
   operatorProfileRobots,
   operatorSitemapEntry,
 } from "../../lib/seo/indexing-policy.ts";
@@ -104,9 +105,33 @@ test("a profile is indexable only when the switch is on AND the operator conditi
   }
 });
 
-test("with the switch off, a claimed public profile with a snapshot is noindex,follow, absent from the sitemap and linked nofollow", () => {
+test("generic robots (Bing) follows the per-operator rule only, as before 2026-12-01", () => {
+  for (const [op, snap] of [
+    [CLAIMED_PUBLIC_ACTIVE, true],
+    [CLAIMED_PUBLIC_ACTIVE, false],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, claimed: false }, true],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, profile_visibility: "private" }, true],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, status: "retired" }, true],
+  ]) {
+    const robots = operatorProfileRobots(op, snap);
+    assert.equal(robots.index, meetsProfileEligibility(op, snap));
+    assert.equal(robots.follow, true);
+    // An ineligible profile is noindex for everyone: no googlebot override needed.
+    if (!robots.index) assert.equal("googleBot" in robots, false);
+  }
+});
+
+test("with the switch off, a claimed public profile with a snapshot is noindex for Google only, absent from the sitemap and linked nofollow", () => {
   assert.equal(meetsProfileEligibility(CLAIMED_PUBLIC_ACTIVE, true), true);
-  assert.deepEqual(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true), { index: false, follow: true });
+  // Generic robots (Bing) unchanged; googlebot gets noindex, follow: the same
+  // shape googleOnlyRobots() emits for the /vs, /alternatives, /guides pages.
+  assert.deepEqual(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true), {
+    index: true,
+    follow: true,
+    googleBot: { index: false, follow: true },
+  });
+  assert.deepEqual(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true), googleOnlyRobots("/vs/cursor"));
+  assert.equal(googleMayIndex(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true)), false);
   assert.equal(operatorSitemapEntry(CLAIMED_PUBLIC_ACTIVE, true, ORIGIN), null);
   assert.equal(
     profileLinkRel(isIndexableLeaderboardRow({ operator: CLAIMED_PUBLIC_ACTIVE, pending: false })),
@@ -159,7 +184,7 @@ test("sitemap URL is URL-encoded to byte-match the self-canonical", () => {
 
 // ── The core invariant: profile robots eligibility == sitemap eligibility ──
 
-test("profile metadata indexing eligibility == sitemap eligibility", () => {
+test("profile Google-indexing eligibility == sitemap eligibility", () => {
   const cases = [
     { op: CLAIMED_PUBLIC_ACTIVE, snap: true },
     { op: CLAIMED_PUBLIC_ACTIVE, snap: false },
@@ -169,7 +194,8 @@ test("profile metadata indexing eligibility == sitemap eligibility", () => {
     { op: { ...CLAIMED_PUBLIC_ACTIVE, status: null, profile_visibility: null }, snap: true },
   ];
   for (const { op, snap } of cases) {
-    const pageDecision = operatorProfileRobots(op, snap).index;
+    // Google's view of the page: generic robots AND the googlebot override.
+    const pageDecision = googleMayIndex(operatorProfileRobots(op, snap));
     const sitemapDecision = operatorSitemapEntry(op, snap, ORIGIN) !== null;
     assert.equal(
       pageDecision,
@@ -428,6 +454,7 @@ import {
   ROUTE_CLASSES,
   isSitemapPromoted,
   routesInClass,
+  googleOnlyRobots,
 } from "../../lib/seo/search-index-policy.ts";
 
 test("every emitted static sitemap route is classified", () => {
