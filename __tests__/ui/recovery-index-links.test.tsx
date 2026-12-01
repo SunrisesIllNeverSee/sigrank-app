@@ -1,5 +1,5 @@
 /**
- * signalaf.com recovery, index workstream (2026-12-01): internal links that
+ * signalaf.com SEO recovery (2026-12-01): internal links that
  * must be real <a href> in the SERVER-rendered HTML.
  *   - board window links + core-page links (LearnCompareLinks)
  *   - leaderboard row names → /user/<codename> (components/live/rows.tsx)

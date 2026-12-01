@@ -1,7 +1,7 @@
 /**
  * __tests__/board/recovery-integrity.test.ts
  *
- * Regression coverage for the 2026-12-01 recovery, "integrity" workstream:
+ * Regression coverage for the 2026-12-01 SEO recovery (schema, hydration, labelled counts):
  *
  *   SCH-01  board ItemList: no ListItem carries both `url` and `item`.
  *   SCH-02  the live board's Dataset describes the live board, never the

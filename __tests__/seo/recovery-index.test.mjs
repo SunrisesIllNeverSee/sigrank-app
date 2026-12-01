@@ -1,7 +1,7 @@
 /**
  * __tests__/seo/recovery-index.test.mjs
  *
- * signalaf.com recovery, index workstream (owner decisions 2026-12-01):
+ * signalaf.com SEO recovery (owner decisions 2026-12-01):
  *   1. sitemap.xml lists only the pages we want Google to index: no profile
  *      URL, no googlebot-noindex URL, every entry backed by a real route.
  *   2. lastmod is sent only where the page has a real source date.

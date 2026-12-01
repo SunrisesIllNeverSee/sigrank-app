@@ -1,5 +1,5 @@
 /**
- * Recovery WS3 (R-14 / TECH-07): legacy redirect table, duplicate-URL folds and
+ * SEO recovery 2026-12-01: legacy redirect table, duplicate-URL folds and
  * dashboard meta. Run: node --experimental-strip-types --test __tests__/seo/legacy-redirects.test.mjs
  */
 import { test } from "node:test";

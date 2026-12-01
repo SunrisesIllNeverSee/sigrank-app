@@ -1,5 +1,5 @@
 /**
- * lib/indexnow/index.ts — safe IndexNow submission core (recovery WS3, 2026-12).
+ * lib/indexnow/index.ts — safe IndexNow submission core (SEO recovery, 2026-12-01).
  *
  * IndexNow reaches Bing, Yandex, Seznam and Naver. It does NOT reach Google;
  * the Google Indexing API is prohibited for this site and must not be used.
