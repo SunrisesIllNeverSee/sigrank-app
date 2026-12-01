@@ -38,6 +38,7 @@ import { WorkflowMark } from "@/components/profile-v2/WorkflowMark";
 import "./board-cols.css";
 import { PixelBadge, badgeForPct, BADGE_LABELS, type PixelBadgeName } from "./PixelBadge";
 import type { LiveOperator } from "@/lib/board/live-types";
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 import {
   avatarStyle,
   isVerifiedOp,
@@ -329,7 +330,25 @@ export const BoardRow = memo(function BoardRow({
           </span>
           <span>
             <span className="nm" title={o.location ? `${o.name} · ◍ ${o.location}` : o.name}>
-              <span className="nmtxt">{o.name}</span>
+              {/* Real anchor so crawlers and "open in new tab" reach the
+                  profile from the server HTML. A plain click still selects the
+                  row (and Alt+click still peeks): the default navigation is
+                  cancelled and the event bubbles to the <tr>. Cmd/Ctrl/Shift
+                  and middle click open the profile as a normal link. rel comes
+                  from the shared profile policy (lib/seo/indexing-policy.ts).
+                  tabIndex -1 keeps the row the only tab stop, as before. */}
+              <a
+                className="nmtxt"
+                href={`/user/${encodeURIComponent(o.codename)}`}
+                rel={profileLinkRel(o.indexable)}
+                tabIndex={-1}
+                draggable={false}
+                onClick={(e) => {
+                  if (!(e.metaKey || e.ctrlKey || e.shiftKey)) e.preventDefault();
+                }}
+              >
+                {o.name}
+              </a>
               <WorkflowMark mode={o.wf === "hitl" || o.wf === "agentic" || o.wf === "hybrid" ? o.wf : null} size="icon" />
               {isVerifiedOp(o.verif) ? (
                 <>

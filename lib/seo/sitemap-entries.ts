@@ -12,7 +12,7 @@ import {
   operatorSitemapEntry,
   type SearchIndexableOperator,
 } from "./indexing-policy.ts";
-import { isSitemapPromoted } from "./search-index-policy.ts";
+import { isSitemapMember } from "./search-index-policy.ts";
 
 export interface StaticRouteEntry {
   path: string;
@@ -21,14 +21,15 @@ export interface StaticRouteEntry {
   lastModified?: Date;
 }
 
-/** Static + board-window entries after manifest gating. */
+/** Static + board-window entries after manifest gating (promoted class and
+ *  not googlebot-noindex: see isSitemapMember). */
 export function staticSitemapEntries(
   staticRoutes: StaticRouteEntry[],
   boardSlugs: string[],
   origin: string,
 ): MetadataRoute.Sitemap {
   const staticEntries = staticRoutes
-    .filter((r) => isSitemapPromoted(r.path))
+    .filter((r) => isSitemapMember(r.path))
     .map((r) => ({
       url: `${origin}${r.path}`,
       lastModified: r.lastModified,
@@ -37,7 +38,7 @@ export function staticSitemapEntries(
     }));
 
   const boardEntries = boardSlugs
-    .filter((slug) => isSitemapPromoted(`/board/${slug}`))
+    .filter((slug) => isSitemapMember(`/board/${slug}`))
     .map((slug) => ({
       url: `${origin}/board/${slug}`,
       changeFrequency: "hourly" as const,
@@ -73,12 +74,17 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/fieldhub", priority: 0.8, changeFrequency: "daily" },
   { path: "/field", priority: 0.8, changeFrequency: "daily" },
   { path: "/blog", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/blog/the-operator-explains-95-percent-of-the-difference", priority: 0.9, changeFrequency: "weekly" },
-  { path: "/blog/volume-isnt-yield", priority: 0.9, changeFrequency: "weekly" },
-  { path: "/blog/the-human-in-the-loop-is-unmeasured", priority: 0.9, changeFrequency: "weekly" },
-  { path: "/blog/sigrank-dashboards", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/blog/the-three-modes-behind-the-ai-operator-board", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/blog/a-tour-of-the-new-signalaf", priority: 0.8, changeFrequency: "weekly" },
+  // lastModified on the six content/blog posts is each post's own frontmatter
+  // date (`modified`, else `timestamp`), the same value the page prints as
+  // dateModified. __tests__/seo/recovery-index.test.mjs checks them against the
+  // files, so a revised post must update its date here too. No other page gets
+  // a lastModified unless it has a real source date like this.
+  { path: "/blog/the-operator-explains-95-percent-of-the-difference", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-11-05T18:10:00Z") },
+  { path: "/blog/volume-isnt-yield", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-11-23T00:00:00Z") },
+  { path: "/blog/the-human-in-the-loop-is-unmeasured", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-08-12T00:00:00Z") },
+  { path: "/blog/sigrank-dashboards", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-11-23T00:00:00Z") },
+  { path: "/blog/the-three-modes-behind-the-ai-operator-board", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-10-05T10:00:00Z") },
+  { path: "/blog/a-tour-of-the-new-signalaf", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-10-21T00:00:00Z") },
   { path: "/methodology", priority: 0.8, changeFrequency: "daily" },
   { path: "/standard", priority: 0.9, changeFrequency: "weekly" },
   {

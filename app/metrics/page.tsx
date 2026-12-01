@@ -10,6 +10,7 @@
  */
 
 import type { Metadata } from "next";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { withOG, SITE_ORIGIN } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -342,6 +343,8 @@ export default function MetricsIndex() {
             .
           </p>
         </section>
+
+        <LearnCompareLinks current="/metrics" />
       </div>
     </div>
     </MetricsWorkspaceFrame>
