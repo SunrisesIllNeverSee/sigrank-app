@@ -44,9 +44,9 @@ export default function LoginPage() {
             <span className="font-mono text-3xl font-bold tracking-[0.1em] text-gold">
               SIGRANK
             </span>
-            <h1 className="font-mono text-lg font-bold tracking-wide text-text-primary">
+            <h2 className="font-mono text-lg font-bold tracking-wide text-text-primary">
               Sign in
-            </h1>
+            </h2>
             <p className="font-sans text-sm leading-relaxed text-text-secondary">
               Sign up to create your operator profile, set your handle, and back the build.
               The leaderboard is free to browse without an account.

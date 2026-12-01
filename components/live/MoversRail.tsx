@@ -20,6 +20,7 @@
  * back to codename only when the handle slot is empty.
  */
 import { useEffect, useMemo, useState } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import type { LiveOperator, MoverEntry } from "@/lib/board/live-types";
 import { deriveMovers, isVerifiedOp } from "./utils";
 import { PixelBadge } from "./PixelBadge";
@@ -130,7 +131,7 @@ export function MoversRail({
             <span className="mav">
               {m.avatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element -- profile image */
-                <img src={m.avatarUrl} alt="" loading="lazy" />
+                <img src={m.avatarUrl} alt={avatarAlt(m.name)} loading="lazy" />
               ) : m.placeholder ? "·" : m.name[0] === "@" ?
                 (m.name[1] ?? "·") : (m.name[0] ?? "·")}
               {m.verified && !m.placeholder ? (
@@ -310,7 +311,7 @@ export function RotatingMovers({
               <span className="mav">
                 {m.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element -- profile image */
-                  <img src={m.avatarUrl} alt="" loading="lazy" />
+                  <img src={m.avatarUrl} alt={avatarAlt(m.name)} loading="lazy" />
                 ) : m.name[0] === "@" ? (m.name[1] ?? "·") : (m.name[0] ?? "·")}
               </span>
               <span title={m.name}>{m.name}</span>

@@ -9,6 +9,7 @@
  * opens /user/<codename>.
  */
 import Link from "next/link";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { memo } from "react";
 import type { LiveOperator } from "@/lib/board/live-types";
 import { buildArchetypeWord, type BuildArchetypeKey } from "@/lib/analytics/build-archetypes";
@@ -63,7 +64,7 @@ const Card = memo(function Card({
         <span className="bc-av" style={avatarStyle(i)} aria-hidden="true">
           {o.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element -- operator avatar URL; fixed 36px tile */
-            <img src={o.avatarUrl} alt="" loading="lazy" />
+            <img src={o.avatarUrl} alt={avatarAlt(o.name)} loading="lazy" />
           ) : (
             (o.name[0] ?? "·")
           )}

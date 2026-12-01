@@ -29,6 +29,7 @@
  * reference's single polygon.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import type {
   LiveOperator,
   LivePopulation,
@@ -295,7 +296,7 @@ export function OperatorProfileTile({ d }: { d: ProfileView }) {
           {d.op?.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element --
                operator avatar URL; 38px fixed tile */
-            <img src={d.op.avatarUrl} alt="" loading="lazy" />
+            <img src={d.op.avatarUrl} alt={avatarAlt(d.name)} loading="lazy" />
           ) : (
             d.name[0]
           )}

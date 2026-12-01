@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -143,7 +144,7 @@ export function AccountMenu() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={operator.avatarUrl}
-                alt=""
+                alt={avatarAlt(displayName)}
                 width={20}
                 height={20}
                 className="h-5 w-5 rounded-full object-cover"

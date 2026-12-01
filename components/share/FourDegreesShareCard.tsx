@@ -26,7 +26,7 @@ export async function FourDegreesShareCard() {
   return <FourDegreesStudio>
     <article id="four-degrees-share-card" className="four-share-card" aria-label="AI operator comparison share card">
       <header className="four-share-heading"><div className="four-share-brand"><span className="four-share-prism-mark" aria-hidden="true"><i /><i /><i /><i /></span> SIGNALAF <span>OPERATOR INTELLIGENCE / FOUR DEGREES</span></div>
-        <h1>Same tools. <span>Different leverage.</span></h1>
+        <h2>Same tools. <span>Different leverage.</span></h2>
       </header>
       <table className="four-share-metrics"><caption>Four degrees of leverage · find where you fit</caption>
         <colgroup><col className="four-share-label-col" /><col /><col /><col className="four-share-you-col" /><col /><col /><col /></colgroup>
