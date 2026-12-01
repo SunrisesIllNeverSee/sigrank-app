@@ -40,6 +40,7 @@ import { getIndexableOperatorRows } from "@/lib/board";
 import { BOARD_WINDOWS } from "@/lib/board/windows";
 import {
   buildIntendedUrlSet,
+  isIndexNowEnabled,
   submitIndexNow,
 } from "@/lib/indexnow";
 
@@ -80,11 +81,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Dry-run (INDEXNOW_ENABLED unset) sends nothing, so it neither consumes nor
+  // is blocked by a rate-limit slot. Only real submissions count.
+  const enabled = isIndexNowEnabled();
   const now = Date.now();
   while (recentCalls.length && now - recentCalls[0] > RATE_WINDOW_MS) {
     recentCalls.shift();
   }
-  if (recentCalls.length >= MAX_CALLS_PER_WINDOW) {
+  if (enabled && recentCalls.length >= MAX_CALLS_PER_WINDOW) {
     console.warn("[indexnow] rate-limited submission attempt");
     return NextResponse.json(
       { error: "Rate limit exceeded — submit only materially changed URLs" },
@@ -135,17 +139,21 @@ export async function POST(req: NextRequest) {
   const unique = [...new Set(normalized)];
   const urls = unique.slice(0, MAX_URLS);
 
-  recentCalls.push(now);
+  if (enabled) recentCalls.push(now);
 
   try {
-    // Intended-index set = sitemap membership (promoted static routes, board
-    // windows, search-indexable claimed profiles). Same data layer as sitemap.ts;
-    // a data failure degrades to the static set, never to "allow everything".
+    // Intended set = promoted routes + claimed index-eligible profiles (IndexNow
+    // reaches Bing/Yandex, not Google, so it is not the Google sitemap). The
+    // profile rows come from a bounded, 5-minute-cached query and are only
+    // fetched when a /user/ URL was actually submitted; a data failure degrades
+    // to the static set, never to "allow everything".
     let rows: Awaited<ReturnType<typeof getIndexableOperatorRows>> = [];
-    try {
-      rows = await getIndexableOperatorRows();
-    } catch {
-      /* static set only */
+    if (urls.some((u) => new URL(u).pathname.startsWith("/user/"))) {
+      try {
+        rows = await getIndexableOperatorRows();
+      } catch {
+        /* static set only */
+      }
     }
     const intended = buildIntendedUrlSet(
       SITE_ORIGIN,
@@ -153,7 +161,7 @@ export async function POST(req: NextRequest) {
       rows,
     );
     // Dry-run unless INDEXNOW_ENABLED=true: nothing is sent by default.
-    const result = await submitIndexNow(urls, { origin: SITE_ORIGIN, intended });
+    const result = await submitIndexNow(urls, { origin: SITE_ORIGIN, intended, enabled });
     console.log(
       `[indexnow] ${result.mode}: ${result.urls.length} URL(s), ${result.rejected.length} rejected, status ${result.status ?? "n/a"}`,
     );

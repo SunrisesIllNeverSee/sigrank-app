@@ -8,9 +8,10 @@
  * any future script) gets them:
  *   - OFF by default: nothing is sent unless INDEXNOW_ENABLED === "true".
  *     Disabled means dry-run: the selection runs and is returned, no network.
- *   - Only URLs in the intended-index set (the sitemap membership, built from
- *     lib/seo's exported entry builders) are accepted. Noindex pages, unclaimed
- *     /user profiles and every other URL are rejected with a reason.
+ *   - Only URLs in the intended set (promoted routes plus claimed eligible
+ *     profiles: see buildIntendedUrlSet; not limited to the Google sitemap) are
+ *     accepted. Generic-noindex pages, unclaimed /user profiles and every other
+ *     URL are rejected with a reason.
  *   - Same host only (https, exact host of the site origin).
  *   - Deduplicated after normalisation (fragment dropped, trailing slash
  *     folded, root is `<origin>/`).
@@ -23,11 +24,13 @@
  * Dependency-light on purpose: tests import this module directly.
  */
 
+import { STATIC_ROUTES } from "../seo/sitemap-entries.ts";
+import { isSitemapPromoted } from "../seo/search-index-policy.ts";
 import {
-  STATIC_ROUTES,
-  staticSitemapEntries,
-  operatorSitemapEntries,
-} from "../seo/sitemap-entries.ts";
+  buildOperatorSitemapEntry,
+  meetsProfileEligibility,
+  type SearchIndexableOperator,
+} from "../seo/indexing-policy.ts";
 
 /** Must match the file served at /indexnow-key.txt. Rotate both together. */
 export const INDEXNOW_KEY =
@@ -66,23 +69,37 @@ export function normalizeIndexNowUrl(raw: string, origin: string): string | null
 }
 
 /**
- * The intended-index set: exactly the URLs the sitemap advertises (promoted
- * static routes + board windows + search-indexable claimed profiles).
- * `operatorRows` comes from the same data layer the sitemap uses
+ * The intended-index set for IndexNow: every URL promoted for search in general
+ * (promoted static routes, board windows, claimed index-eligible profiles).
+ * IndexNow reaches Bing, Yandex and others, never Google, so this is NOT the
+ * Google sitemap: pages that carry only a googlebot noindex (/vs, /alternatives,
+ * /guides) and claimed eligible profiles (googlebot noindex while
+ * OPERATOR_PROFILES_SEARCH_INDEXABLE is off) are intended here. Generic-noindex
+ * pages, unclaimed/private/retired/no-snapshot profiles, REDIRECT/HOLD/UTILITY
+ * routes and anything unclassified are not.
+ * `operatorRows` comes from the data layer the sitemap uses
  * (getIndexableOperatorRows); omit it to get the static part only.
  */
 export function buildIntendedUrlSet(
   origin: string,
   boardSlugs: string[],
-  operatorRows: Parameters<typeof operatorSitemapEntries>[0] = [],
+  operatorRows: (SearchIndexableOperator & {
+    codename: string;
+    has_metric_snapshot: boolean;
+  })[] = [],
 ): Set<string> {
-  const entries = [
-    ...staticSitemapEntries(STATIC_ROUTES, boardSlugs, origin),
-    ...operatorSitemapEntries(operatorRows, origin),
+  const urls = [
+    ...STATIC_ROUTES.filter((r) => isSitemapPromoted(r.path)).map((r) => `${origin}${r.path}`),
+    ...boardSlugs
+      .filter((slug) => isSitemapPromoted(`/board/${slug}`))
+      .map((slug) => `${origin}/board/${slug}`),
+    ...operatorRows
+      .filter((r) => meetsProfileEligibility(r, r.has_metric_snapshot))
+      .map((r) => buildOperatorSitemapEntry(r.codename, origin).url),
   ];
   const set = new Set<string>();
-  for (const e of entries) {
-    const n = normalizeIndexNowUrl(e.url, origin);
+  for (const u of urls) {
+    const n = normalizeIndexNowUrl(u, origin);
     if (n) set.add(n);
   }
   return set;

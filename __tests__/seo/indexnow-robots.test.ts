@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import robots from "@/app/robots";
+import { isGoogleOnlyNoindex } from "@/lib/seo/search-index-policy";
 import {
   buildIntendedUrlSet,
   selectIndexNowUrls,
@@ -36,10 +37,21 @@ describe("IndexNow selection", () => {
     const r = selectIndexNowUrls([`${ORIGIN}/`, `${ORIGIN}/board/all`], intended, ORIGIN);
     expect(r.urls).toHaveLength(2);
   });
-  it("rejects claimed profiles while profiles are out of the sitemap (owner decision 2026-12-01)", () => {
-    const r = selectIndexNowUrls([`${ORIGIN}/user/alice`], intended, ORIGIN);
+  it("accepts a googlebot-noindex /vs page: IndexNow reaches Bing, not Google", () => {
+    expect(isGoogleOnlyNoindex("/vs/vals-ai")).toBe(true);
+    const r = selectIndexNowUrls([`${ORIGIN}/vs/vals-ai`], intended, ORIGIN);
+    expect(r.urls).toEqual([`${ORIGIN}/vs/vals-ai`]);
+  });
+  it("accepts a claimed eligible profile (googlebot-noindex only) and rejects unclaimed ones", () => {
+    const ok = selectIndexNowUrls([`${ORIGIN}/user/alice`], intended, ORIGIN);
+    expect(ok.urls).toEqual([`${ORIGIN}/user/alice`]);
+    const bad = selectIndexNowUrls([`${ORIGIN}/user/bob`, `${ORIGIN}/user/carol`], intended, ORIGIN);
+    expect(bad.urls).toEqual([]);
+    expect(bad.rejected.map((x) => x.reason)).toEqual(["not-intended", "not-intended"]);
+  });
+  it("rejects REDIRECT-class and unclassified routes", () => {
+    const r = selectIndexNowUrls([`${ORIGIN}/ai-coding-analytics`, `${ORIGIN}/not-a-route`], intended, ORIGIN);
     expect(r.urls).toEqual([]);
-    expect(r.rejected.map((x) => x.reason)).toEqual(["not-intended"]);
   });
   it("filters noindex pages, unclaimed/no-snapshot profiles and other hosts", () => {
     const r = selectIndexNowUrls(
