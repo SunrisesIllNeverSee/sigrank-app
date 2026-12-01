@@ -1,0 +1,122 @@
+/**
+ * lib/mcp/rejection-telemetry.ts: bounded, privacy-filtered rows for MCP
+ * requests rejected BEFORE normal call recording (origin 403, rate limit 429,
+ * malformed body 400, timeouts).
+ *
+ * Stored fields only: time (DB default), server_id, route, HTTP status,
+ * rejection reason (error_code), keyed ip_hash, protocol-header bucket, host,
+ * client_name. Never the raw IP, user agent, body, or credentials.
+ *
+ * Bounding: a flood must not flood Supabase. Per (server, reason) key, per
+ * 60 s window per instance, at most DETAIL_PER_KEY detailed rows are written
+ * and at most DETAIL_GLOBAL across all keys, and at most DETAIL_HOURLY per hour. Everything past that is only
+ * counted in memory; when the next window starts, one aggregate row
+ * (metadata.aggregate = true, suppressed_count = n) is written for that key.
+ * Counts held by an instance that is recycled before the window rolls are
+ * lost (best effort, by design).
+ *
+ * Rows use operation 'invalid_request' (valid under the existing CHECK) and
+ * result denied | rate_limited | invalid_request, so this works before the
+ * retention migration. Only server_id 'analyst' needs the migration.
+ */
+
+import { recordMcpCall, hashIp, type McpResult, type McpServerId } from "@/lib/exchange/mcp-observability";
+import { requestHost } from "@/lib/infra/request-host";
+
+export type McpRejectionReason =
+  | "origin_forbidden"
+  | "rate_limited"
+  | "parse_error"
+  | "invalid_request"
+  | "unsupported_protocol"
+  | "body_timeout"
+  | "handler_timeout";
+
+const WINDOW_MS = 60_000;
+export const DETAIL_PER_KEY = 5;
+export const DETAIL_GLOBAL = 20;
+export const DETAIL_HOURLY = 200;
+
+interface Bucket { start: number; detailed: number; suppressed: number; route: string; status: number; server: McpServerId; reason: McpRejectionReason }
+
+const buckets = new Map<string, Bucket>();
+let globalWindow = { start: 0, detailed: 0 };
+let hourWindow = { start: 0, detailed: 0 };
+
+export function resetRejectionBudget(): void {
+  buckets.clear();
+  globalWindow = { start: 0, detailed: 0 };
+  hourWindow = { start: 0, detailed: 0 };
+}
+
+const RESULT_FOR: Record<McpRejectionReason, McpResult> = {
+  origin_forbidden: "denied",
+  rate_limited: "rate_limited",
+  parse_error: "invalid_request",
+  invalid_request: "invalid_request",
+  unsupported_protocol: "invalid_request",
+  body_timeout: "error",
+  handler_timeout: "error",
+};
+
+export interface McpRejection {
+  req: Request;
+  server: McpServerId;
+  /** Route path, e.g. "/api/mcp". */
+  route: string;
+  status: number;
+  reason: McpRejectionReason;
+  /** Already-hashed client name header, if the caller has it; optional. */
+  clientName?: string;
+}
+
+/** Never throws; safe to await on a rejection path (at most ~1 insert). */
+export async function recordMcpRejection(r: McpRejection): Promise<void> {
+  try {
+    const now = Date.now();
+    const key = `${r.server}|${r.reason}`;
+    let b = buckets.get(key);
+    let rollup: Bucket | null = null;
+    if (!b || now - b.start >= WINDOW_MS) {
+      if (b && b.suppressed > 0) rollup = b;
+      b = { start: now, detailed: 0, suppressed: 0, route: r.route, status: r.status, server: r.server, reason: r.reason };
+      buckets.set(key, b);
+    }
+    if (now - globalWindow.start >= WINDOW_MS) globalWindow = { start: now, detailed: 0 };
+    if (now - hourWindow.start >= 3_600_000) hourWindow = { start: now, detailed: 0 };
+
+    const common = (route: string, status: number, reason: McpRejectionReason) => ({
+      server_id: r.server,
+      transport: "remote_mcp" as const,
+      operation: "invalid_request" as const,
+      result: RESULT_FOR[reason],
+      error_code: reason,
+      auth_tier: "anonymous" as const,
+      host: requestHost(r.req),
+      metadata: { rejection: true, route, http_status: status },
+    });
+
+    if (rollup) {
+      const base = common(rollup.route, rollup.status, rollup.reason);
+      await recordMcpCall({ ...base, metadata: { ...base.metadata, aggregate: true, suppressed_count: rollup.suppressed, window_ms: WINDOW_MS } });
+    }
+
+    if (b.detailed >= DETAIL_PER_KEY || globalWindow.detailed >= DETAIL_GLOBAL || hourWindow.detailed >= DETAIL_HOURLY) {
+      b.suppressed += 1;
+      return;
+    }
+    b.detailed += 1;
+    globalWindow.detailed += 1;
+    hourWindow.detailed += 1;
+
+    await recordMcpCall({
+      ...common(r.route, r.status, r.reason),
+      ip_hash: hashIp(r.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()),
+      protocol_version: r.req.headers.get("mcp-protocol-version") ?? undefined,
+      client_name: r.clientName,
+    });
+  } catch {
+    // observability must never break the request
+  }
+}
+

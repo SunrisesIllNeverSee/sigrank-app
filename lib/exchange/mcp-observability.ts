@@ -25,7 +25,7 @@ import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
 import { bucketToolOutcome } from "@/lib/mcp/tool-result";
 import { attributeClient } from "@/lib/mcp/client-attribution";
 
-export type McpServerId = "sigrank" | "contribution-exchange";
+export type McpServerId = "sigrank" | "contribution-exchange" | "analyst";
 export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
 /**
  * `tools_call` means a tools/call request that reached tool handling. Methods
