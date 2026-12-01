@@ -45,6 +45,12 @@ export async function POST(
     );
   }
 
+  // Non-open eligibility requires an invitation/participant ACL, which is
+  // not implemented on the public attempt ingress. Fail closed.
+  if (signal.participation.eligibility !== "open") {
+    return NextResponse.json({ error: "Signal participation is not open" }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-attempt") });
+  }
+
   // Check if signal is accepting attempts
   const accepting = await isAcceptingAttempts(signal_id);
   if (!accepting) {

@@ -59,7 +59,7 @@ const params = <T,>(p: T) => ({ params: Promise.resolve(p) });
 
 const signal = (anon: boolean) => ({
   publisher: { domain: "signalaf.com" }, title: "A signal", summary: "s", description: "d",
-  participation: { anonymous_attempts: anon, maximum_attempts_per_actor: 5, concurrent_attempts_per_actor: 2 },
+  participation: { eligibility: "open", anonymous_attempts: anon, maximum_attempts_per_actor: 5, concurrent_attempts_per_actor: 2 },
   follow_on: { mode: "proposal_allowed", qualification_required: false },
   constraints: { private_data_access: false, repository_write: false, production_write: false },
   desired_outcome: { description: "o" }, revision: 1, revision_hash: "h", submission: { accepted_media_types: ["application/json"], maximum_bytes: 1000, required_fields: [] },
@@ -118,6 +118,16 @@ describe("E1 attempt routes validate the agent key", () => {
     const { resolveScopes } = await import("@/lib/exchange/mcp-tools");
     const scopes = await resolveScopes(req("/api/exchange/mcp", { headers: { "x-exchange-proposer-key": "proposal-key" } }));
     expect([...scopes]).toEqual(["exchange:read"]);
+  });
+
+  it("an ordinary registered agent cannot claim an invited-only signal", async () => {
+    h.state.handler = (c) => c.table === "exchange_agents" && c.filters.agent_key_hash === sha("good-key")
+      ? { data: { id: "a1" } } : { data: null };
+    const restricted = signal(false);
+    restricted.participation.eligibility = "invited";
+    sig.getSignal.mockResolvedValue(restricted);
+    expect((await post("good-key")).status).toBe(403);
+    expect(sig.createAttempt).not.toHaveBeenCalled();
   });
 
   it("registered agent still receives global contribution scopes", async () => {

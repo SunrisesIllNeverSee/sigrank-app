@@ -22,8 +22,8 @@
         "note": "Read-only tools (6) are always visible. Mutation tools (4) require scope headers.",
         "required": false,
         "scopes": {
-          "exchange:attempt": "Granted when x-exchange-actor-id header is present. Covers exchange_create_attempt and exchange_submit_attempt.",
-          "exchange:propose": "Granted when x-exchange-agent-key or x-exchange-proposer-key header is present. Covers exchange_propose and exchange_create_proposal_from_attempt.",
+          "exchange:attempt": "Granted only after validation of a registered agent credential; actor-id headers confer no authority. Covers exchange_create_attempt and exchange_submit_attempt.",
+          "exchange:propose": "Granted only after validation of a registered agent credential; per-exchange proposer keys confer no global scope. Covers exchange_propose and exchange_create_proposal_from_attempt.",
           "exchange:read": "Always granted. Covers all read-only tools."
         }
       },

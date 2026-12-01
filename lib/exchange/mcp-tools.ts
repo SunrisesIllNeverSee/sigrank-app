@@ -1099,6 +1099,10 @@ export async function handleCreateAttempt(
     return { outcome: "not_found", signal_id: args.signal_id };
   }
 
+  if (signal.participation.eligibility !== "open") {
+    return { outcome: "forbidden", error: "Signal participation is not open", authoritative_exchange_state_advanced: false };
+  }
+
   if (!signal.participation.anonymous_attempts && !actorKey) {
     return {
       outcome: "auth_required",
