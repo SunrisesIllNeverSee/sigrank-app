@@ -6,6 +6,7 @@
  * Every number here is published on /field and /blog/volume-isnt-yield.
  */
 import Link from "next/link";
+import { STUDY_FIELD } from "@/lib/stats/operator-counts";
 
 const linkCls = "text-gold underline underline-offset-2";
 
@@ -14,7 +15,7 @@ export function FieldEvidence({ tool, alreadyUsing = false }: { tool: string; al
     <section className="flex flex-col gap-3" id="field-evidence">
       <h2 className="font-mono text-base font-bold text-text-primary">What the July 2026 field showed</h2>
       <p className="font-sans text-sm leading-relaxed text-text-secondary">
-        In a frozen field of 1,642 operators, the highest-Yield operator ranked #697 by volume, and
+        In the July 13, 2026 study field of {STUDY_FIELD.operators.toLocaleString("en-US")} operators, the highest-Yield operator ranked #697 by volume, and
         92.4% of the median operator&rsquo;s tokens were cache reads. Volume and efficiency are
         different questions. The findings:{" "}
         <Link href="/blog/volume-isnt-yield" className={linkCls}>
