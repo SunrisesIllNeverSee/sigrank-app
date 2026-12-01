@@ -1,4 +1,4 @@
--- 0061: bounded forensic retention for exchange_mcp_calls (FIX-06). NOT APPLIED.
+-- 0062: bounded forensic retention for exchange_mcp_calls (FIX-06). NOT APPLIED.
 --
 --   1. server_id accepts 'analyst' (Analyst pre-handler rejection rows).
 --   2. exchange_mcp_calls_daily: permanent, tiny daily rollup (no ip_hash, no
@@ -10,8 +10,13 @@
 --      Under a flood the ceiling wins over the 45-day window (oldest rows go).
 --   4. pg_cron job 'mcp-calls-retention' daily 03:41 UTC (pg_cron is already
 --      installed on this project).
+-- FORENSIC FLOOR (orchestrator, 2026-12-01): rows written before
+-- 2026-12-02T00:00Z are the frozen evidence for the Nov 2026 MCP traffic
+-- investigation (REPORT.md) and are NEVER deleted by this function, by age or
+-- by the row ceiling. Retention applies only to rows written after that date.
+-- Removing this floor requires an explicit owner decision.
 -- Rollback: select cron.unschedule('mcp-calls-retention'); drop function
--- public.mcp_calls_retention(int,int); drop table public.exchange_mcp_calls_daily;
+-- public.mcp_calls_retention(int,bigint); drop table public.exchange_mcp_calls_daily;
 -- (the server_id CHECK widening is harmless to keep).
 -- Note: DELETE frees space for reuse, not to the OS; plateau is the goal, run
 -- VACUUM FULL manually in a quiet window only if a one-time shrink is wanted.
@@ -59,6 +64,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_cutoff timestamptz := date_trunc('day', now() - make_interval(days => GREATEST(p_keep_days, 30)));
+  v_protect_before constant timestamptz := '2026-12-02T00:00:00Z';
   v_deleted bigint := 0; v_batch bigint; v_over bigint; v_capped bigint := 0;
 BEGIN
   -- Roll up whole days older than the cutoff (idempotent upsert).
@@ -67,7 +73,7 @@ BEGIN
   SELECT (occurred_at AT TIME ZONE 'UTC')::date, server_id, operation, result,
          COALESCE(error_code, ''), COALESCE(tool_name, ''),
          count(*), count(DISTINCT ip_hash), avg(duration_ms)::int
-  FROM exchange_mcp_calls WHERE occurred_at < v_cutoff
+  FROM exchange_mcp_calls WHERE occurred_at < v_cutoff AND occurred_at >= v_protect_before
   GROUP BY 1,2,3,4,5,6
   ON CONFLICT (day, server_id, operation, result, error_code, tool_name)
   DO UPDATE SET calls = GREATEST(d.calls, EXCLUDED.calls),
@@ -76,21 +82,21 @@ BEGIN
 
   LOOP
     DELETE FROM exchange_mcp_calls WHERE id IN (
-      SELECT id FROM exchange_mcp_calls WHERE occurred_at < v_cutoff LIMIT 20000);
+      SELECT id FROM exchange_mcp_calls WHERE occurred_at < v_cutoff AND occurred_at >= v_protect_before LIMIT 20000);
     GET DIAGNOSTICS v_batch = ROW_COUNT;
     v_deleted := v_deleted + v_batch;
     EXIT WHEN v_batch < 20000;
   END LOOP;
 
   -- Hard ceiling (flood protection): drop oldest rows beyond p_max_rows.
-  SELECT count(*) - p_max_rows INTO v_over FROM exchange_mcp_calls;
+  SELECT count(*) - p_max_rows INTO v_over FROM exchange_mcp_calls WHERE occurred_at >= v_protect_before;
   IF v_over > 0 THEN
     DELETE FROM exchange_mcp_calls WHERE id IN (
-      SELECT id FROM exchange_mcp_calls ORDER BY occurred_at ASC LIMIT v_over);
+      SELECT id FROM exchange_mcp_calls WHERE occurred_at >= v_protect_before ORDER BY occurred_at ASC LIMIT v_over);
     GET DIAGNOSTICS v_capped = ROW_COUNT;
   END IF;
 
-  RETURN jsonb_build_object('cutoff', v_cutoff, 'deleted_by_age', v_deleted, 'deleted_by_cap', v_capped);
+  RETURN jsonb_build_object('cutoff', v_cutoff, 'protected_before', v_protect_before, 'deleted_by_age', v_deleted, 'deleted_by_cap', v_capped);
 END $$;
 REVOKE ALL ON FUNCTION public.mcp_calls_retention(int, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mcp_calls_retention(int, bigint) TO service_role;
