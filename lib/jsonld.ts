@@ -16,6 +16,7 @@ import { elloCelloLLC, sigrank as sigrankCanon, dericMcHenry, CANON_PROVENANCE_C
 import { activeProfile } from "@/lib/site-profile";
 import { MCP_VERSION } from "@/lib/constants";
 import type { HallRecord } from "@/lib/board";
+import { OPERATOR_PROFILES_SEARCH_INDEXABLE } from "@/lib/seo/indexing-policy";
 import { STUDY_FIELD, liveBoardCountLabel } from "@/lib/stats/operator-counts";
 
 const ORG_ID = `${SITE_ORIGIN}/#org`;
@@ -436,6 +437,19 @@ export function leaderboardItemList(
       url: `${SITE_ORIGIN}/user/${encodeURIComponent(e.codename)}`,
     })),
   };
+}
+
+/**
+ * The board ItemList as a spreadable array: empty while operator profiles are
+ * googlebot-noindex (OPERATOR_PROFILES_SEARCH_INDEXABLE is false), because every
+ * ListItem url points at such a profile and a carousel to noindex pages is
+ * wasted markup. Returns the list again, unchanged, once the switch is true.
+ */
+export function leaderboardItemListIfIndexable(
+  entries: Parameters<typeof leaderboardItemList>[0],
+  path: string,
+): ReturnType<typeof leaderboardItemList>[] {
+  return OPERATOR_PROFILES_SEARCH_INDEXABLE ? [leaderboardItemList(entries, path)] : [];
 }
 
 /** Operator profile → ProfilePage about a Person. */

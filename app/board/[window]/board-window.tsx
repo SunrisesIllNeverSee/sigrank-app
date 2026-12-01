@@ -58,7 +58,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { VercelMarketplaceBadge } from "@/components/vercel/VercelMarketplaceBadge";
 import { LeaderboardKey } from "@/components/leaderboard/LeaderboardKey";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { leaderboardItemList, liveBoardDataset, latestSnapshotDate, faqPage } from "@/lib/jsonld";
+import { leaderboardItemListIfIndexable, liveBoardDataset, latestSnapshotDate, faqPage } from "@/lib/jsonld";
 import { FaqSection } from "@/components/seo/FaqSection";
 import { liveBoardScope } from "@/lib/board/public-numbers";
 import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
@@ -290,7 +290,7 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
                   windowLabel: isAllTime ? "all-time" : `${win.days}-day`,
                   asOf: latestSnapshotDate(liveRows),
                 }),
-                leaderboardItemList(
+                ...leaderboardItemListIfIndexable(
                   jsonLdEntries.map((e) => ({
                     codename: e.codename,
                     display_name: e.anonId !== e.codename ? e.anonId : null,
