@@ -301,7 +301,7 @@ const expectRpcError = (o: Obs, statuses: number[]) => {
 };
 const expectToolsList = (o: Obs, sid: Sid) => {
   expect(o.status).toBe(200);
-  expectJsonRpcShape(o, 2 === 2 ? o.json?.id : undefined);
+  expectJsonRpcShape(o, o.json?.id);
   const tools = o.json.result.tools as Array<Record<string, any>>;
   expect(Array.isArray(tools)).toBe(true);
   expect(tools.map((t) => t.name).sort(), `${sid} tools/list vs registry`).toEqual([...SERVERS[sid].registryNames].sort());

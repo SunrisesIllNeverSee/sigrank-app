@@ -163,7 +163,7 @@ export async function deliverAlert(msg: AlertMessage): Promise<{ email: boolean;
       email = false;
     }
   }
-  let posthog = false;
+  let posthog: boolean;
   try {
     await captureServer("mcp-persistence-monitor", msg.kind === "alert" ? "mcp_persistence_alert" : "mcp_persistence_recovered", {
       server_id: msg.serverId,
