@@ -10,51 +10,88 @@
  * (see isScannerNoise in recordMcpCall). `supabase` counts MUST be taken with
  * the same filter (not (is_probe AND operation in (initialize, tools_list))).
  *
+ * Volume reality (Nov 2026): after PostHog drops probe initialize/tools_list
+ * and most initialize/tools_list are classified probe, NON-probe PostHog volume
+ * per server can be only ~4-10 events/hour, with zero-traffic nights. Hourly
+ * windows with a 30-event floor are therefore blind. The monitor takes HOURLY
+ * counts and evaluates ROLLING windows over two scales (shortHours, default 6,
+ * and longHours, default 24), each with its own volume floor, stepping hourly.
+ * The Nov 12-16 pattern (Supabase 0 rows, PostHog complete) alerts about
+ * 7-8 hours after onset at 6 events/hour (2h ingestion lag + ~4h for the
+ * Supabase share of the 6h window to drop below half + 1 confirming window +
+ * the hourly cron), well inside 12 hours, while a 0-traffic night (PostHog 0)
+ * stays "inactive".
+ *
  * Alert only on evidence, never on a zero alone:
- *   - posthog_divergence: PostHog shows >= minVolume comparable events and
- *     Supabase holds < (1 - divergencePct/100) of them.
+ *   - posthog_divergence: PostHog shows >= the scale's volume floor of comparable
+ *     events and Supabase holds < (1 - divergencePct/100) of them.
  *   - insert_failures: >= minInsertFailures `mcp_persistence_insert_failed`
  *     events and failure rate >= failureRatePct.
  *   - baseline_drop (degraded, no PostHog reader): Supabase fell below the
  *     recent baseline; needs more consecutive windows.
- *   - supabase_unreachable: the Supabase count query failed while PostHog
- *     shows >= minVolume events (fail open to alert).
+ *   - supabase_unreachable: >= unreachableHours of Supabase counts in a rolling
+ *     window failed while PostHog shows >= the volume floor (fail open to alert).
  */
 
 export interface MonitorConfig {
-  /** Minimum comparable PostHog events (or baseline rows) for a window to count as "expected activity". */
+  /** Comparable PostHog events (or baseline rows) a SHORT-scale rolling window needs to count as "expected activity". */
   minVolume: number;
+  /** Same for the LONG-scale rolling window (catches servers too quiet for the short scale). */
+  longMinVolume: number;
+  /** Short rolling window length, in hourly samples. */
+  shortHours: number;
+  /** Long rolling window length, in hourly samples. */
+  longHours: number;
   /** Supabase must hold at least (100 - divergencePct)% of the PostHog count. */
   divergencePct: number;
-  /** Bad windows required in a row before alerting (evidence = posthog/failures/unreachable). */
+  /** Bad rolling windows required in a row before alerting (evidence = posthog/failures/unreachable). */
   consecutiveWindows: number;
-  /** Bad windows required when only the weaker baseline evidence is available. */
+  /** Bad rolling windows required when only the weaker baseline evidence is available. */
   baselineConsecutiveWindows: number;
-  /** Insert-failure events needed in a window to count as explicit evidence. */
+  /** Insert-failure events needed in a rolling window to count as explicit evidence (events are sampled per instance, so this is a lower bound on failures). */
   minInsertFailures: number;
   /** failures / (failures + supabase rows) must reach this percentage. */
   failureRatePct: number;
   /** OK windows in a row needed to close an open incident. */
   recoveryWindows: number;
+  /** Consecutive non-bad short windows after which an open incident with no further evidence is closed as stale. */
+  staleCloseWindows: number;
+  /** Re-notify an incident that is still bad this many hours after the last alert. */
+  renotifyHours: number;
+  /** Hours of unreadable Supabase counts inside a rolling window before it counts as unreachable (fewer are ignored). */
+  unreachableHours: number;
   /** Fallback dedup bucket (hours) used when incident state is unavailable. */
   fallbackDedupHours: number;
   /** Windows end at least this many minutes before now (PostHog ingestion lag). */
   lagMinutes: number;
+  /** Granularity of the hourly samples. */
   windowMinutes: number;
 }
 
 export const DEFAULT_CONFIG: MonitorConfig = {
-  minVolume: 30,
+  minVolume: 20,
+  longMinVolume: 40,
+  shortHours: 6,
+  longHours: 24,
   divergencePct: 50,
   consecutiveWindows: 2,
   baselineConsecutiveWindows: 3,
   minInsertFailures: 5,
   failureRatePct: 10,
   recoveryWindows: 2,
+  staleCloseWindows: 24,
+  renotifyHours: 24,
+  unreachableHours: 2,
   fallbackDedupHours: 12,
   lagMinutes: 120,
   windowMinutes: 60,
 };
+
+/** Number of hourly samples the checker must provide for every rule in `decide` to be evaluable. */
+export function requiredHours(cfg: MonitorConfig = DEFAULT_CONFIG): number {
+  const streak = Math.max(cfg.consecutiveWindows, cfg.baselineConsecutiveWindows, cfg.recoveryWindows);
+  return Math.max(cfg.longHours + streak, cfg.shortHours + cfg.staleCloseWindows);
+}
 
 /** Counts for one server over one window. null = that source could not be read. */
 export interface WindowSample {
@@ -83,14 +120,18 @@ export interface WindowVerdict {
   evidence: EvidenceKind[];
 }
 
-export function evaluateWindow(w: WindowSample, cfg: MonitorConfig = DEFAULT_CONFIG): WindowVerdict {
+export function evaluateWindow(
+  w: WindowSample,
+  cfg: MonitorConfig = DEFAULT_CONFIG,
+  minVolume: number = cfg.minVolume,
+): WindowVerdict {
   const evidence: EvidenceKind[] = [];
   const keep = 1 - cfg.divergencePct / 100;
   const failures = w.insertFailures ?? 0;
 
   if (w.supabase === null) {
     // Cannot read Supabase: alert only if activity is evidenced elsewhere.
-    if ((w.posthog ?? 0) >= cfg.minVolume || failures >= cfg.minInsertFailures) {
+    if ((w.posthog ?? 0) >= minVolume || failures >= cfg.minInsertFailures) {
       return { status: "bad", evidence: ["supabase_unreachable"] };
     }
     return { status: "unknown", evidence: [] };
@@ -100,22 +141,22 @@ export function evaluateWindow(w: WindowSample, cfg: MonitorConfig = DEFAULT_CON
     const rate = (failures / (failures + w.supabase)) * 100;
     if (rate >= cfg.failureRatePct) evidence.push("insert_failures");
   }
-  if (w.posthog !== null && w.posthog >= cfg.minVolume && w.supabase < w.posthog * keep) {
+  if (w.posthog !== null && w.posthog >= minVolume && w.supabase < w.posthog * keep) {
     evidence.push("posthog_divergence");
   }
   if (evidence.length) return { status: "bad", evidence };
 
   if (w.posthog === null) {
     // Degraded: no PostHog reader. Only a drop below a real baseline counts.
-    if (w.baseline != null && w.baseline >= cfg.minVolume) {
+    if (w.baseline != null && w.baseline >= minVolume) {
       return w.supabase < w.baseline * keep
         ? { status: "bad", evidence: ["baseline_drop"] }
         : { status: "ok", evidence: [] };
     }
-    return { status: w.supabase >= cfg.minVolume ? "ok" : "inactive", evidence: [] };
+    return { status: w.supabase >= minVolume ? "ok" : "inactive", evidence: [] };
   }
 
-  if (w.posthog < cfg.minVolume && w.supabase < cfg.minVolume) return { status: "inactive", evidence: [] };
+  if (w.posthog < minVolume && w.supabase < minVolume) return { status: "inactive", evidence: [] };
   return { status: "ok", evidence: [] };
 }
 
@@ -161,43 +202,126 @@ export type Decision =
       action: "alert";
       reason: string;
       incidentKey: string;
-      /** Deterministic key for provider-side idempotency (survives state loss). */
+      /** Incident-scoped key for provider-side idempotency (survives state loss; never shared across incidents). */
       alertKey: string;
       evidence: EvidenceKind[];
       badWindows: number;
       verdicts: WindowVerdict[];
     }
-  | { action: "recover"; reason: string; incidentKey: string; verdicts: WindowVerdict[] };
+  | { action: "recover"; reason: string; incidentKey: string; alertKey: string; verdicts: WindowVerdict[] };
 
 export function fallbackBucket(nowMs: number, cfg: MonitorConfig = DEFAULT_CONFIG): number {
   return Math.floor(nowMs / (cfg.fallbackDedupHours * 3_600_000));
 }
 
+/**
+ * Roll hourly samples (oldest -> newest) into overlapping windows of `hours`
+ * samples, one per ending hour. Hours whose Supabase count could not be read
+ * are skipped in both sums (so a single failed query never looks like
+ * divergence); a window with >= cfg.unreachableHours unreadable hours has
+ * supabase = null. PostHog null (reader unconfigured/failed) stays null.
+ */
+export function rollup(hourly: WindowSample[], hours: number, cfg: MonitorConfig = DEFAULT_CONFIG): WindowSample[] {
+  const out: WindowSample[] = [];
+  for (let end = hours - 1; end < hourly.length; end++) {
+    const slice = hourly.slice(end - hours + 1, end + 1);
+    const unknown = slice.filter((h) => h.supabase === null).length;
+    const supabaseNull = unknown >= cfg.unreachableHours;
+    const used = supabaseNull ? slice : slice.filter((h) => h.supabase !== null);
+    const sum = (f: (h: WindowSample) => number | null): number | null => {
+      let t = 0;
+      for (const h of used) {
+        const v = f(h);
+        if (v === null) return null;
+        t += v;
+      }
+      return t;
+    };
+    const baseline = slice[slice.length - 1].baseline;
+    out.push({
+      startMs: slice[0].startMs,
+      endMs: slice[slice.length - 1].endMs,
+      posthog: sum((h) => h.posthog),
+      supabase: supabaseNull ? null : sum((h) => h.supabase),
+      insertFailures: sum((h) => h.insertFailures),
+      baseline: baseline == null ? baseline : baseline * used.length,
+    });
+  }
+  return out;
+}
+
+interface ScaleResult {
+  verdicts: WindowVerdict[];
+  triggered: boolean;
+  badCount: number;
+  evidence: EvidenceKind[];
+  okRun: number;
+  nonBadRun: number;
+}
+
+function evaluateScale(hourly: WindowSample[], hours: number, minVolume: number, cfg: MonitorConfig): ScaleResult | null {
+  if (hourly.length < hours) return null;
+  const verdicts = rollup(hourly, hours, cfg).map((w) => evaluateWindow(w, cfg, minVolume));
+  const bad = trailingBadRun(verdicts);
+  const weakOnly = bad.evidence.length > 0 && bad.evidence.every((e) => e === "baseline_drop");
+  const needed = weakOnly ? cfg.baselineConsecutiveWindows : cfg.consecutiveWindows;
+  let nonBadRun = 0;
+  for (let i = verdicts.length - 1; i >= 0 && verdicts[i].status !== "bad"; i--) nonBadRun++;
+  return {
+    verdicts,
+    triggered: bad.count >= needed,
+    badCount: bad.count,
+    evidence: bad.evidence,
+    okRun: trailingOkRun(verdicts),
+    nonBadRun,
+  };
+}
+
 export function decide(input: {
   serverId: string;
-  windows: WindowSample[]; // oldest -> newest, all ending >= lagMinutes before nowMs
+  /** HOURLY samples, oldest -> newest, all ending >= lagMinutes before nowMs. See requiredHours(). */
+  windows: WindowSample[];
   state: StateInput;
   nowMs: number;
   config?: MonitorConfig;
 }): Decision {
   const cfg = input.config ?? DEFAULT_CONFIG;
-  const { serverId, nowMs, state } = input;
-  const verdicts = input.windows.map((w) => evaluateWindow(w, cfg));
-  const bad = trailingBadRun(verdicts);
-  const weakOnly = bad.evidence.length > 0 && bad.evidence.every((e) => e === "baseline_drop");
-  const needed = weakOnly ? cfg.baselineConsecutiveWindows : cfg.consecutiveWindows;
-  const triggered = bad.count >= needed;
+  const { serverId, nowMs, state, windows } = input;
+  const short = evaluateScale(windows, cfg.shortHours, cfg.minVolume, cfg);
+  const long = evaluateScale(windows, cfg.longHours, cfg.longMinVolume, cfg);
+  const verdicts = (short ?? long)?.verdicts ?? [];
+  const fired = [short, long].filter((r): r is ScaleResult => r !== null && r.triggered);
+  const triggered = fired.length > 0;
+  const evidence = [...new Set(fired.flatMap((r) => r.evidence))];
+  const badWindows = Math.max(0, ...fired.map((r) => r.badCount));
 
   if (state !== "unavailable" && state.open) {
-    if (!triggered && trailingOkRun(verdicts) >= cfg.recoveryWindows) {
-      return { action: "recover", reason: "persistence_restored", incidentKey: state.incidentKey ?? `${serverId}:unknown`, verdicts };
+    const key = state.incidentKey ?? `${serverId}:unknown`;
+    if (triggered) {
+      const renotifyMs = cfg.renotifyHours * 3_600_000;
+      const since = state.lastAlertAtMs ?? state.openedAtMs;
+      if (since !== null && nowMs - since >= renotifyMs) {
+        const n = Math.floor((nowMs - (state.openedAtMs ?? since)) / renotifyMs);
+        return { action: "alert", reason: "incident_renotify", incidentKey: key, alertKey: `mcp-persist-alert-${key}-r${n}`, evidence, badWindows, verdicts };
+      }
+      return { action: "none", reason: "incident_already_open", verdicts };
     }
-    return { action: "none", reason: triggered ? "incident_already_open" : "incident_open_awaiting_recovery", verdicts };
+    if (short && short.okRun >= cfg.recoveryWindows) {
+      return { action: "recover", reason: "persistence_restored", incidentKey: key, alertKey: `mcp-persist-recover-${key}`, verdicts };
+    }
+    if (short && short.nonBadRun >= cfg.staleCloseWindows) {
+      // Open for a full day of non-bad windows, but never enough real traffic to confirm recovery.
+      return { action: "recover", reason: "no_evidence_stale", incidentKey: key, alertKey: `mcp-persist-recover-${key}`, verdicts };
+    }
+    return { action: "none", reason: "incident_open_awaiting_recovery", verdicts };
   }
 
-  if (!triggered) return { action: "none", reason: bad.count ? "bad_windows_below_threshold" : "healthy_or_inactive", verdicts };
+  if (!triggered) {
+    const anyBad = [short, long].some((r) => r && r.badCount > 0);
+    return { action: "none", reason: anyBad ? "bad_windows_below_threshold" : "healthy_or_inactive", verdicts };
+  }
 
-  const latest = input.windows[input.windows.length - 1];
+  const latest = windows[windows.length - 1];
   const incidentKey =
     state === "unavailable"
       ? `${serverId}:fb${fallbackBucket(nowMs, cfg)}`
@@ -206,9 +330,9 @@ export function decide(input: {
     action: "alert",
     reason: state === "unavailable" ? "state_unavailable_fallback_dedup" : "new_incident",
     incidentKey,
-    alertKey: `mcp-persist-${serverId}-${fallbackBucket(nowMs, cfg)}`,
-    evidence: bad.evidence,
-    badWindows: bad.count,
+    alertKey: `mcp-persist-alert-${incidentKey}`,
+    evidence,
+    badWindows,
     verdicts,
   };
 }
@@ -231,12 +355,18 @@ export function configFromEnv(env: Record<string, string | undefined>): MonitorC
   const d = DEFAULT_CONFIG;
   return {
     minVolume: num("MCP_PERSIST_MIN_VOLUME", d.minVolume),
+    longMinVolume: num("MCP_PERSIST_LONG_MIN_VOLUME", d.longMinVolume),
+    shortHours: Math.max(1, Math.floor(num("MCP_PERSIST_SHORT_HOURS", d.shortHours))),
+    longHours: Math.max(1, Math.floor(num("MCP_PERSIST_LONG_HOURS", d.longHours))),
     divergencePct: Math.min(100, num("MCP_PERSIST_DIVERGENCE_PCT", d.divergencePct)),
     consecutiveWindows: Math.max(1, num("MCP_PERSIST_CONSECUTIVE_WINDOWS", d.consecutiveWindows)),
     baselineConsecutiveWindows: Math.max(1, num("MCP_PERSIST_BASELINE_CONSECUTIVE_WINDOWS", d.baselineConsecutiveWindows)),
     minInsertFailures: Math.max(1, num("MCP_PERSIST_MIN_INSERT_FAILURES", d.minInsertFailures)),
     failureRatePct: num("MCP_PERSIST_FAILURE_RATE_PCT", d.failureRatePct),
     recoveryWindows: Math.max(1, num("MCP_PERSIST_RECOVERY_WINDOWS", d.recoveryWindows)),
+    staleCloseWindows: Math.max(1, Math.floor(num("MCP_PERSIST_STALE_CLOSE_WINDOWS", d.staleCloseWindows))),
+    renotifyHours: Math.max(1, num("MCP_PERSIST_RENOTIFY_HOURS", d.renotifyHours)),
+    unreachableHours: Math.max(1, Math.floor(num("MCP_PERSIST_UNREACHABLE_HOURS", d.unreachableHours))),
     fallbackDedupHours: Math.max(1, num("MCP_PERSIST_FALLBACK_DEDUP_HOURS", d.fallbackDedupHours)),
     lagMinutes: num("MCP_PERSIST_LAG_MINUTES", d.lagMinutes),
     windowMinutes: d.windowMinutes,

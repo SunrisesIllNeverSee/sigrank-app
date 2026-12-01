@@ -7,6 +7,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { captureServer } from "@/lib/infra/posthog/server";
+import { PRODUCTION_HOSTS } from "@/lib/exchange/mcp-observability";
 import type { IncidentState, StateInput, WindowSample } from "./mcp-persistence-monitor";
 
 export const MCP_SERVERS = ["sigrank", "contribution-exchange"] as const;
@@ -31,9 +32,43 @@ export interface PostHogCounts {
   failures: Map<string, number>;
 }
 
+/** Max rows the HogQL read may return; reaching it is treated as truncation (error), never as zeros. */
+export const POSTHOG_ROW_LIMIT = 1000;
+
+const hostList = PRODUCTION_HOSTS.map((h) => `'${h}'`).join(", ");
+
+/**
+ * Builds the HogQL query. Population rules (must match the Supabase side):
+ *  - exchange_mcp_call only from production hosts (preview/dev/other excluded;
+ *    Supabase is a superset, so excluding can only reduce the PostHog count,
+ *    which is the safe direction for a "Supabase < PostHog" alert);
+ *  - mcp_persistence_insert_failed from production hosts (or no host, older
+ *    emitters), never `client_unconfigured` (a missing-config signal, not a failed write);
+ *  - only the two monitored server ids.
+ * Numeric epoch bounds only (no string interpolation of untrusted values).
+ * Explicit ORDER BY and LIMIT so truncation is detectable.
+ */
+export function buildHogql(sinceMs: number, untilMs: number): string {
+  const since = Math.floor(sinceMs / 1000);
+  const until = Math.floor(untilMs / 1000);
+  const servers = MCP_SERVERS.map((s) => `'${s}'`).join(", ");
+  return (
+    `SELECT event, toString(properties.server_id) AS server_id, intDiv(toUnixTimestamp(timestamp), 3600) AS hr, count() AS n ` +
+    `FROM events WHERE (` +
+    `(event = 'exchange_mcp_call' AND toString(properties.host) IN (${hostList})) OR ` +
+    `(event = 'mcp_persistence_insert_failed' AND toString(properties.error_class) != 'client_unconfigured' ` +
+    `AND toString(properties.host) IN (${hostList}, ''))` +
+    `) AND toString(properties.server_id) IN (${servers}) ` +
+    `AND toUnixTimestamp(timestamp) >= ${since} AND toUnixTimestamp(timestamp) < ${until} ` +
+    `GROUP BY event, server_id, hr ORDER BY hr ASC, server_id ASC, event ASC LIMIT ${POSTHOG_ROW_LIMIT}`
+  );
+}
+
 /**
  * Reads hourly counts via the HogQL query API. Needs POSTHOG_PERSONAL_API_KEY
- * and POSTHOG_PROJECT_ID. Returns null when unconfigured or on any error.
+ * and POSTHOG_PROJECT_ID. Returns null when unconfigured, on any error, on a
+ * malformed row, or when the result hit POSTHOG_ROW_LIMIT (possibly truncated).
+ * An hour/server pair with no row in a complete, untruncated result is a true 0.
  */
 export async function fetchPostHogCounts(
   sinceMs: number,
@@ -44,12 +79,7 @@ export async function fetchPostHogCounts(
   const project = process.env.POSTHOG_PROJECT_ID;
   if (!key || !project || !/^\d+$/.test(project)) return null;
   const host = (process.env.POSTHOG_API_HOST ?? "https://us.posthog.com").replace(/\/+$/, "");
-  const since = Math.floor(sinceMs / 1000);
-  const until = Math.floor(untilMs / 1000);
-  // Numeric epoch bounds only: no string interpolation of untrusted values, tz-independent buckets.
-  const query = `SELECT event, toString(properties.server_id) AS server_id, intDiv(toUnixTimestamp(timestamp), 3600) AS hr, count() AS n ` +
-    `FROM events WHERE event IN ('exchange_mcp_call', 'mcp_persistence_insert_failed') ` +
-    `AND toUnixTimestamp(timestamp) >= ${since} AND toUnixTimestamp(timestamp) < ${until} GROUP BY event, server_id, hr`;
+  const query = buildHogql(sinceMs, untilMs);
   try {
     const res = await fetchImpl(`${host}/api/projects/${project}/query/`, {
       method: "POST",
@@ -59,10 +89,13 @@ export async function fetchPostHogCounts(
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { results?: Array<[string, string, number, number]> };
-    if (!Array.isArray(body.results)) return null;
+    if (!Array.isArray(body.results) || body.results.length >= POSTHOG_ROW_LIMIT) return null;
     const calls = new Map<string, number>();
     const failures = new Map<string, number>();
-    for (const [event, serverId, hr, n] of body.results) {
+    for (const row of body.results) {
+      if (!Array.isArray(row) || row.length < 4) return null;
+      const [event, serverId, hr, n] = row;
+      if (!Number.isFinite(Number(hr)) || !Number.isFinite(Number(n))) return null;
       const k = `${serverId}:${Number(hr) * 3_600_000}`;
       (event === "exchange_mcp_call" ? calls : failures).set(k, Number(n));
     }
@@ -75,8 +108,11 @@ export async function fetchPostHogCounts(
 /* --------------------------------- Supabase --------------------------------- */
 
 /**
- * Count rows comparable to PostHog: everything except initialize/tools_list
- * probe traffic (which PostHog skips). Returns null on any error.
+ * Count rows comparable to PostHog `exchange_mcp_call`: everything except
+ * initialize/tools_list probe traffic (which PostHog skips) and pre-handler
+ * rejection rows (exported to PostHog as `mcp_request_rejected`). Returns null
+ * on any error. NOTE: the PostgREST filter strings are unit-tested for shape
+ * only; verify against the live table with a read-only query before relying on it.
  */
 export async function countSupabaseRows(db: Db, serverId: string, startMs: number, endMs: number): Promise<number | null> {
   try {
@@ -86,9 +122,33 @@ export async function countSupabaseRows(db: Db, serverId: string, startMs: numbe
       .eq("server_id", serverId)
       .gte("occurred_at", new Date(startMs).toISOString())
       .lt("occurred_at", new Date(endMs).toISOString())
-      .or("operation.not.in.(initialize,tools_list),metadata->>is_probe.is.null,metadata->>is_probe.neq.true");
+      .or("operation.not.in.(initialize,tools_list),metadata->>is_probe.is.null,metadata->>is_probe.neq.true")
+      .or("metadata->>rejection.is.null,metadata->>rejection.neq.true");
     if (error || count === null) return null;
     return count;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Most recent retention run (migration 0062) in the last 26h whose row ceiling
+ * had to delete rows early. Null when none, or the table does not exist yet.
+ */
+export async function recentRetentionCap(db: Db | null): Promise<{ id: number; ranAt: string; deletedByCap: number } | null> {
+  if (!db) return null;
+  try {
+    const since = new Date(Date.now() - 26 * 3_600_000).toISOString();
+    const { data, error } = await db
+      .from("mcp_calls_retention_runs")
+      .select("id, ran_at, result")
+      .gte("ran_at", since)
+      .eq("result->>cap_fired", "true")
+      .order("ran_at", { ascending: false })
+      .limit(1);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    const row = data[0] as unknown as { id: number; ran_at: string; result: { deleted_by_cap?: number } };
+    return { id: row.id, ranAt: row.ran_at, deletedByCap: Number(row.result?.deleted_by_cap ?? 0) };
   } catch {
     return null;
   }
@@ -134,16 +194,36 @@ export async function saveState(db: Db | null, serverId: string, s: IncidentStat
 /* ---------------------------------- Alerts ---------------------------------- */
 
 export interface AlertMessage {
-  kind: "alert" | "recovery";
+  kind: "alert" | "recovery" | "degraded";
   serverId: string;
   subject: string;
   text: string;
-  /** Resend idempotency key; deterministic so a repeat within the bucket is deduped provider-side. */
+  /** Resend idempotency key. Incident-scoped (see decide()), so a flapping incident never reuses another incident's key. */
   idempotencyKey: string;
+  /** Mirror a PostHog event for dashboards. Best effort; never counts as delivery. */
+  mirror?: boolean;
 }
 
-/** Sends via Resend (independent of Supabase) and mirrors to PostHog. Returns which channels accepted. */
-export async function deliverAlert(msg: AlertMessage): Promise<{ email: boolean; posthog: boolean }> {
+export interface DeliveryResult {
+  /** True only when Resend accepted the email. This is the ONLY channel that counts as delivered. */
+  email: boolean;
+  /** Best-effort PostHog mirror attempted (captureServer cannot confirm delivery); informational only. */
+  posthogMirrored: boolean;
+}
+
+const MIRROR_EVENT = {
+  alert: "mcp_persistence_alert",
+  recovery: "mcp_persistence_recovered",
+  degraded: "mcp_persistence_monitor_degraded",
+} as const;
+
+/**
+ * Sends via Resend (independent of Supabase) and optionally mirrors to PostHog.
+ * Delivery is truthful: PostHog capture is fire-and-forget (it silently no-ops
+ * without POSTHOG_KEY and cannot confirm ingestion), so only an accepted Resend
+ * send counts. Callers must advance incident state only when `email` is true.
+ */
+export async function deliverAlert(msg: AlertMessage): Promise<DeliveryResult> {
   let email = false;
   const apiKey = process.env.RESEND_API_KEY;
   if (apiKey) {
@@ -151,7 +231,7 @@ export async function deliverAlert(msg: AlertMessage): Promise<{ email: boolean;
       const resend = new Resend(apiKey);
       const { error } = await resend.emails.send(
         {
-          from: "SigRank <hello@signalaf.com>",
+          from: process.env.MCP_ALERT_EMAIL_FROM ?? "SigRank <hello@signalaf.com>",
           to: process.env.MCP_ALERT_EMAIL_TO ?? "hello@signalaf.com",
           subject: msg.subject,
           text: msg.text,
@@ -163,17 +243,20 @@ export async function deliverAlert(msg: AlertMessage): Promise<{ email: boolean;
       email = false;
     }
   }
-  let posthog: boolean;
-  try {
-    await captureServer("mcp-persistence-monitor", msg.kind === "alert" ? "mcp_persistence_alert" : "mcp_persistence_recovered", {
-      server_id: msg.serverId,
-      $process_person_profile: false,
-    });
-    posthog = true; // captureServer never throws and cannot report delivery; best effort.
-  } catch {
-    posthog = false;
+  let posthogMirrored = false;
+  if (msg.mirror !== false) {
+    try {
+      await captureServer("mcp-persistence-monitor", MIRROR_EVENT[msg.kind], {
+        server_id: msg.serverId,
+        email_accepted: email,
+        $process_person_profile: false,
+      });
+      posthogMirrored = true;
+    } catch {
+      posthogMirrored = false;
+    }
   }
-  return { email, posthog };
+  return { email, posthogMirrored };
 }
 
 export function summarize(w: WindowSample): string {
