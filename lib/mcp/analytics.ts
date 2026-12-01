@@ -40,7 +40,7 @@ export type KnownTools = readonly string[] | ((name: string) => boolean);
 export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
   const isKnownTool = Array.isArray(known) ? ((n: string) => (known as readonly string[]).includes(n)) : (known as ((name: string) => boolean) | undefined);
   return {
-    // Keep the published tool schemas exactly as written: in @posthog/mcp 0.25
+    // Keep the published tool schemas exactly as written: in @posthog/mcp (0.25 and 1.x)
     // these features inject extra tool parameters (conversation_id, llm_model,
     // context) by default, with context and llm_model marked required.
     enableConversationId: false,
@@ -67,7 +67,9 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       props.sigrank_traffic = mcpTraffic(clientName, userAgent);
       // Sessions stay anonymous events: no PostHog person profile per session id.
       props.$process_person_profile = false;
-      if (event.event === "$mcp_tool_call") {
+      // @posthog/mcp 1.x records a call to a tool the server does not list as
+      // `$mcp_unknown_tool` (0.25 sent it as `$mcp_tool_call`), so stamp both.
+      if (event.event === "$mcp_tool_call" || event.event === "$mcp_unknown_tool") {
         const toolName = text(props.$mcp_tool_name);
         props.is_probe = isProbeCall(clientName, userAgent, toolName);
         props.sigrank_traffic = props.is_probe ? "probe" : "client";

@@ -2,19 +2,15 @@
  * lib/site-profile.ts — Domain-based profile selection for multi-domain
  * deployments from the same sigrank-app codebase.
  *
- * signalaf.com and sigeconomy.com are both deployed from this repo. They
- * share the same canonical entity identities (Ello Cello LLC, SigRank,
- * MO\u00A7ES, Deric J. McHenry) but have different site-specific values
- * (domain, site name, SEO tagline, alternate names).
+ * signalaf.com is the only site deployed from this repo. The sigeconomy
+ * profile was removed when sigeconomy.com was retired (owner, 2026-11-11).
+ * The profile table is kept so a future second domain can be added without
+ * changing callers.
  *
- * The profile is selected at build time based on SITE_ORIGIN (which is
- * set from NEXT_PUBLIC_SITE_URL). Canon-backed values come from
- * lib/canon-entities.ts and are identical across profiles.
+ * Canon-backed values come from lib/canon-entities.ts.
  */
 
-import { SITE_ORIGIN } from "@/lib/seo";
-
-export type SiteProfileId = "signalaf" | "sigeconomy";
+export type SiteProfileId = "signalaf";
 
 export interface SiteProfile {
   profileId: SiteProfileId;
@@ -44,25 +40,9 @@ const PROFILES: Record<SiteProfileId, SiteProfile> = {
       "(\u03A5 Yield, C:I:O) and operator classes. Privacy-preserving, on-device telemetry " +
       "with ed25519-signed submissions.",
   },
-  sigeconomy: {
-    profileId: "sigeconomy",
-    domain: "https://sigeconomy.com",
-    siteName: "SigEconomy",
-    alternateNames: ["SigEconomy", "sigeconomy", "SigRank SigEconomy"],
-    siteTagline:
-      "SigEconomy \u2014 the competitive operator-ranking arena. AI operators ranked by " +
-      "token cascade efficiency. Satellite leaderboard from the SigRank methodology.",
-    productSeoDescription: null, // use canon description
-  },
 };
 
 function detectProfile(): SiteProfileId {
-  try {
-    const host = new URL(SITE_ORIGIN).hostname;
-    if (host === "sigeconomy.com" || host.endsWith(".sigeconomy.com")) return "sigeconomy";
-  } catch {
-    // SITE_ORIGIN is not a valid URL — fall through to default
-  }
   return "signalaf";
 }
 

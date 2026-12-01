@@ -7,7 +7,7 @@ const on = () => !!process.env.NEXT_PUBLIC_POSTHOG_KEY
   || !!process.env.NEXT_PUBLIC_sigrank_POSTHOG_PROJECT_TOKEN;
 
 // Domain + env properties attached to every event for cross-domain reporting.
-// domain: which site the event originated from (signalaf.com, sigeconomy.com, etc.)
+// domain: which site the event originated from (signalaf.com, previews, etc.)
 // env: deployment environment (production, preview, development)
 const baseProps = () => ({
   domain: typeof window !== "undefined" ? window.location.hostname : "unknown",
