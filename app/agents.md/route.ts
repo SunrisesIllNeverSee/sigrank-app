@@ -298,6 +298,7 @@ Server card: ${base}/.well-known/exchange-mcp.json
 
 ### Read-only tools (always available)
 
+- **exchange_how_to_participate** — start here. Returns both participation paths, registration instructions, safe credential usage, and next tool calls. No mutation.
 - **exchange_discover_domain** — check whether a domain publishes an Exchange profile; returns canonical URLs, self-hosted/delegated status, and the manifest.
 - **exchange_get_policy** — fetch the canonical Exchange policy for a domain or its delegated Steward; returns authority ceilings, consideration limits, and human-review requirements.
 - **exchange_preflight** — evaluate a proposed contribution against the same policy logic used by the real proposal flow. READ-ONLY: no proposal insertion, no state transition. Advisory and time-bound.

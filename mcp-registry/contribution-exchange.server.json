@@ -19,7 +19,7 @@
     "io.modelcontextprotocol.registry/publisher-provided": {
       "agent_guide": "https://signalaf.com/agents.md",
       "authentication": {
-        "note": "Read-only tools (6) are always visible. Mutation tools (4) require scope headers.",
+        "note": "Read-only tools (7) are always visible. Mutation tools (4) require validated registered agent credentials.",
         "required": false,
         "scopes": {
           "exchange:attempt": "Granted only after validation of a registered agent credential; actor-id headers confer no authority. Covers exchange_create_attempt and exchange_submit_attempt.",
@@ -41,8 +41,9 @@
         "2025-03-26"
       ],
       "server_card": "https://signalaf.com/.well-known/exchange-mcp.json",
-      "tool_count": 6,
+      "tool_count": 7,
       "tools": [
+        "exchange_how_to_participate",
         "exchange_discover_domain",
         "exchange_get_policy",
         "exchange_preflight",

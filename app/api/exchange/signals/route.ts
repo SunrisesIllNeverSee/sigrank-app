@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listSignals, type SignalListFilters } from "@/lib/exchange/signal-server";
+import { listSignals } from "@/lib/exchange/signal-server";
+import { parseHttpSignalFilters } from "@/lib/exchange/signal-discovery";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
@@ -23,20 +24,14 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const url = req.nextUrl;
-  const filters: SignalListFilters = {
-    domain: url.searchParams.get("domain") ?? undefined,
-    type: url.searchParams.get("type") as SignalListFilters["type"] ?? undefined,
-    status: url.searchParams.get("status") as SignalListFilters["status"] ?? undefined,
-    label: url.searchParams.get("label") ?? undefined,
-    verification_mode: url.searchParams.get("verification_mode") ?? undefined,
-    consideration_mode: url.searchParams.get("consideration_mode") ?? undefined,
-    accepting_attempts: url.searchParams.get("accepting_attempts") === "true",
-    published_after: url.searchParams.get("published_after") ?? undefined,
-    expires_before: url.searchParams.get("expires_before") ?? undefined,
-    cursor: url.searchParams.get("cursor") ?? undefined,
-    limit: url.searchParams.get("limit") ? parseInt(url.searchParams.get("limit")!, 10) : undefined,
-  };
+  const parsedFilters = parseHttpSignalFilters(req.nextUrl.searchParams);
+  if (!parsedFilters.success) {
+    await logEncounter({ targetDomain: "", endpoint: "/api/exchange/signals", req, result: "validation_error" });
+    return NextResponse.json({ error: "Invalid Signal filters", fields: parsedFilters.error.issues.map(issue => issue.path.join(".")) }, {
+      status: 400, headers: distributedRateLimitHeaders(rl, "signal-discovery"),
+    });
+  }
+  const filters = parsedFilters.data;
 
   try {
     const result = await listSignals(filters);
