@@ -9,13 +9,25 @@
  *   - the stateless 2026-07-28 per-request envelope with server/discover.
  *
  * Manifests advertise the versions below. The drift suite
- * (__tests__/mcp/contract-drift.test.ts) asserts every one of them is accepted
- * by the SDK that actually serves the routes, so this list cannot outrun the
- * runtime. Plain constants only: safe to import from routes, tests and scripts.
+ * (__tests__/mcp/contract-drift.test.ts) compares them with the SDK that
+ * actually serves the routes in both directions (advertised => served, served
+ * => advertised or explicitly unadvertised) and drives the real routes once per
+ * advertised version, so this list can neither outrun nor lag the runtime.
+ * Plain constants only: safe to import from routes, tests and scripts.
  */
 
 /** Versions served through the legacy initialize handshake. */
 export const MCP_LEGACY_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
+
+/**
+ * Versions the SDK serves through the legacy initialize handshake but that are
+ * deliberately NOT advertised in manifests/cards (pre-2025-03-26 clients; no
+ * allowlist expansion). Listed so the drift suite can check the advertised set
+ * against the SDK's supported list in BOTH directions: any version the SDK
+ * serves must be either advertised or named here, and everything named here
+ * must still be served.
+ */
+export const MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS = ["2024-11-05", "2024-10-07"] as const;
 
 /** Version served through the stateless per-request envelope. */
 export const MCP_STATELESS_PROTOCOL_VERSION = "2026-07-28" as const;

@@ -9,7 +9,7 @@
  * mocked, so nothing touches the network):
  *   sigrank   app/api/mcp/route.ts                        (SDK createMcpHandler)
  *   analyst   app/api/plugins/sigrank/mcp/route.ts        (SDK createMcpHandler)
- *   exchange  app/api/exchange/mcp/route.ts               (hand-rolled until the SDK migration)
+ *   exchange  app/api/exchange/mcp/route.ts               (SDK createMcpHandler + documented route-side leniency)
  *
  * Eras:
  *   legacy-2025-03-26 / legacy-2025-06-18 / legacy-2025-11-25
@@ -27,7 +27,9 @@
  *      (JSON-RPC 2.0 shape, status codes, negotiation, 403 on foreign Origin...).
  *   2. PARITY: the observable behaviour signature of each (era, check) must be
  *      identical across servers unless EXPECTED_DIFFERENCES documents why not.
- *      Stale entries (a documented difference that no longer exists) also fail.
+ *      A documented difference pins the EXACT differing fields (`expected`), so
+ *      any other divergence fails; stale entries (difference gone) fail too, and
+ *      "defect" entries have an it.fails parity test that fails once fixed.
  *   3. TIERS: Exchange has auth tiers; SigRank and Analyst do not. Registry
  *      counts and scope enforcement are asserted per server.
  *
@@ -153,29 +155,34 @@ interface Obs {
   pvHeader: string | null;
   sessionHeader: string | null;
   json: any; // first JSON-RPC message in the body (array for batch responses), undefined when not JSON
+  all: any[]; // every JSON-RPC message in the body (all SSE events, or the elements of a batch array)
   text: string;
 }
 
-async function send(sid: Sid, body: unknown, headers: Record<string, string> = {}, method: "POST" | "GET" | "DELETE" = "POST"): Promise<Obs> {
+async function send(sid: Sid, body: unknown, headers: Record<string, string | undefined> = {}, method: "POST" | "GET" | "DELETE" = "POST"): Promise<Obs> {
   const s = SERVERS[sid];
+  // An explicit `undefined` removes a default header (used to probe a missing Accept).
+  const merged: Record<string, string | undefined> = { "content-type": "application/json", accept: "application/json, text/event-stream", origin: s.origin, ...headers };
   const req = new NextRequest(s.url, {
     method,
-    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", origin: s.origin, ...headers },
+    headers: Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined)) as Record<string, string>,
     ...(method === "POST" ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}),
   });
   const res = await s.routes[method]!(req);
   const text = (await res.text()).trim();
   let json: any;
+  let all: any[];
   try {
-    if (text.startsWith("{") || text.startsWith("[")) json = JSON.parse(text);
+    if (text.startsWith("{") || text.startsWith("[")) { json = JSON.parse(text); all = Array.isArray(json) ? json : [json]; }
     else {
       const data = text.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6));
       if (data.length) json = JSON.parse(data[0]);
+      all = data.map((d) => JSON.parse(d)).flatMap((m) => (Array.isArray(m) ? m : [m]));
     }
-  } catch { json = undefined; }
+  } catch { json = undefined; all = []; }
   const ctRaw = res.headers.get("content-type") ?? "";
   const ct = ctRaw.includes("event-stream") ? "sse" : ctRaw.includes("json") ? "json" : ctRaw ? "text" : "none";
-  return { status: res.status, ct, pvHeader: res.headers.get("mcp-protocol-version"), sessionHeader: res.headers.get("mcp-session-id"), json, text: text.slice(0, 160) };
+  return { all, status: res.status, ct, pvHeader: res.headers.get("mcp-protocol-version"), sessionHeader: res.headers.get("mcp-session-id"), json, text: text.slice(0, 160) };
 }
 
 const rpc = (method: string, params?: unknown, id: number | string = 1) => ({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) });
@@ -210,6 +217,11 @@ for (const v of LEGACY_VERSIONS) {
     invalid_envelope: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, { foo: 1 }, headers); },
     batch: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, [rpc("tools/list", undefined, 1), rpc("ping", undefined, 2)], headers); },
     foreign_origin: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, rpc("tools/list"), { ...headers, origin: "https://evil.example" }); },
+    // Accept handling: the SDK transport wants both media types (406 otherwise); Exchange deliberately keeps serving such clients.
+    accept_none: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, rpc("tools/list", undefined, 2), { ...headers, accept: undefined }); },
+    accept_json_only: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, rpc("tools/list", undefined, 2), { ...headers, accept: "application/json" }); },
+    accept_sse_only: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, rpc("tools/list", undefined, 2), { ...headers, accept: "text/event-stream" }); },
+    wrong_content_type: async (sid) => { const { headers } = await legacyHandshake(sid, v); return send(sid, rpc("tools/list", undefined, 2), { ...headers, "content-type": "text/plain" }); },
   };
 }
 PROBES["modern-2026-07-28"] = {
@@ -221,6 +233,12 @@ PROBES["modern-2026-07-28"] = {
   unsupported_meta_version: (sid) => send(sid, modernRpc("tools/list", {}, 1, "2099-01-01"), modernHeaders("tools/list")),
   batch: (sid) => send(sid, [modernRpc("tools/list", {}, 1), modernRpc("ping", {}, 2)], modernHeaders()),
   foreign_origin: (sid) => send(sid, modernRpc("tools/list"), { ...modernHeaders("tools/list"), origin: "https://evil.example" }),
+  header_mismatch: (sid) => send(sid, modernRpc("tools/list"), modernHeaders("tools/call")), // Mcp-Method header disagrees with the body
+  missing_envelope: (sid) => send(sid, rpc("tools/list"), { "mcp-protocol-version": MODERN }), // header only, no _meta claim, no Mcp-Method
+  envelope_without_header: (sid) => send(sid, modernRpc("tools/list"), {}), // _meta claim, no MCP-Protocol-Version header
+  wrong_content_type: (sid) => send(sid, modernRpc("tools/list"), { ...modernHeaders("tools/list"), "content-type": "text/plain" }),
+  accept_none: (sid) => send(sid, modernRpc("tools/list"), { ...modernHeaders("tools/list"), accept: undefined }),
+  accept_json_only: (sid) => send(sid, modernRpc("tools/list"), { ...modernHeaders("tools/list"), accept: "application/json" }),
 };
 PROBES["unsupported-version"] = {
   tools_list_header: (sid) => send(sid, rpc("tools/list"), { "mcp-protocol-version": "1999-01-01" }),
@@ -263,22 +281,27 @@ function summarise(o: Obs): string {
   return "empty-rpc";
 }
 
+type SigFields = Record<"status" | "ct" | "pvHeader" | "session" | "rpc", string>;
 /** Behaviour signature compared across servers. Intentionally excludes server-specific payload (tool counts, names). */
-function signature(o: Obs, check: string): string {
+function sigFields(o: Obs, check: string): SigFields {
   const j = o.json;
-  const parts = [`status=${o.status}`, `ct=${o.ct}`, `pvHeader=${o.pvHeader ? "present" : "absent"}`, `session=${o.sessionHeader ? "present" : "absent"}`];
-  if (Array.isArray(j)) parts.push("rpc=array");
-  else if (j?.error) parts.push(`rpc=error:${j.error.code}`);
+  let rpc: string;
+  if (Array.isArray(j)) rpc = "array";
+  else if (j?.error) rpc = `error:${j.error.code}`;
   else if (j?.result) {
     const r = j.result;
-    if (check.startsWith("initialize")) parts.push(`rpc=result:init negotiated=${typeof r.protocolVersion === "string" ? r.protocolVersion : "?"}`);
-    else if (check === "discover") parts.push(`rpc=result:discover supports2026=${Array.isArray(r.supportedVersions) && r.supportedVersions.includes(MODERN)}`);
-    else if (check.startsWith("tools_list")) parts.push(`rpc=result:tools[${Array.isArray(r.tools)}]`);
-    else if (check.startsWith("tools_call")) parts.push(`rpc=result:content[${Array.isArray(r.content)}]`);
-    else parts.push("rpc=result");
-  } else parts.push(o.json === undefined ? "rpc=none" : "rpc=empty");
-  return parts.join(" ");
+    if (check.startsWith("initialize")) rpc = `result:init negotiated=${typeof r.protocolVersion === "string" ? r.protocolVersion : "?"}`;
+    else if (check === "discover") rpc = `result:discover supports2026=${Array.isArray(r.supportedVersions) && r.supportedVersions.includes(MODERN)}`;
+    else if (check.startsWith("tools_list")) rpc = `result:tools[${Array.isArray(r.tools)}]`;
+    else if (check.startsWith("tools_call")) rpc = `result:content[${Array.isArray(r.content)}]`;
+    else rpc = "result";
+  } else rpc = o.json === undefined ? "none" : "empty";
+  return {
+    status: String(o.status), ct: o.ct, pvHeader: o.pvHeader ? "present" : "absent",
+    session: o.sessionHeader ? "present" : "absent", rpc,
+  };
 }
+const signature = (o: Obs, check: string) => Object.entries(sigFields(o, check)).map(([k, v]) => `${k}=${v}`).join(" ");
 
 // ── Spec invariants ─────────────────────────────────────────────────────────
 function expectJsonRpcShape(o: Obs, id?: number | string | null) {
@@ -337,9 +360,20 @@ const specLegacy = (v: string): Record<string, Spec> => ({
   ping: (o) => { expect(o.status).toBe(200); expectJsonRpcShape(o, 4); expect(o.json.result).toEqual({}); },
   malformed_json: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32700); },
   invalid_envelope: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32600); },
-  // 2025-06-18 removed batching; 2025-03-26 allowed it. Either a correct batch answer or a clean 400 is conformant.
-  batch: (o) => { expect([200, 400]).toContain(o.status); if (o.status === 400) expectJsonRpcShape(o); else expect(o.json).toBeDefined(); },
+  // 2025-03-26 REQUIRES receivers to accept JSON-RPC batches (answer 200 with the responses). 2025-06-18 and 2025-11-25
+  // removed batching: a receiver may reject it with a clean 400, and the SDK transport (the reference here) is lenient.
+  batch: (o) => {
+    if (v === "2025-03-26") {
+      expect(o.status, `2025-03-26 batches must be answered: ${o.text}`).toBe(200);
+      expect(o.all.map((m) => m.id).sort(), "one response per batched request").toEqual([1, 2]);
+      for (const m of o.all) { expect(m.jsonrpc).toBe("2.0"); expect(m.result, JSON.stringify(m)).toBeDefined(); }
+    } else {
+      expect([200, 400]).toContain(o.status);
+      if (o.status === 400) expectJsonRpcShape(o); else expect(o.json).toBeDefined();
+    }
+  },
   foreign_origin: (o) => { expect(o.status).toBe(403); },
+  wrong_content_type: (o) => { expectRpcError(o, [415]); },
 });
 const SPEC: Record<string, Record<string, Spec>> = {
   "legacy-2025-03-26": specLegacy("2025-03-26"),
@@ -356,7 +390,15 @@ const SPEC: Record<string, Record<string, Spec>> = {
     tools_call_anon: (o, sid) => expectToolCall(o, sid),
     malformed_json: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32700); },
     invalid_envelope: (o) => { expectRpcError(o, [400]); },
-    unsupported_meta_version: (o) => { expectRpcError(o, [400]); },
+    // A _meta protocolVersion that disagrees with the MCP-Protocol-Version header is a header/body mismatch (-32020),
+    // not -32022: the unsupported-version error is only raised when header and envelope agree on an unknown version.
+    unsupported_meta_version: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32020); },
+    header_mismatch: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32020); },
+    missing_envelope: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32602); },
+    envelope_without_header: (o) => { expectRpcError(o, [400]); expect(o.json.error.code).toBe(-32020); },
+    wrong_content_type: (o) => { expectRpcError(o, [415]); },
+    accept_none: (o, sid) => expectToolsList(o, sid), // the SDK modern leg answers JSON regardless of Accept
+    accept_json_only: (o, sid) => expectToolsList(o, sid),
     batch: (o) => { expectRpcError(o, [400]); }, // stateless era is single-message
     foreign_origin: (o) => { expect(o.status).toBe(403); },
   },
@@ -378,7 +420,10 @@ const SPEC: Record<string, Record<string, Spec>> = {
 /** Checks expected to fail today for Exchange (the hand-rolled route cannot speak the modern era). */
 const EXCHANGE_MODERN_BUG = new Set(["discover", "tools_list", "tools_call_anon"]);
 const KNOWN_FAILING_UNTIL_MIGRATED = (sid: Sid, era: string, check: string) =>
-  !EXCHANGE_SDK_MIGRATED && sid === "exchange" && era === "modern-2026-07-28" && EXCHANGE_MODERN_BUG.has(check);
+  (!EXCHANGE_SDK_MIGRATED && sid === "exchange" && era === "modern-2026-07-28" && EXCHANGE_MODERN_BUG.has(check)) ||
+  // Tracked defect (app/api/mcp/route.ts, outside the protocol fix round): /api/mcp rejects the 2025-03-26 batch the spec requires it to answer.
+  // it.fails: passes while the defect exists, fails (=> delete this line) once it is fixed.
+  (sid === "sigrank" && era === "legacy-2025-03-26" && check === "batch");
 
 describe("cross-server conformance: spec contract per server x era x check", () => {
   for (const era of Object.keys(SPEC)) {
@@ -400,6 +445,14 @@ interface Difference {
   /** Why the servers legitimately (or knowingly) diverge. */
   why: string;
   kind: "legitimate" | "defect";
+  /**
+   * The EXACT signature fields that differ from the reference, with the values
+   * the server must have. Every other field must equal the reference, so any
+   * other divergence (e.g. status 400 -> 500) fails the suite. Required for
+   * every active entry. A "defect" additionally has an it.fails parity test: it
+   * keeps the defect visible and fails as soon as the defect is fixed.
+   */
+  expected?: Partial<SigFields>;
   /** true: the difference disappears once Exchange is on the SDK, so it is dropped when EXCHANGE_SDK_MIGRATED. */
   removedByMigration?: boolean;
 }
@@ -412,53 +465,40 @@ interface Difference {
  */
 const EXPECTED_DIFFERENCES: Record<string, Difference> = {};
 const diff = (sid: Sid, era: string, check: string, d: Difference) => { EXPECTED_DIFFERENCES[`${sid}|${era}|${check}`] = d; };
-const TRANSPORT = "Hand-rolled Exchange route returns plain JSON (SDK legacy eras answer with SSE) and stamps an MCP-Protocol-Version response header the SDK does not send.";
 const PREPARSE = "/api/mcp reads and JSON-parses the body in route code before delegating to the SDK (needed to bridge legacy Exchange tool calls), so malformed/invalid bodies get hand-rolled framing (MCP-Protocol-Version header) instead of SDK framing. Status and JSON-RPC codes agree.";
+const EX_PREPARSE = "Exchange route reads and parses the body before delegating to the SDK (lifecycle/rejection telemetry, bounded body read), so malformed/invalid bodies keep the pre-migration hand-rolled framing (MCP-Protocol-Version response header). Status and JSON-RPC code agree with the SDK.";
+const EX_INIT_HEADER = "Exchange restores the pre-migration MCP-Protocol-Version response header on initialize (the negotiated version taken from the SDK's own result); the SDK does not send it. Body, status and negotiation are the SDK's.";
+const PV = { pvHeader: "present" } as const;
 for (const v of LEGACY_VERSIONS) {
   const era = `legacy-${v}`;
-  for (const c of ["initialize", "initialized", "tools_list", "tools_call_anon", "ping", "malformed_json", "invalid_envelope", "batch"]) {
-    diff("exchange", era, c, { kind: "legitimate", removedByMigration: true, why: TRANSPORT });
-  }
-  diff("sigrank", era, "malformed_json", { kind: "legitimate", why: PREPARSE });
-  diff("sigrank", era, "invalid_envelope", { kind: "legitimate", why: PREPARSE });
+  diff("sigrank", era, "malformed_json", { kind: "legitimate", expected: PV, why: PREPARSE });
+  diff("sigrank", era, "invalid_envelope", { kind: "legitimate", expected: PV, why: PREPARSE });
   diff("sigrank", era, "batch", {
     kind: "defect",
-    why: "/api/mcp rejects every JSON array with -32600 in its own pre-parse (it assumes a single message); the Analyst route passes the batch to the SDK, which answers it. Same claimed contract, different behaviour.",
+    expected: { status: "400", ct: "json", pvHeader: "present", rpc: "error:-32600" },
+    why: "/api/mcp rejects every JSON array with -32600 in its own pre-parse (it assumes a single message); the SDK (Analyst, and now Exchange) answers the batch. Tracked defect in app/api/mcp/route.ts, outside the protocol fix-round scope.",
   });
+  diff("exchange", era, "initialize", { kind: "legitimate", expected: PV, why: EX_INIT_HEADER });
+  diff("exchange", era, "malformed_json", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
+  diff("exchange", era, "invalid_envelope", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
 }
-diff("exchange", "legacy-2025-11-25", "initialize", {
-  kind: "defect", removedByMigration: true,
-  why: "Hand-rolled SUPPORTED_VERSIONS is {2025-03-26, 2025-06-18}: a 2025-11-25 client is negotiated down to 2025-06-18 (spec-legal, but older than the SDK latest).",
-});
-for (const c of ["discover", "tools_list", "tools_call_anon", "unsupported_meta_version"]) {
-  diff("exchange", "modern-2026-07-28", c, { kind: "defect", removedByMigration: true, why: "BUG under test: the hand-rolled route has no modern (2026-07-28) lifecycle and answers 400 -32602 'Unsupported protocol version' to every modern request." });
+diff("sigrank", "modern-2026-07-28", "malformed_json", { kind: "legitimate", expected: PV, why: PREPARSE });
+diff("sigrank", "modern-2026-07-28", "batch", { kind: "legitimate", expected: PV, why: PREPARSE });
+diff("exchange", "modern-2026-07-28", "malformed_json", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
+diff("exchange", "unsupported-version", "initialize_version", { kind: "legitimate", expected: PV, why: EX_INIT_HEADER });
+const EX_ACCEPT = "Exchange keeps serving clients that do not offer BOTH application/json and text/event-stream (curl, health probes, older registries), as the pre-migration route did: the route rewrites Accept before the SDK, which would answer 406. A client that did not ask for text/event-stream gets the single SSE frame unwrapped to plain JSON. Deliberate leniency, pinned here and in exchange-sdk-protocol.test.ts.";
+for (const v of LEGACY_VERSIONS) {
+  const era = `legacy-${v}`;
+  diff("exchange", era, "accept_none", { kind: "legitimate", expected: { status: "200", ct: "json", rpc: "result" }, why: EX_ACCEPT });
+  diff("exchange", era, "accept_json_only", { kind: "legitimate", expected: { status: "200", ct: "json", rpc: "result" }, why: EX_ACCEPT });
+  diff("exchange", era, "accept_sse_only", { kind: "legitimate", expected: { status: "200", ct: "sse", rpc: "result" }, why: EX_ACCEPT });
 }
-diff("exchange", "modern-2026-07-28", "invalid_envelope", { kind: "legitimate", removedByMigration: true, why: "Same status and code as the SDK; only the MCP-Protocol-Version response header differs (hand-rolled)." });
-diff("exchange", "modern-2026-07-28", "malformed_json", { kind: "legitimate", removedByMigration: true, why: "Same status and code as the SDK; only the MCP-Protocol-Version response header differs (hand-rolled)." });
-diff("exchange", "modern-2026-07-28", "batch", { kind: "legitimate", removedByMigration: true, why: "Same status and code as the SDK; only the MCP-Protocol-Version response header differs (hand-rolled)." });
-diff("sigrank", "modern-2026-07-28", "malformed_json", { kind: "legitimate", why: PREPARSE });
-diff("sigrank", "modern-2026-07-28", "batch", { kind: "legitimate", why: PREPARSE });
-diff("exchange", "unsupported-version", "tools_list_header", { kind: "defect", removedByMigration: true, why: "Exchange rejects with -32602 + data.supported (legacy-only list); the SDK rejects with -32000 and lists the supported versions in the message." });
-diff("exchange", "unsupported-version", "initialize_version", { kind: "legitimate", removedByMigration: true, why: TRANSPORT });
-diff("exchange", "no-version-header", "tools_list", { kind: "legitimate", removedByMigration: true, why: TRANSPORT });
-diff("exchange", "no-version-header", "tools_call_anon", { kind: "legitimate", removedByMigration: true, why: TRANSPORT });
 for (const c of ["get", "delete"]) {
-  diff("exchange", "transport", c, { kind: "legitimate", removedByMigration: true, why: "Hand-rolled route answers 405 text/plain with Allow: POST; the SDK answers 405 with a JSON-RPC error body (-32000)." });
-}
-// Permanent after the SDK migration (FIX-01, 7dcab7bc): the Exchange route still
-// pre-parses the body (telemetry + missing-tool-name guard) and keeps its old
-// GET/DELETE wire behaviour, exactly like /api/mcp's PREPARSE path.
-const EX_PREPARSE = "Exchange route (post-FIX-01) pre-parses the body before delegating to the SDK, for telemetry and the missing tool-name guard, so malformed/invalid bodies keep hand-rolled framing (MCP-Protocol-Version header). Status and JSON-RPC codes agree with the SDK.";
-const EX_BATCH = "Exchange (like /api/mcp) rejects JSON arrays with 400 -32600 in its pre-parse; the Analyst route lets the SDK answer them. Preserved pre-migration behaviour; tracked as the same known defect as sigrank|batch (batches are legal in 2025-03-26 only).";
-if (EXCHANGE_SDK_MIGRATED) {
-  for (const era of [...LEGACY_VERSIONS.map((v) => `legacy-${v}`), "modern-2026-07-28"]) {
-    if (era !== "modern-2026-07-28") diff("exchange", era, "invalid_envelope", { kind: "legitimate", why: EX_PREPARSE });
-    diff("exchange", era, "malformed_json", { kind: "legitimate", why: EX_PREPARSE });
-    diff("exchange", era, "batch", { kind: "defect", why: EX_BATCH });
-  }
-  for (const c of ["get", "delete"]) {
-    diff("exchange", "transport", c, { kind: "legitimate", why: "Preserved pre-migration behaviour: Exchange answers 405 text/plain with Allow: POST (no SSE stream offered); the SDK answers 405 with a JSON-RPC error body. Same status." });
-  }
+  diff("exchange", "transport", c, {
+    kind: "legitimate",
+    expected: { ct: "text", rpc: "none" },
+    why: "Preserved pre-migration behaviour: Exchange answers 405 text/plain with Allow: POST (no SSE stream offered); the SDK answers 405 with a JSON-RPC error body. Same status.",
+  });
 }
 // Permanent, intentional differences (asserted by the tier tests, not by signature comparison).
 diff("exchange", "tiers", "tool_visibility", { kind: "legitimate", why: "Exchange has auth tiers: anonymous tools/list shows only read-only tools; a valid agent/proposer key (resolveScopes) adds the mutation tools. SigRank and Analyst have no tiers." });
@@ -477,15 +517,25 @@ describe("cross-server parity: identical contract => identical behaviour (refere
     for (const check of Object.keys(PROBES[era])) {
       for (const sid of SIDS.filter((s) => s !== REFERENCE)) {
         const key = `${sid}|${era}|${check}`;
-        it(`${key}${activeDifference(key) ? " [documented difference]" : ""}`, async () => {
-          const ref = signature(await observe(REFERENCE, era, check), check);
-          const got = signature(await observe(sid, era, check), check);
-          if (activeDifference(key)) {
-            expect(got, `stale expected difference ${key}: behaviour now matches the SDK reference; delete the entry`).not.toBe(ref);
+        const d = activeDifference(key);
+        it(`${key}${d ? ` [documented ${d.kind} difference]` : ""}`, async () => {
+          const ref = sigFields(await observe(REFERENCE, era, check), check);
+          const got = sigFields(await observe(sid, era, check), check);
+          if (d) {
+            expect(d.expected, `${key}: an active difference must pin the exact differing fields (expected)`).toBeDefined();
+            // Exact: only the documented fields differ, and they carry the documented values.
+            expect(got, `${key}: behaviour is not exactly "reference + documented difference"`).toEqual({ ...ref, ...d.expected });
+            expect(got, `stale expected difference ${key}: behaviour now matches the SDK reference; delete the entry`).not.toEqual(ref);
           } else {
-            expect(got, `unexpected divergence from the SDK reference for ${key}; fix it or document it in EXPECTED_DIFFERENCES`).toBe(ref);
+            expect(got, `unexpected divergence from the SDK reference for ${key}; fix it or document it in EXPECTED_DIFFERENCES`).toEqual(ref);
           }
         });
+        if (d?.kind === "defect") {
+          // Must fail while the defect exists; passes (=> suite fails) once it is fixed, forcing the entry to be removed.
+          it.fails(`${key} [defect still present: parity with the SDK reference]`, async () => {
+            expect(sigFields(await observe(sid, era, check), check)).toEqual(sigFields(await observe(REFERENCE, era, check), check));
+          });
+        }
       }
     }
   }

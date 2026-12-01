@@ -9,6 +9,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { NextRequest } from "next/server";
 import { createMcpHandler, Server, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/server";
 
 vi.mock("@/lib/exchange/mcp-observability", async (orig) => ({
@@ -27,6 +28,7 @@ import { requiredScopeForTool } from "@/lib/exchange/mcp-tools";
 import {
   MCP_ADVERTISED_PROTOCOL_VERSIONS,
   MCP_LEGACY_PROTOCOL_VERSIONS,
+  MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS,
   MCP_STATELESS_PROTOCOL_VERSION,
   MCP_LATEST_PROTOCOL_VERSION,
   EXCHANGE_ANONYMOUS_TOOLS,
@@ -63,6 +65,57 @@ describe("shared contract constants equal runtime", () => {
 
   it("every legacy version we advertise is accepted by the SDK that serves all three routes", () => {
     for (const v of MCP_LEGACY_PROTOCOL_VERSIONS) expect(SUPPORTED_PROTOCOL_VERSIONS).toContain(v);
+  });
+
+  it("SDK-served legacy versions are advertised or explicitly named unadvertised (bidirectional)", () => {
+    const served = new Set<string>(SUPPORTED_PROTOCOL_VERSIONS);
+    const advertised = new Set<string>(MCP_LEGACY_PROTOCOL_VERSIONS);
+    const unadvertised = new Set<string>(MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS);
+    expect([...served].filter((v) => !advertised.has(v)).sort()).toEqual([...unadvertised].sort());
+    for (const v of unadvertised) expect(served.has(v), `${v} is named unadvertised but the SDK no longer serves it`).toBe(true);
+    for (const v of advertised) expect(unadvertised.has(v), `${v} cannot be both advertised and unadvertised`).toBe(false);
+  });
+
+  const initParams = (v: string) => ({ protocolVersion: v, capabilities: {}, clientInfo: { name: "drift", version: "1" } });
+  const rpcOf = async (res: Response) => {
+    const text = (await res.text()).trim();
+    const frame = text.match(/^data:\s*(.+)$/m);
+    return JSON.parse(frame ? frame[1] : text);
+  };
+  const post = async (route: { POST: (r: never) => Promise<Response> | Response }, url: string, body: unknown, headers: Record<string, string> = {}) =>
+    rpcOf(await route.POST(new NextRequest(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", origin: SITE_ORIGIN, ...headers },
+      body: JSON.stringify(body),
+    }) as never));
+  const modernBody = (method: string) => ({
+    jsonrpc: "2.0", id: 1, method,
+    params: { _meta: { "io.modelcontextprotocol/protocolVersion": MCP_STATELESS_PROTOCOL_VERSION, "io.modelcontextprotocol/clientCapabilities": {} } },
+  });
+
+  it("the real Exchange route serves every advertised version (legacy: initialize echoes it; stateless: tools/list)", async () => {
+    const exchange = await import("@/app/api/exchange/mcp/route");
+    const url = `${SITE_ORIGIN}/api/exchange/mcp`;
+    for (const v of MCP_ADVERTISED_PROTOCOL_VERSIONS) {
+      if (v === MCP_STATELESS_PROTOCOL_VERSION) {
+        const body = await post(exchange, url, modernBody("tools/list"), { "mcp-protocol-version": v, "mcp-method": "tools/list" });
+        expect(body.error, `${v}: ${JSON.stringify(body)}`).toBeUndefined();
+        expect(body.result.tools.length).toBeGreaterThan(0);
+      } else {
+        const init = await post(exchange, url, { jsonrpc: "2.0", id: 1, method: "initialize", params: initParams(v) });
+        expect(init.result?.protocolVersion, `${v}: ${JSON.stringify(init)}`).toBe(v);
+        const list = await post(exchange, url, { jsonrpc: "2.0", id: 2, method: "tools/list" }, { "mcp-protocol-version": v });
+        expect(list.result.tools.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("served-but-unadvertised versions still negotiate on the real Exchange route (documented, not advertised)", async () => {
+    const exchange = await import("@/app/api/exchange/mcp/route");
+    for (const v of MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS) {
+      const init = await post(exchange, `${SITE_ORIGIN}/api/exchange/mcp`, { jsonrpc: "2.0", id: 1, method: "initialize", params: initParams(v) });
+      expect(init.result?.protocolVersion, `${v}: ${JSON.stringify(init)}`).toBe(v);
+    }
   });
 
   it("the stateless version we advertise is what the SDK server/discover reports", async () => {
