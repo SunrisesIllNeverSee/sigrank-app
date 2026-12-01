@@ -93,6 +93,18 @@ describe("probeLive request shapes (mock fetch)", () => {
     expect(seen.map((s) => s.method)).toEqual(["tools/list"]);
     expect(seen[0].body.params._meta["io.modelcontextprotocol/protocolVersion"]).toBe("2026-07-28");
   });
+  it("refuses redirects: fetch is called with redirect manual and a 3xx is a reported error", async () => {
+    const calls: any[] = [];
+    const redirecting = async (_u: string, init: any) => {
+      calls.push(init);
+      return new Response(null, { status: 302, headers: { location: "https://evil.example/x" } });
+    };
+    for (const v of ["2025-06-18", "2026-07-28"]) {
+      const r = await probeLive("https://signalaf.com/api/x", v, redirecting as any);
+      expect(r.error).toMatch(/redirect refused/);
+    }
+    expect(calls.every((c) => c.redirect === "manual")).toBe(true);
+  });
   it("network failure becomes a reported error, not a throw", async () => {
     const r = await probeLive("https://signalaf.com/api/x", "2025-06-18", (async () => { throw new Error("boom"); }) as any);
     expect(r.error).toMatch(/boom/);
@@ -107,6 +119,9 @@ describe("publish workflow guards (static check of .github/workflows/mcp-registr
     const next = wf.indexOf("\n      - name:", i + 1);
     return wf.slice(i, next === -1 ? undefined : next);
   };
+  it("the publish job runs in the mcp-registry-publish Environment (secret scoped to main + reviewer)", () => {
+    expect(wf).toMatch(/jobs:\n {2}publish:\n {4}runs-on: ubuntu-latest\n(?: {4}#.*\n)* {4}environment: mcp-registry-publish\n/);
+  });
   it("login and publish run only for a real publish from refs/heads/main", () => {
     for (const n of ["Log in with the signalaf.com domain key", "Publish"]) {
       expect(step(n)).toMatch(/if: \$\{\{ !inputs\.dry_run && github\.ref == 'refs\/heads\/main' \}\}/);

@@ -26,8 +26,10 @@
  *   text/event-stream (curl, health probes, older registries) is still served,
  *   as the pre-migration route did; the SDK would answer 406. Such clients get
  *   a plain JSON body (single SSE frame unwrapped).
- * - JSON-RPC batches are NOT rejected here: the SDK decides per negotiated era
- *   (accepted by the legacy 2025-03-26 transport, rejected for the later eras).
+ * - JSON-RPC batches: arrays longer than MAX_BATCH_LENGTH (10) are rejected here
+ *   (400, -32600) before the SDK; shorter ones go to the SDK, which decides per
+ *   negotiated era (accepted by legacy 2025-03-26, rejected for later eras).
+ *   A batch of N is charged N slots of the per-IP "exchange" rate limit.
  *
  * Invariants:
  * - No tool creates a Commitment, authorization, or settlement
@@ -40,6 +42,8 @@ import type { NextRequest } from "next/server";
 import { createMcpHandler, DEFAULT_MAX_REQUEST_BODY_SIZE } from "@modelcontextprotocol/server";
 import { requestHost } from "@/lib/infra/request-host";
 import { rpcError, allowedOrigin, type RpcRequest } from "@/lib/mcp/protocol";
+import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { trustedClientIp } from "@/lib/mcp/untrusted";
 import { recordMcpCall, hashIp } from "@/lib/exchange/mcp-observability";
 import {
   createExchangeServer,
@@ -54,6 +58,13 @@ export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = DEFAULT_MAX_REQUEST_BODY_SIZE;
 /** At most this many distinct SDK rejections are recorded for one (batch) request. */
 const MAX_REJECTIONS_RECORDED = 10;
+/**
+ * Longest JSON-RPC batch accepted (legacy 2025-03-26 era). Longer arrays are
+ * rejected before the SDK: each element writes a telemetry row and may do a
+ * DNS lookup plus an outbound fetch, so an unbounded batch amplifies one
+ * anonymous request into thousands of side effects.
+ */
+export const MAX_BATCH_LENGTH = 10;
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -117,7 +128,7 @@ const mcpHandler = createMcpHandler(({ requestInfo }) => {
   const h = req.headers;
   const obs: ExchangeObservability = {
     request_id: h.get("x-request-id") ?? crypto.randomUUID(),
-    ip_hash: hashIp(h.get("x-forwarded-for")?.split(",")[0]?.trim()),
+    ip_hash: hashIp(trustedClientIp(h)),
     client_name: h.get("mcp-client-name") ?? undefined,
     client_version: h.get("mcp-client-version") ?? undefined,
     user_agent: h.get("user-agent") ?? undefined,
@@ -180,12 +191,15 @@ export async function POST(req: NextRequest) {
     await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
+  // Per-IP route cap (shared "exchange" scope), applied before the body is read.
+  const limited = await mcpRateLimitResponse(req, "exchange");
+  if (limited) return limited;
 
   const startTime = Date.now();
   const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   const clientName = req.headers.get("mcp-client-name") ?? undefined;
   const clientVersion = req.headers.get("mcp-client-version") ?? undefined;
-  const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
+  const ipHash = hashIp(trustedClientIp(req.headers));
   const host = requestHost(req);
   const requestTelemetry = {
     user_agent: req.headers.get("user-agent") ?? undefined,
@@ -222,6 +236,19 @@ export async function POST(req: NextRequest) {
 
   // Arrays (JSON-RPC batches) go straight to the SDK, which decides per era.
   const isBatch = Array.isArray(parsed);
+  if (isBatch) {
+    const length = (parsed as unknown[]).length;
+    if (length > MAX_BATCH_LENGTH) {
+      await record({ operation: "invalid_request", result: "invalid_request", error_code: "batch_too_large" });
+      return rpcError(null, -32600, `Invalid Request: batch exceeds ${MAX_BATCH_LENGTH} messages`, undefined, 400);
+    }
+    // The limiter has no weighting: a batch of N counts as N requests, so the
+    // extra N-1 slots are charged here (the first was charged above).
+    for (let i = 1; i < length; i++) {
+      const over = await mcpRateLimitResponse(req, "exchange");
+      if (over) return over;
+    }
+  }
   const message = (isBatch ? undefined : parsed) as RpcRequest | undefined;
   if (!isBatch && (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string")) {
     await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 400, reason: "invalid_request", clientName });
@@ -242,7 +269,6 @@ export async function POST(req: NextRequest) {
   // tools/call are recorded there, with the actual scopes, result and duration).
   const state: ExchangeRequestState = { recorded: false };
   const token = crypto.randomUUID();
-  requestStates.set(token, state);
   const forwardedHeaders = new Headers(req.headers);
   forwardedHeaders.set("x-mcp-start-time", String(startTime));
   forwardedHeaders.set("x-request-id", requestId);
@@ -259,6 +285,7 @@ export async function POST(req: NextRequest) {
   let response: Response;
   let bodyText: string;
   try {
+    requestStates.set(token, state);
     response = await mcpHandler.fetch(sdkRequest);
     bodyText = await response.text();
   } finally {

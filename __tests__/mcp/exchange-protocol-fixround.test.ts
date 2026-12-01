@@ -261,12 +261,12 @@ describe("M4: batches are decided by the SDK per era", () => {
     expect(rows()[0]).toMatchObject({ operation: "invalid_request", error_code: "invalid_request" });
   });
 
-  it("telemetry is bounded per message: a 100-element batch of tools/list writes at most one row per element", async () => {
-    const big = Array.from({ length: 100 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }));
+  it("telemetry is bounded per message: a 10-element batch (the cap) of tools/list writes at most one row per element", async () => {
+    const big = Array.from({ length: 10 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }));
     const res = await POST(legacy(big, { "mcp-protocol-version": "2025-03-26" }));
     expect(res.status).toBe(200);
     await res.text();
-    expect(rows().length).toBeLessThanOrEqual(100);
+    expect(rows().length).toBeLessThanOrEqual(10);
   });
 });
 

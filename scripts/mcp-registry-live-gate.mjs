@@ -90,8 +90,11 @@ export async function probeLive(url, version, fetchImpl = fetch) {
       method: "POST",
       headers: { ...headers, ...extra },
       body: JSON.stringify(body),
+      // Never follow a redirect: a 3xx would send the probe (and its verdict) off the allow-listed host.
+      redirect: "manual",
       signal: AbortSignal.timeout(20_000),
     });
+    if (res.status >= 300 && res.status < 400) throw new Error(`redirect refused (HTTP ${res.status})`);
     const text = await res.text();
     return { status: res.status, json: text ? parseBody(text) : null };
   };
