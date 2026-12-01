@@ -157,10 +157,6 @@ test("protocol.ts preserves PROTOCOL_VERSION = 2025-06-18", () => {
   assert.match(protocolSource, /2025-06-18/);
 });
 
-test("protocol.ts preserves SUPPORTED_VERSIONS with 2025-03-26", () => {
-  assert.match(protocolSource, /2025-03-26/);
-});
-
 test("protocol.ts preserves Cache-Control: no-store", () => {
   assert.match(protocolSource, /no-store/);
 });
@@ -248,12 +244,8 @@ test("cascade: zero input returns null metrics", () => {
   assert.equal(c.leverage, null);
 });
 
-// ─── Legacy protocol version support ────────────────────────────────────────
+// ─── Protocol version negotiation ───────────────────────────────────────────
 
-test("protocol.ts supports legacy version 2025-03-26", () => {
-  assert.match(protocolSource, /2025-03-26/);
-});
-
-test("protocol.ts negotiateProtocolVersion falls back to current version", () => {
-  assert.match(protocolSource, /negotiateProtocolVersion/);
+test("protocol.ts has no route-side negotiation helper (SDK owns negotiation)", () => {
+  assert.doesNotMatch(protocolSource, /negotiateProtocolVersion/);
 });
