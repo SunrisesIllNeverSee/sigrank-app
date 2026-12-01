@@ -37,7 +37,7 @@ export async function POST(
   }
 
   // Get the signal to check participation rules
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) {
     return NextResponse.json(
       { error: "Signal not found" },

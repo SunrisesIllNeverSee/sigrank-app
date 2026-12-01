@@ -144,6 +144,7 @@ export async function publishSignal(input: {
     // published_at is set on first publish (revision 1) and preserved
     // across subsequent revisions (see createRevision).
     published_at: now,
+    visibility: input.signal.participation.visibility,
     expires_at: input.signal.timestamps.expires_at ?? null,
     accepts_attempts_until: input.signal.timestamps.accepts_attempts_until ?? null,
     verification_mode: input.signal.verification.mode,
@@ -352,7 +353,9 @@ export async function getSignal(signalId: string, options: { publicOnly?: boolea
     .maybeSingle();
   if (revError || !revision) return null;
 
-  return revision.canonical_document as ExchangeSignal;
+  const document = revision.canonical_document as ExchangeSignal;
+  if (options.publicOnly && document.participation?.visibility !== "public") return null;
+  return document;
 }
 
 // ─── Get signal metadata row (works for drafts) ──────────────────────────────
@@ -452,16 +455,20 @@ export async function listSignals(filters: SignalListFilters): Promise<{
 
   if (revError) throw revError;
 
-  // Map signal_id → latest revision document
-  const latestBySignal = new Map<string, ExchangeSignal>();
+  // The immutable revision must match the parent's committed revision pointer.
+  // A newly inserted (not yet committed) or formerly private revision must not
+  // leak while the publisher updates the current revision and visibility.
+  const currentBySignal = new Map(pageRows.map((r: { id: string; current_revision: number }) => [r.id, r.current_revision]));
+  const visibleBySignal = new Map<string, ExchangeSignal>();
   for (const rev of revisions ?? []) {
-    if (!latestBySignal.has(rev.signal_id)) {
-      latestBySignal.set(rev.signal_id, rev.canonical_document as ExchangeSignal);
+    const document = rev.canonical_document as ExchangeSignal;
+    if (rev.revision === currentBySignal.get(rev.signal_id) && document.participation?.visibility === "public") {
+      visibleBySignal.set(rev.signal_id, document);
     }
   }
 
   const signals = pageRows
-    .map((r: { id: string }) => latestBySignal.get(r.id))
+    .map((r: { id: string }) => visibleBySignal.get(r.id))
     .filter((s): s is ExchangeSignal => s !== undefined);
 
   return { signals, next_cursor: nextCursor };

@@ -68,8 +68,8 @@ export type ExchangeScope = "exchange:read" | "exchange:attempt" | "exchange:pro
  * - exchange:attempt is granted when a valid agent key is presented (the actor
  *   identity is derived from the validated credential, NOT from a caller-supplied
  *   header — see {@link resolveActorId})
- * - exchange:propose is granted when a valid agent key or proposer key is
- *   presented (validated against the database or the reference admin key)
+ * - exchange:propose is granted to a registered agent or the reference bootstrap key.
+ *   Per-exchange proposer keys are resource-specific, never global agent credentials.
  *
  * Scopes are never granted on header presence alone. The key must validate
  * against a known record before the scope is assigned. This prevents actor-ID
@@ -97,44 +97,21 @@ export async function resolveScopes(req: NextRequest): Promise<Set<ExchangeScope
 }
 
 /**
- * Validate an agent/proposer key against known records.
- *
- * Checks (in order):
- * 1. The reference admin key (env EXCHANGE_REFERENCE_ADMIN_KEY) — a bootstrap
- *    credential for the reference domain.
- * 2. Any exchange_agents row whose agent_key_hash matches the supplied key.
- * 3. Any exchange_records contribution_proposal row whose proposer_key_hash
- *    matches the supplied key (proposer keys returned by exchange_propose).
- *
- * Returns true if the key matches any record, false otherwise.
+ * Validate a global agent credential. Proposal keys authorize only their
+ * originating exchange via the proposal-specific REST routes, never new
+ * attempts or proposals. Do not convert possession of a proposal key into
+ * a new global identity.
  */
 export async function validateAgentKey(key: string): Promise<boolean> {
-  const keyHash = hashSecret(key);
-
-  // 1. Reference admin key
   const referenceKey = process.env.EXCHANGE_REFERENCE_ADMIN_KEY;
   if (referenceKey && safeEqual(key, referenceKey)) return true;
 
-  const admin = getExchangeAdmin();
-
-  // 2. Registered agent key
-  const { data: agent } = await admin
+  const { data: agent, error } = await getExchangeAdmin()
     .from("exchange_agents")
     .select("id")
-    .eq("agent_key_hash", keyHash)
+    .eq("agent_key_hash", hashSecret(key))
     .maybeSingle();
-  if (agent) return true;
-
-  // 3. Proposer key (returned by a prior exchange_propose call)
-  const { data: proposal } = await admin
-    .from("exchange_records")
-    .select("id")
-    .eq("kind", "contribution_proposal")
-    .eq("proposer_key_hash", keyHash)
-    .maybeSingle();
-  if (proposal) return true;
-
-  return false;
+  return !error && !!agent;
 }
 
 /**
@@ -1073,9 +1050,9 @@ export async function handleGetAttempt(
   },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
-  const agentKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
-  const actorId = resolveActorId(req, agentKey);
-  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
+  const attempt = await getAttempt(args.signal_id, args.attempt_id, actor.actorId);
   if (!attempt) {
     return { outcome: "not_found", signal_id: args.signal_id, attempt_id: args.attempt_id };
   }
@@ -1117,7 +1094,7 @@ export async function handleCreateAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const signal = await getSignal(args.signal_id, { publicOnly: true });
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }

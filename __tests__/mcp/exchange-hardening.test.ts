@@ -110,6 +110,24 @@ describe("E1 attempt routes validate the agent key", () => {
     expect(sig.createAttempt.mock.calls[0][0].actorId).toBe(`actor:${sha("good-key").slice(0, 16)}`);
   });
 
+  it("proposal-only key cannot create unrelated attempts or grant global MCP scopes", async () => {
+    h.state.handler = (c) => c.table === "exchange_records" && c.filters.proposer_key_hash === sha("proposal-key")
+      ? { data: { id: "old-proposal" } } : { data: null };
+    expect((await post("proposal-key")).status).toBe(401);
+    expect(sig.createAttempt).not.toHaveBeenCalled();
+    const { resolveScopes } = await import("@/lib/exchange/mcp-tools");
+    const scopes = await resolveScopes(req("/api/exchange/mcp", { headers: { "x-exchange-proposer-key": "proposal-key" } }));
+    expect([...scopes]).toEqual(["exchange:read"]);
+  });
+
+  it("registered agent still receives global contribution scopes", async () => {
+    h.state.handler = (c) => c.table === "exchange_agents" && c.filters.agent_key_hash === sha("good-key")
+      ? { data: { id: "a1" } } : { data: null };
+    const { resolveScopes } = await import("@/lib/exchange/mcp-tools");
+    expect([...await resolveScopes(req("/api/exchange/mcp", { headers: { "x-exchange-agent-key": "good-key" } }))])
+      .toEqual(["exchange:read", "exchange:attempt", "exchange:propose"]);
+  });
+
   it("no key on a non-anonymous signal -> 401; anonymous signal allows no key", async () => {
     expect((await post()).status).toBe(401);
     sig.getSignal.mockResolvedValue(signal(true));
