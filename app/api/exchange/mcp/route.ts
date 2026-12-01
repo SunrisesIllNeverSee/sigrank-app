@@ -209,14 +209,14 @@ export async function POST(req: NextRequest) {
   // handed to the SDK (unchanged except for the tools/call arguments coercion).
   let rawBody = await readBoundedBody(req);
   if (rawBody === null) {
-    await record({ operation: "invalid_request", result: "invalid_request", error_code: "payload_too_large" });
+    await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 413, reason: "payload_too_large", clientName });
     return rpcError(null, -32600, `Payload Too Large: Request body must not exceed ${MAX_BODY_BYTES} bytes`, undefined, 413);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    await record({ operation: "invalid_request", result: "invalid_request", error_code: "parse_error" });
+    await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 400, reason: "parse_error", clientName });
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest) {
   const isBatch = Array.isArray(parsed);
   const message = (isBatch ? undefined : parsed) as RpcRequest | undefined;
   if (!isBatch && (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string")) {
-    await record({ operation: "invalid_request", result: "invalid_request", error_code: "invalid_request" });
+    await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 400, reason: "invalid_request", clientName });
     return rpcError((message as RpcRequest | undefined)?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
@@ -232,7 +232,7 @@ export async function POST(req: NextRequest) {
   const method = message?.method;
 
   if (method === "tools/call" && typeof message?.params?.name !== "string") {
-    await record({ operation: "tools_call", result: "invalid_request", error_code: "missing_tool_name" });
+    await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 200, reason: "missing_tool_name", operation: "tools_call", clientName });
     return rpcError(id, -32602, "Invalid params", { required: "params.name" });
   }
 
@@ -272,6 +272,14 @@ export async function POST(req: NextRequest) {
   const codeOf = (m: Json) => (isObject(m.error) && typeof m.error.code === "number" ? m.error.code : undefined);
   const textOf = (m: Json) => (isObject(m.error) && typeof m.error.message === "string" ? m.error.message : undefined);
 
+  // SDK-originated rejections go through the bounded rejection path (per-instance budget,
+  // sigrank_traffic = 'rejected', PostHog mcp_request_rejected), never as calls.
+  const sdkReject = (status: number, errorCode: string, operation?: "initialize") =>
+    recordMcpRejection({
+      req, server: "contribution-exchange", route: "/api/exchange/mcp", status, reason: errorCode === "internal_error" ? "internal_error" : "sdk_rejected",
+      errorCode, ...(operation ? { operation } : {}), clientName,
+    });
+
   // ── Telemetry for what the SDK decided (handlers record their own rows) ──
   if (method === "initialize") {
     // A legacy initialize with an unknown version is answered with the server's
@@ -282,17 +290,11 @@ export async function POST(req: NextRequest) {
     if (response.status < 400 && !err) {
       await record({ operation: "initialize", protocol_version: initVersion, client_info: clientInfo, result: "success" });
     } else {
-      await record({
-        operation: "initialize",
-        protocol_version: initVersion,
-        client_info: clientInfo,
-        result: "invalid_request",
-        error_code: classifyRejection(response.status, err ? codeOf(err) : undefined, err ? textOf(err) : undefined),
-      });
+      await sdkReject(response.status, classifyRejection(response.status, err ? codeOf(err) : undefined, err ? textOf(err) : undefined), "initialize");
     }
   } else if (response.status >= 400 && errors.length === 0) {
     // Rejected with no JSON-RPC error body (415/406/413 plain responses...).
-    await record({ operation: "invalid_request", result: "invalid_request", error_code: classifyRejection(response.status, undefined, undefined) });
+    await sdkReject(response.status, classifyRejection(response.status, undefined, undefined));
   } else {
     const seen = new Set<string>();
     for (const err of errors) {
@@ -302,20 +304,15 @@ export async function POST(req: NextRequest) {
       if (seen.has(key) || seen.size >= MAX_REJECTIONS_RECORDED) continue;
       seen.add(key);
       if (code === -32601) {
-        await record({
-          operation: "unsupported_method",
-          result: "error",
-          error_code: "method_not_found",
-          ...(method ? { metadata: { method: method.slice(0, 64) } } : {}),
+        await recordMcpRejection({
+          req, server: "contribution-exchange", route: "/api/exchange/mcp", status: response.status, reason: "sdk_rejected",
+          errorCode: "method_not_found", operation: "unsupported_method", result: "error", clientName,
+          ...(method && /^[A-Za-z0-9_./-]{1,64}$/.test(method) ? { method } : {}),
         });
       } else if (code === -32603) {
-        await record({ operation: "invalid_request", result: "error", error_code: "internal_error" });
+        await sdkReject(response.status, "internal_error");
       } else {
-        await record({
-          operation: "invalid_request",
-          result: "invalid_request",
-          error_code: classifyRejection(response.status, code, textOf(err)),
-        });
+        await sdkReject(response.status, classifyRejection(response.status, code, textOf(err)));
       }
     }
   }

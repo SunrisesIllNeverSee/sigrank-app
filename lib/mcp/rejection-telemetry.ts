@@ -38,7 +38,7 @@
  * retention migration. Only server_id 'analyst' needs the migration.
  */
 
-import { recordMcpCall, hashIp, type McpResult, type McpServerId } from "@/lib/exchange/mcp-observability";
+import { recordMcpCall, hashIp, type McpOperation, type McpResult, type McpServerId } from "@/lib/exchange/mcp-observability";
 import { requestHost } from "@/lib/infra/request-host";
 import { trustedClientIp } from "@/lib/mcp/untrusted";
 
@@ -49,14 +49,18 @@ export type McpRejectionReason =
   | "invalid_request"
   | "unsupported_protocol"
   | "body_timeout"
-  | "handler_timeout";
+  | "handler_timeout"
+  | "payload_too_large"
+  | "missing_tool_name"
+  | "internal_error"
+  | "sdk_rejected";
 
 const WINDOW_MS = 60_000;
 export const DETAIL_PER_KEY = 5;
 export const DETAIL_GLOBAL = 20;
 export const DETAIL_HOURLY = 200;
 
-interface Bucket { start: number; detailed: number; suppressed: number; route: string; status: number; server: McpServerId; reason: McpRejectionReason }
+interface Bucket { start: number; detailed: number; suppressed: number; route: string; status: number; server: McpServerId; reason: McpRejectionReason; errorCode: string; operation: McpOperation; method?: string }
 
 const buckets = new Map<string, Bucket>();
 let globalWindow = { start: 0, detailed: 0 };
@@ -76,6 +80,16 @@ const RESULT_FOR: Record<McpRejectionReason, McpResult> = {
   unsupported_protocol: "invalid_request",
   body_timeout: "error",
   handler_timeout: "error",
+  payload_too_large: "invalid_request",
+  missing_tool_name: "invalid_request",
+  internal_error: "error",
+  sdk_rejected: "invalid_request",
+};
+
+/** error_code / method values come from closed sets in the routes; clip and charset-restrict anyway. */
+const safeCode = (v: string | undefined, fallback: string): string => {
+  const c = (v ?? "").slice(0, 64);
+  return /^[a-z0-9_./-]+$/i.test(c) ? c : fallback;
 };
 
 export interface McpRejection {
@@ -85,6 +99,14 @@ export interface McpRejection {
   route: string;
   status: number;
   reason: McpRejectionReason;
+  /** Dashboard error_code for this rejection (closed set from the route); defaults to the reason. */
+  errorCode?: string;
+  /** Dashboard operation; defaults to invalid_request. */
+  operation?: McpOperation;
+  /** Override the result bucket (defaults by reason). */
+  result?: McpResult;
+  /** Unsupported-method name (bounded); stored as metadata.method. */
+  method?: string;
   /** Raw client name header, if the caller has it; recordMcpCall clips and charset-restricts it before storing. */
   clientName?: string;
 }
@@ -93,30 +115,33 @@ export interface McpRejection {
 export async function recordMcpRejection(r: McpRejection): Promise<void> {
   try {
     const now = Date.now();
-    const key = `${r.server}|${r.reason}`;
+    const errorCode = safeCode(r.errorCode, r.reason);
+    const operation: McpOperation = r.operation ?? "invalid_request";
+    const method = r.method ? safeCode(r.method, "other") : undefined;
+    const key = `${r.server}|${r.reason}|${errorCode}|${operation}`;
     let b = buckets.get(key);
     let rollup: Bucket | null = null;
     if (!b || now - b.start >= WINDOW_MS) {
       if (b && b.suppressed > 0) rollup = b;
-      b = { start: now, detailed: 0, suppressed: 0, route: r.route, status: r.status, server: r.server, reason: r.reason };
+      b = { start: now, detailed: 0, suppressed: 0, route: r.route, status: r.status, server: r.server, reason: r.reason, errorCode, operation, method };
       buckets.set(key, b);
     }
     if (now - globalWindow.start >= WINDOW_MS) globalWindow = { start: now, detailed: 0 };
     if (now - hourWindow.start >= 3_600_000) hourWindow = { start: now, detailed: 0 };
 
-    const common = (route: string, status: number, reason: McpRejectionReason) => ({
+    const common = (route: string, status: number, reason: McpRejectionReason, code: string, op: McpOperation, m?: string) => ({
       server_id: r.server,
       transport: "remote_mcp" as const,
-      operation: "invalid_request" as const,
-      result: RESULT_FOR[reason],
-      error_code: reason,
+      operation: op,
+      result: r.result ?? RESULT_FOR[reason],
+      error_code: code,
       auth_tier: "anonymous" as const,
       host: requestHost(r.req),
-      metadata: { rejection: true, route, http_status: status },
+      metadata: { rejection: true, route, http_status: status, ...(m ? { method: m } : {}) },
     });
 
     if (rollup) {
-      const base = common(rollup.route, rollup.status, rollup.reason);
+      const base = common(rollup.route, rollup.status, rollup.reason, rollup.errorCode, rollup.operation, rollup.method);
       await recordMcpCall({ ...base, metadata: { ...base.metadata, aggregate: true, suppressed_count: rollup.suppressed, window_ms: WINDOW_MS } });
     }
 
@@ -129,7 +154,7 @@ export async function recordMcpRejection(r: McpRejection): Promise<void> {
     hourWindow.detailed += 1;
 
     await recordMcpCall({
-      ...common(r.route, r.status, r.reason),
+      ...common(r.route, r.status, r.reason, errorCode, operation, method),
       // Same platform-trusted client IP the rate limiter uses (not the first raw x-forwarded-for entry).
       ip_hash: ((ip) => (ip === "unknown" ? undefined : hashIp(ip)))(trustedClientIp(r.req.headers)),
       protocol_version: r.req.headers.get("mcp-protocol-version") ?? undefined,

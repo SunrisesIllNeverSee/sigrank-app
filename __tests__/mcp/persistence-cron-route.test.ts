@@ -48,7 +48,9 @@ describe("cron route", () => {
     expect((await GET(req())).status).toBe(401);
     expect((await GET(req("Bearer nope"))).status).toBe(401);
     delete process.env.CRON_SECRET;
-    expect((await GET(req("Bearer s3cret"))).status).toBe(500);
+    const res = await GET(req("Bearer s3cret"));
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toMatch(/CRON_SECRET|env/i);
   });
 
   it("incident replay at REAL volume (6/h, zero-traffic nights): supabase 0 for the last 6h -> alert, email delivered, state opened", async () => {

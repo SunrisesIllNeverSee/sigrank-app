@@ -50,7 +50,7 @@ const median = (xs: number[]) => {
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
-    return Response.json({ ok: false, error: "CRON_SECRET is not set — cannot verify cron request" }, { status: 500 });
+    return Response.json({ ok: false, error: "not configured" }, { status: 500 });
   }
   const expected = Buffer.from(`Bearer ${cronSecret}`);
   const given = Buffer.from(request.headers.get("authorization") ?? "");

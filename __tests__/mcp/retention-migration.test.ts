@@ -22,9 +22,15 @@ describe("migration 0062 (retention)", () => {
     expect(sql.match(/calls = d\.calls \+ EXCLUDED\.calls/g)!.length).toBe(2);
     expect(sql).not.toContain("GREATEST(d.calls");
   });
-  it("M8: ceiling semantics are explicit and include frozen rows via the byte budget; cap firing is logged", () => {
+  it("R01 M5: ceiling counts only post-floor rows (default 300000), no byte estimate, and never deletes rows newer than 7 days; cap firing is logged", () => {
     expect(sql).toMatch(/CEILING SEMANTICS/);
-    expect(sql).toContain("v_frozen * p_row_bytes");
+    expect(sql).not.toMatch(/p_row_bytes|p_max_table_bytes|v_frozen \*/);
+    expect(sql).toContain("p_max_rows bigint DEFAULT 300000");
+    expect(sql).toContain("v_ceiling := GREATEST(p_max_rows, 0);");
+    expect(sql).toContain("count(*) FILTER (WHERE occurred_at >= v_protect_before)");
+    expect(sql).toContain("v_min_age constant interval := interval '7 days'");
+    const ceilingDelete = sql.split("DELETE FROM exchange_mcp_calls WHERE id IN (")[2].slice(0, 400);
+    expect(ceilingDelete).toContain("occurred_at >= v_protect_before AND occurred_at < now() - v_min_age");
     expect(sql).toContain("cap_fired");
     expect(sql).toContain("mcp_calls_retention_runs");
   });
@@ -35,8 +41,14 @@ describe("migration 0062 (retention)", () => {
     // cron.* is only called through EXECUTE inside the guarded block
     expect(sql).not.toMatch(/^\s*PERFORM cron\./m);
   });
+  it("R01 M1: rollup keys are bounded (known+charset-safe tool_name else unknown_tool; error_code clipped), and delete returns metadata", () => {
+    expect(sql).toContain("metadata->>'mcp_tool_known' = 'true' AND tool_name ~ '^[A-Za-z0-9_.:-]{1,64}$'");
+    expect(sql).toContain("ELSE 'unknown_tool' END");
+    expect(sql).toContain("left(COALESCE(error_code, ''), 64)");
+    expect(sql.match(/RETURNING occurred_at, server_id, operation, result, error_code, tool_name, metadata,/g)!.length).toBe(2);
+  });
   it("function stays service_role only", () => {
-    expect(sql).toContain("REVOKE ALL ON FUNCTION public.mcp_calls_retention(int, bigint, bigint, int) FROM PUBLIC, anon, authenticated");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.mcp_calls_retention(int, bigint) FROM PUBLIC, anon, authenticated");
     expect(sql).toContain("SECURITY DEFINER");
   });
 });
@@ -47,6 +59,11 @@ describe("migration 0063 (summary excludes rejections)", () => {
     expect(s63).toContain("metadata->>'rejection', 'false') <> 'true'");
     expect(s63).toContain("suppressed_count");
     expect(s63).toContain("'rejections'");
+  });
+  it("R01 m4: by_tool / by_domain aggregate bounded keys (unknown_tool / invalid, top 50)", () => {
+    expect(s63).toContain("ELSE 'unknown_tool' END AS k");
+    expect(s63).toContain("ELSE 'invalid' END AS k");
+    expect(s63.match(/LIMIT 50/g)!.length).toBe(2);
   });
   it("keeps the 0043 signature (CREATE OR REPLACE, same arguments)", () => {
     expect(s63).toContain("CREATE OR REPLACE FUNCTION mcp_observability_summary(");

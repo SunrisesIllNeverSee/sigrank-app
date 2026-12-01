@@ -5,34 +5,39 @@
 --   2. exchange_mcp_calls_daily: permanent, tiny daily rollup (no ip_hash, no
 --      per-request ids) so long-range trends survive detail deletion.
 --   3. mcp_calls_retention(): deletes detail rows older than p_keep_days
---      (default 45, minimum 30) in batches and enforces a hard ceiling on
---      DELETABLE rows to protect the Supabase free-plan 500 MB cap during a flood.
+--      (default 45, minimum 30) in batches and enforces a ceiling on
+--      post-floor rows to protect the Supabase free-plan 500 MB cap during a flood.
 --      EVERY deleted row, by age or by ceiling, is rolled up into the daily table
 --      in the same statement (additive, exactly once), so the 30-day trend
 --      promise survives a flood: ceiling deletes lose per-request detail but
 --      never the aggregate.
 --   4. pg_cron job 'mcp-calls-retention' daily 03:41 UTC when pg_cron exists.
 --
--- CEILING SEMANTICS (explicit):
+-- CEILING SEMANTICS (explicit, R01 M5):
 --   * Rows written before the forensic floor are FROZEN: never counted toward the
---     deletable ceiling, never deleted. Total table size = frozen + deletable,
---     and the 500 MB free cap is whole-database.
---   * effective ceiling = LEAST(p_max_rows,
---         (p_max_table_bytes - frozen_rows * p_row_bytes) / p_row_bytes), floored at 0.
---     Defaults: p_max_rows 500000, p_max_table_bytes 350 MB, p_row_bytes 600
---     (~591 B/row incl. indexes measured). So frozen rows shrink the budget for new rows.
---   * The job runs once a day. A flood between two runs can exceed the ceiling
---     (and per-instance rejection budgets do not bound it globally, see
---     lib/mcp/rejection-telemetry.ts). Each run is logged in
---     mcp_calls_retention_runs; the persistence-check cron emails when a run
---     had to cap (cap_fired) so a flood never passes silently.
+--     ceiling, never deleted. The ceiling counts ONLY post-floor rows.
+--   * Simple rule: if post-floor rows exceed p_max_rows (default 300000, about
+--     180 MB at ~600 B/row incl. indexes), the OLDEST post-floor rows over the
+--     limit are rolled up and deleted. There is no byte estimate, so frozen
+--     rows can never push the ceiling to 0.
+--   * Rows newer than 7 days are NEVER deleted by the ceiling (minimum
+--     per-request evidence window), so a flood can exceed the ceiling until the
+--     rows age past 7 days. Each run is logged in mcp_calls_retention_runs; the
+--     persistence-check cron emails when a run had to cap (cap_fired).
+--   * The job runs once a day; a flood between two runs can exceed the ceiling
+--     (per-instance rejection budgets do not bound it globally, see
+--     lib/mcp/rejection-telemetry.ts).
+-- BOUNDED ROLLUP KEYS (R01 M1): tool_name is kept only when the row was a known tool
+-- (metadata.mcp_tool_known = 'true') and charset-safe, else 'unknown_tool';
+-- error_code is clipped to 64 chars. The daily table's primary key therefore has a
+-- bounded key space no matter what clients sent.
 -- FORENSIC FLOOR (orchestrator, 2026-12-01): rows written before
 -- 2026-12-02T00:00Z are the frozen evidence for the Nov 2026 MCP traffic
 -- investigation (REPORT.md) and are NEVER deleted by this function, by age or
 -- by the row ceiling. Retention applies only to rows written after that date.
 -- Removing this floor requires an explicit owner decision.
 -- Rollback: select cron.unschedule('mcp-calls-retention'); drop function
--- public.mcp_calls_retention(int,bigint,bigint,int); drop table
+-- public.mcp_calls_retention(int,bigint); drop table
 -- public.mcp_calls_retention_runs, public.exchange_mcp_calls_daily;
 -- (the server_id CHECK widening is harmless to keep).
 -- Note: DELETE frees space for reuse, not to the OS; plateau is the goal, run
@@ -86,14 +91,13 @@ DROP POLICY IF EXISTS mcp_calls_retention_runs_service ON public.mcp_calls_reten
 CREATE POLICY mcp_calls_retention_runs_service ON public.mcp_calls_retention_runs
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
--- Replaces the earlier (int, bigint) signature if a previous draft was applied.
+-- Replaces earlier signatures if a previous draft was applied.
 DROP FUNCTION IF EXISTS public.mcp_calls_retention(int, bigint);
+DROP FUNCTION IF EXISTS public.mcp_calls_retention(int, bigint, bigint, int);
 
 CREATE OR REPLACE FUNCTION public.mcp_calls_retention(
   p_keep_days int DEFAULT 45,
-  p_max_rows bigint DEFAULT 500000,
-  p_max_table_bytes bigint DEFAULT 350000000,
-  p_row_bytes int DEFAULT 600
+  p_max_rows bigint DEFAULT 300000
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -106,6 +110,7 @@ DECLARE
   v_protect_before constant timestamptz := '2026-12-02T00:00:00Z';
   v_deleted bigint := 0; v_batch bigint; v_capped bigint := 0;
   v_frozen bigint; v_deletable bigint; v_ceiling bigint; v_over bigint; v_take bigint;
+  v_min_age constant interval := interval '7 days';
   v_result jsonb;
 BEGIN
   -- 1. Age deletes: batches are rolled up in the same statement that deletes them (exactly once).
@@ -114,12 +119,15 @@ BEGIN
       DELETE FROM exchange_mcp_calls WHERE id IN (
         SELECT id FROM exchange_mcp_calls
         WHERE occurred_at < v_cutoff AND occurred_at >= v_protect_before LIMIT 20000)
-      RETURNING occurred_at, server_id, operation, result, error_code, tool_name, ip_hash, duration_ms
+      RETURNING occurred_at, server_id, operation, result, error_code, tool_name, metadata, ip_hash, duration_ms
     ), up AS (
       INSERT INTO exchange_mcp_calls_daily AS d
         (day, server_id, operation, result, error_code, tool_name, calls, distinct_ip_hashes, avg_duration_ms)
       SELECT (occurred_at AT TIME ZONE 'UTC')::date, server_id, operation, result,
-             COALESCE(error_code, ''), COALESCE(tool_name, ''),
+             left(COALESCE(error_code, ''), 64),
+             CASE WHEN tool_name IS NULL THEN ''
+                  WHEN metadata->>'mcp_tool_known' = 'true' AND tool_name ~ '^[A-Za-z0-9_.:-]{1,64}$' THEN tool_name
+                  ELSE 'unknown_tool' END,
              count(*), count(DISTINCT ip_hash), avg(duration_ms)::int
       FROM del GROUP BY 1,2,3,4,5,6
       ON CONFLICT (day, server_id, operation, result, error_code, tool_name)
@@ -137,24 +145,29 @@ BEGIN
     EXIT WHEN v_batch < 20000;
   END LOOP;
 
-  -- 2. Hard ceiling on DELETABLE rows (frozen rows are excluded from the count and never deleted,
-  --    but they reduce the budget through the byte estimate).
+  -- 2. Ceiling on post-floor rows only (frozen rows are excluded from the count and never deleted).
+  --    Rows newer than v_min_age are never deleted here.
   SELECT count(*) FILTER (WHERE occurred_at <  v_protect_before),
          count(*) FILTER (WHERE occurred_at >= v_protect_before)
     INTO v_frozen, v_deletable FROM exchange_mcp_calls;
-  v_ceiling := GREATEST(0, LEAST(p_max_rows, (p_max_table_bytes - v_frozen * p_row_bytes) / GREATEST(p_row_bytes, 1)));
+  v_ceiling := GREATEST(p_max_rows, 0);
   v_over := v_deletable - v_ceiling;
   WHILE v_over > 0 LOOP
     v_take := LEAST(v_over, 20000);
     WITH del AS (
       DELETE FROM exchange_mcp_calls WHERE id IN (
-        SELECT id FROM exchange_mcp_calls WHERE occurred_at >= v_protect_before ORDER BY occurred_at ASC LIMIT v_take)
-      RETURNING occurred_at, server_id, operation, result, error_code, tool_name, ip_hash, duration_ms
+        SELECT id FROM exchange_mcp_calls
+        WHERE occurred_at >= v_protect_before AND occurred_at < now() - v_min_age
+        ORDER BY occurred_at ASC LIMIT v_take)
+      RETURNING occurred_at, server_id, operation, result, error_code, tool_name, metadata, ip_hash, duration_ms
     ), up AS (
       INSERT INTO exchange_mcp_calls_daily AS d
         (day, server_id, operation, result, error_code, tool_name, calls, distinct_ip_hashes, avg_duration_ms)
       SELECT (occurred_at AT TIME ZONE 'UTC')::date, server_id, operation, result,
-             COALESCE(error_code, ''), COALESCE(tool_name, ''),
+             left(COALESCE(error_code, ''), 64),
+             CASE WHEN tool_name IS NULL THEN ''
+                  WHEN metadata->>'mcp_tool_known' = 'true' AND tool_name ~ '^[A-Za-z0-9_.:-]{1,64}$' THEN tool_name
+                  ELSE 'unknown_tool' END,
              count(*), count(DISTINCT ip_hash), avg(duration_ms)::int
       FROM del GROUP BY 1,2,3,4,5,6
       ON CONFLICT (day, server_id, operation, result, error_code, tool_name)
@@ -186,8 +199,8 @@ BEGIN
   DELETE FROM mcp_calls_retention_runs WHERE ran_at < now() - interval '90 days';
   RETURN v_result;
 END $$;
-REVOKE ALL ON FUNCTION public.mcp_calls_retention(int, bigint, bigint, int) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.mcp_calls_retention(int, bigint, bigint, int) TO service_role;
+REVOKE ALL ON FUNCTION public.mcp_calls_retention(int, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_calls_retention(int, bigint) TO service_role;
 
 -- Schedule only where pg_cron exists (absent in local reset / CI shadow DBs).
 DO $$

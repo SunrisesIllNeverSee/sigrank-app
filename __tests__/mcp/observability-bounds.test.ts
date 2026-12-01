@@ -81,3 +81,61 @@ describe("M6: rejection rows are not calls", () => {
     expect(h.capture.mock.calls[0][1]).toBe("exchange_mcp_call");
   });
 });
+
+
+describe("R01 M1/m1: every client-derived field is bounded at the single write point", () => {
+  it("5 KB tool_name / domain / request_id / method produce a bounded row, not an insert failure", async () => {
+    const big = "A".repeat(5000);
+    await recordMcpCall({
+      ...base, tool_name: big, known_tool: false, target_domain: big + ".com", request_id: big,
+      operation: "unsupported_method", metadata: { method: big },
+    });
+    const row = h.inserts[0];
+    expect(row.tool_name).toBe("unknown_tool");
+    expect(row.target_domain).toBeNull();
+    expect((row.request_id as string).length).toBeLessThanOrEqual(64);
+    expect(((row.metadata as Record<string, unknown>).method as string).length).toBeLessThanOrEqual(64);
+    expect(JSON.stringify([row, h.capture.mock.calls[0]?.[2]])).not.toContain("A".repeat(65));
+  });
+  it("known tool and valid hostname are kept; a known-but-malformed name is masked", async () => {
+    await recordMcpCall({ ...base, tool_name: "exchange_get_policy", known_tool: true, target_domain: "Example.COM" });
+    expect(h.inserts[0].tool_name).toBe("exchange_get_policy");
+    expect(h.inserts[0].target_domain).toBe("example.com");
+    await recordMcpCall({ ...base, tool_name: "bad name\n" + "x".repeat(100), known_tool: true });
+    expect(h.inserts[1].tool_name).toBe("unknown_tool");
+  });
+  it("m1: spoofed x-exchange-actor-id never becomes agent_identity or the PostHog distinct id", async () => {
+    const { deriveAgentIdentity } = await import("@/lib/exchange/mcp-observability");
+    expect(deriveAgentIdentity("actor:victim", undefined)).toBeUndefined();
+    const keyed = deriveAgentIdentity("actor:victim", "secret-key");
+    expect(keyed).toMatch(/^key_[0-9a-f]{12}$/);
+    // anonymous tier: nothing stored even if an identity string is supplied
+    await recordMcpCall({ ...base, auth_tier: "anonymous", agent_identity: "actor:victim" });
+    expect(h.inserts[0].agent_identity).toBeNull();
+    expect(h.capture.mock.calls[0][0]).toBe("mcp-anonymous");
+    // validated tier: only the bounded key hash is accepted
+    await recordMcpCall({ ...base, auth_tier: "proposer", agent_identity: keyed });
+    expect(h.inserts[1].agent_identity).toBe(keyed);
+    expect(h.capture.mock.calls[1][0]).toBe(keyed);
+    await recordMcpCall({ ...base, auth_tier: "proposer", agent_identity: "actor:victim" });
+    expect(h.inserts[2].agent_identity).toBeNull();
+  });
+});
+
+describe("R01 M4: no tool arguments or responses on PostHog $mcp_* events", () => {
+  it("beforeSend deletes $mcp_parameters, $mcp_response and free-text error/intent fields", () => {
+    const opts = mcpAnalyticsOptions(["t"]);
+    const out = (opts.beforeSend!({
+      event: "$mcp_tool_call",
+      properties: {
+        $mcp_tool_name: "t", $mcp_client_name: "claude-ai",
+        $mcp_parameters: { operator: "secret-name" }, $mcp_response: { content: [{ text: "secret" }] },
+        $mcp_error_message: "bad arg secret-name", $mcp_intent: "do X", $mcp_missing_capability: "y", $mcp_feedback_text: "z",
+        $mcp_duration_ms: 5,
+      },
+    } as never) as { properties: Record<string, unknown> }).properties;
+    for (const k of ["$mcp_parameters", "$mcp_response", "$mcp_error_message", "$mcp_intent", "$mcp_missing_capability", "$mcp_feedback_text"]) expect(out, k).not.toHaveProperty(k);
+    expect(out.$mcp_tool_name).toBe("t");
+    expect(out.$mcp_duration_ms).toBe(5);
+  });
+});

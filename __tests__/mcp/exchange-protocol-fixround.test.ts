@@ -35,6 +35,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 import { POST } from "@/app/api/exchange/mcp/route";
+import { resetRejectionBudget, DETAIL_PER_KEY } from "@/lib/mcp/rejection-telemetry";
 
 const URL_ = "https://signalaf.com/api/exchange/mcp";
 const KEY = "test-admin-key-for-fixround";
@@ -344,17 +345,40 @@ describe("M5: recordMcpCall operation and tier per path (real deriveAuthTier / r
       ["malformed json", legacy("{nope"), { operation: "invalid_request", error_code: "parse_error" }],
       ["invalid envelope", legacy({ foo: 1 }), { operation: "invalid_request", error_code: "invalid_request" }],
     ];
+    const rejectionLabels = ["missing tool name", "unknown method", "malformed json", "invalid envelope"];
     for (const [label, r, expected] of cases) {
       h.record.mockClear();
+      resetRejectionBudget();
       await POST(r);
       expect(rows(), label).toHaveLength(1);
       expect(rows()[0], label).toMatchObject({ server_id: "contribution-exchange", transport: "remote_mcp", ...expected });
+      // R01 M3: the route's own rejections are rejection traffic (excluded from calls by 0063).
+      if (rejectionLabels.includes(label)) expect(rows()[0].metadata, label).toMatchObject({ rejection: true });
+      else expect((rows()[0].metadata as { rejection?: boolean } | undefined)?.rejection, label).toBeUndefined();
     }
     // The keyed list carries the elevated tier and the granted scopes.
     h.record.mockClear();
     await POST(legacy({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { "x-exchange-agent-key": KEY }));
     expect(rows()[0].auth_tier).not.toBe("anonymous");
     expect(rows()[0].scopes).toEqual(expect.arrayContaining(["exchange:read", "exchange:propose", "exchange:attempt"]));
+  });
+});
+
+describe("R01 M3: route rejections go through the bounded rejection budget", () => {
+  it("a flood of malformed POSTs writes at most DETAIL_PER_KEY detail rows (rest aggregated), all marked rejection", async () => {
+    resetRejectionBudget();
+    h.record.mockClear();
+    for (let i = 0; i < 40; i++) await POST(legacy("{nope"));
+    const flood = rows();
+    expect(flood.length).toBe(DETAIL_PER_KEY);
+    for (const r of flood) expect(r).toMatchObject({ operation: "invalid_request", error_code: "parse_error", metadata: { rejection: true } });
+  });
+  it("payload_too_large keeps its error_code and is a rejection row", async () => {
+    resetRejectionBudget();
+    h.record.mockClear();
+    const res = await POST(legacy("x".repeat(5 * 1024 * 1024)));
+    expect(res.status).toBe(413);
+    expect(rows()[0]).toMatchObject({ error_code: "payload_too_large", metadata: { rejection: true } });
   });
 });
 

@@ -62,12 +62,28 @@ AS $$
     FROM (SELECT operation, count(*) AS cnt FROM filtered GROUP BY operation) s
   ),
   by_tool AS (
-    SELECT COALESCE(jsonb_object_agg(tool_name, cnt), '{}'::jsonb) AS agg
-    FROM (SELECT tool_name, count(*) AS cnt FROM filtered WHERE tool_name IS NOT NULL GROUP BY tool_name) s
+    -- Bounded keys (R01 m4): only known, charset-safe tool names; everything else is one 'unknown_tool' bucket.
+    SELECT COALESCE(jsonb_object_agg(k, cnt), '{}'::jsonb) AS agg
+    FROM (
+      SELECT k, cnt FROM (
+        SELECT CASE WHEN metadata->>'mcp_tool_known' = 'true' AND tool_name ~ '^[A-Za-z0-9_.:-]{1,64}$'
+                    THEN tool_name ELSE 'unknown_tool' END AS k,
+               count(*) AS cnt
+        FROM filtered WHERE tool_name IS NOT NULL GROUP BY 1
+      ) g ORDER BY cnt DESC LIMIT 50
+    ) s
   ),
   by_domain AS (
-    SELECT COALESCE(jsonb_object_agg(target_domain, cnt), '{}'::jsonb) AS agg
-    FROM (SELECT target_domain, count(*) AS cnt FROM filtered WHERE target_domain IS NOT NULL GROUP BY target_domain) s
+    -- Bounded keys (R01 m4): valid hostnames only (<= 253 chars), else one 'invalid' bucket; top 50 by count.
+    SELECT COALESCE(jsonb_object_agg(k, cnt), '{}'::jsonb) AS agg
+    FROM (
+      SELECT k, cnt FROM (
+        SELECT CASE WHEN length(target_domain) <= 253 AND target_domain ~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+                    THEN target_domain ELSE 'invalid' END AS k,
+               count(*) AS cnt
+        FROM filtered WHERE target_domain IS NOT NULL GROUP BY 1
+      ) g ORDER BY cnt DESC LIMIT 50
+    ) s
   ),
   by_result AS (
     SELECT COALESCE(jsonb_object_agg(result, cnt), '{}'::jsonb) AS agg

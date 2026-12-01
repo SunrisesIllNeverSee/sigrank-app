@@ -113,15 +113,33 @@ export function bucketMcpMethod(method: string): string {
  * Never stores raw keys — uses actor ID or hashed agent key.
  */
 export function deriveAgentIdentity(
-  actorId: string | null | undefined,
+  _actorId: string | null | undefined,
   agentKey: string | null | undefined,
 ): string | undefined {
-  if (actorId) return actorId;
+  // The x-exchange-actor-id header is an unverified claim and is never used as an identity
+  // (R01 m1). Only a hash of the presented key is derived here; recordMcpCall additionally
+  // stores it only when the validated auth tier is not anonymous.
   if (agentKey) {
     return "key_" + createHash("sha256").update(agentKey).digest("hex").slice(0, 12);
   }
   return undefined;
 }
+
+/** Bounds for client-derived strings before they reach Supabase or PostHog (R01 M1). */
+const HOSTNAME_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+export function boundTargetDomain(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const d = v.trim().toLowerCase();
+  return HOSTNAME_RE.test(d) ? d : null;
+}
+export function boundRequestId(v: unknown): string | null {
+  return typeof v === "string" && /^[A-Za-z0-9._:-]{1,64}$/.test(v) ? v : null;
+}
+export function boundAgentIdentity(v: unknown): string | null {
+  return typeof v === "string" && /^key_[0-9a-f]{12}$/.test(v) ? v : null;
+}
+const boundMethod = (v: unknown): string | undefined =>
+  typeof v === "string" && /^[A-Za-z0-9_./-]{1,64}$/.test(v) ? v : "other";
 
 const PROTOCOL_VERSIONS = new Set(["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"]);
 
@@ -238,14 +256,23 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       result: record.result,
     });
     const outcome = bucketToolOutcome(record.tool_outcome) ?? null;
+    // R01 M1: every remaining client-derived field is bounded here, at the single write point,
+    // before it reaches Supabase (btree-indexed columns) or PostHog.
+    const toolName = record.tool_name ? (record.known_tool === true && /^[A-Za-z0-9_.:-]{1,64}$/.test(record.tool_name) ? record.tool_name : "unknown_tool") : null;
+    const targetDomain = boundTargetDomain(record.target_domain);
+    const requestId = boundRequestId(record.request_id) ?? crypto.randomUUID();
+    // Identity only from the validated credential: anonymous callers never carry one (R01 m1).
+    const agentIdentity = record.auth_tier && record.auth_tier !== "anonymous" ? boundAgentIdentity(record.agent_identity) : null;
+    const safeMetadata: Record<string, unknown> = { ...record.metadata };
+    if ("method" in safeMetadata) safeMetadata.method = boundMethod(safeMetadata.method);
     const insertPayload = {
-      request_id: record.request_id ?? null,
+      request_id: requestId,
       server_id: record.server_id,
       transport: record.transport,
       operation: record.operation,
-      tool_name: record.tool_name ?? null,
-      target_domain: record.target_domain ?? null,
-      agent_identity: record.agent_identity ?? null,
+      tool_name: toolName,
+      target_domain: targetDomain,
+      agent_identity: agentIdentity,
       auth_tier: record.auth_tier ?? "anonymous",
       scopes: record.scopes ?? null,
       client_name: clientName ?? null,
@@ -259,7 +286,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       proposal_id: record.proposal_id ?? null,
       ip_hash: record.ip_hash ?? null,
       metadata: {
-        ...record.metadata,
+        ...safeMetadata,
         sigrank_traffic: traffic,
         is_probe: probe,
         protocol_version: protocol,
@@ -298,7 +325,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       : record.duration_ms < 1000 ? "200ms-1s"
       : ">1s";
     await captureServer(
-      record.agent_identity ?? "mcp-anonymous",
+      agentIdentity ?? "mcp-anonymous",
       rejected ? "mcp_request_rejected" : "exchange_mcp_call",
       {
         server_id: record.server_id,
@@ -306,7 +333,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         operation: record.operation,
         // Default-mask: only a tool confirmed as one of ours is sent to PostHog by name.
         // (Supabase keeps the raw name in the durable log.)
-        tool_name: record.known_tool === true ? record.tool_name ?? null : record.tool_name ? "unknown_tool" : null,
+        tool_name: toolName,
         sigrank_traffic: traffic,
         sigrank_mcp_surface: surface,
         is_probe: probe,
@@ -315,7 +342,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         ...attribution,
         tool_outcome: outcome,
         $process_person_profile: false,
-        target_domain: record.target_domain ?? null,
+        target_domain: targetDomain,
         auth_tier: record.auth_tier ?? "anonymous",
         result: record.result,
         error_code: record.error_code ?? null,
