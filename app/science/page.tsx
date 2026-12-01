@@ -12,6 +12,7 @@
 
 import type { Metadata } from "next";
 import { FieldWorkspaceFrame } from "@/components/field/FieldWorkspaceFrame";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { withOG, fitTitle } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
@@ -443,6 +444,8 @@ export default function SciencePage() {
           .
         </p>
       </section>
+
+      <LearnCompareLinks current="/science" />
 
       <FaqSection faqs={SCIENCE_FAQS} />
 

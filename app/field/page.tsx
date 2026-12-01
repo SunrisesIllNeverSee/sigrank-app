@@ -9,6 +9,7 @@
  */
 
 import type { Metadata } from "next";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { FieldFamilyNav } from "@/components/field/FieldWorkspaceFrame";
 import { WaveHero } from "@/components/ui/WaveHero";
@@ -707,6 +708,8 @@ export default async function FieldPage() {
           </Link>
         </div>
       </footer>
+
+      <LearnCompareLinks current="/field" />
 
       <FaqSection faqs={FIELD_FAQS} />
 

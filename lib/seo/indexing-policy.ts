@@ -8,8 +8,9 @@
  *                                   noindex,follow) via operatorProfileRobots.
  *   app/sitemap.ts                — sitemap inclusion via operatorSitemapEntry.
  *
- * A profile is search-indexable iff the operator is claimed, not retired, not
- * private, and has at least one metric snapshot. `verification_status` is
+ * A profile is search-indexable iff OPERATOR_PROFILES_SEARCH_INDEXABLE is on
+ * (it is OFF since the owner decision of 2026-12-01) and the operator is
+ * claimed, not retired, not private, and has at least one metric snapshot. `verification_status` is
  * deliberately NOT part of the contract — it currently flags too few
  * legitimate live users to be an index-eligibility signal.
  *
@@ -25,12 +26,41 @@ export interface SearchIndexableOperator {
 }
 
 /**
+ * Site-wide switch for operator profile indexing.
+ *
+ * Owner decision 2026-12-01 (signalaf.com recovery): reduce the profile
+ * footprint in Google's index so core product, research, methodology, tools and
+ * comparison pages come first. While this is `false`, EVERY /user/* profile,
+ * the claimed ones included, serves `noindex, follow`, is left out of
+ * sitemap.xml, and is linked with rel="nofollow". Profiles stay live (200),
+ * keep their features and keep their links. Set it back to `true` to restore
+ * the per-operator eligibility rule below; nothing else needs to change.
+ */
+export const OPERATOR_PROFILES_SEARCH_INDEXABLE: boolean = false;
+
+/**
  * Is this operator profile eligible for Google Search indexing?
  * `hasMetricSnapshot` is supplied by the caller because the signal differs by
  * surface: the profile page knows it as `!row.pending`; the sitemap derives it
  * from a snapshot-existence query.
  */
 export function isIndexableOperatorProfile(
+  operator: SearchIndexableOperator,
+  hasMetricSnapshot: boolean,
+): boolean {
+  return (
+    OPERATOR_PROFILES_SEARCH_INDEXABLE &&
+    meetsProfileEligibility(operator, hasMetricSnapshot)
+  );
+}
+
+/**
+ * The per-operator eligibility conditions (claimed, not retired, not private,
+ * has a snapshot). On their own they no longer make a profile indexable: the
+ * site-wide switch above must also be on. Kept separate so the conditions stay
+ * tested and come back unchanged when the switch is flipped.
+ */
+export function meetsProfileEligibility(
   operator: SearchIndexableOperator,
   hasMetricSnapshot: boolean,
 ): boolean {
@@ -104,10 +134,19 @@ export function operatorSitemapEntry(
   origin: string,
 ): OperatorSitemapEntry | null {
   if (!isIndexableOperatorProfile(operator, hasMetricSnapshot)) return null;
+  return buildOperatorSitemapEntry(operator.codename, origin);
+}
+
+/** The entry shape for one profile URL. No policy here: callers go through
+ *  operatorSitemapEntry, which applies the indexing policy first. */
+export function buildOperatorSitemapEntry(
+  codename: string,
+  origin: string,
+): OperatorSitemapEntry {
   return {
     // encodeURIComponent keeps <loc> byte-identical to the page's
     // self-canonical (generated from the already-encoded raw codename).
-    url: `${origin}/user/${encodeURIComponent(operator.codename)}`,
+    url: `${origin}/user/${encodeURIComponent(codename)}`,
     changeFrequency: "daily",
     priority: 0.8,
   };

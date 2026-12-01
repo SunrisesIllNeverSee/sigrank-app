@@ -7,6 +7,7 @@ import {
   GOOGLE_INDEX_KEEP_VS,
   isGoogleOnlyNoindex,
 } from "@/lib/seo/search-index-policy";
+import { OPERATOR_PROFILES_SEARCH_INDEXABLE } from "@/lib/seo/indexing-policy";
 import type { LeaderboardRow } from "@/lib/board/types";
 
 describe("homepage Learn / Compare links", () => {
@@ -64,7 +65,9 @@ const row = (codename: string, over: Record<string, unknown>, pending = false) =
   }) as unknown as LeaderboardRow;
 
 describe("MiniBoard profile links", () => {
-  it("renders rel=nofollow only for ineligible profiles", () => {
+  // Owner decision 2026-12-01: profiles are out of the index site-wide, so the
+  // claimed public profile is nofollow too (it was a plain link before).
+  it("renders rel=nofollow for every profile while profile indexing is off", () => {
     const rows = [
       row("okop", {}),
       row("seedop", { claimed: false }),
@@ -73,7 +76,8 @@ describe("MiniBoard profile links", () => {
     ];
     const { container } = render(<MiniBoard metric="yield" rows={rows} />);
     const rel = (c: string) => container.querySelector(`a[href="/user/${c}"]`)?.getAttribute("rel");
-    expect(rel("okop")).toBeNull();
+    expect(OPERATOR_PROFILES_SEARCH_INDEXABLE).toBe(false);
+    expect(rel("okop")).toBe("nofollow");
     expect(rel("seedop")).toBe("nofollow");
     expect(rel("privop")).toBe("nofollow");
     expect(rel("nosnap")).toBe("nofollow");
