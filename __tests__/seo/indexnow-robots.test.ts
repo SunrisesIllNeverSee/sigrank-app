@@ -32,9 +32,14 @@ describe("robots.txt", () => {
 });
 
 describe("IndexNow selection", () => {
-  it("accepts intended static, board and claimed-profile URLs", () => {
-    const r = selectIndexNowUrls([`${ORIGIN}/`, `${ORIGIN}/board/all`, `${ORIGIN}/user/alice`], intended, ORIGIN);
-    expect(r.urls).toHaveLength(3);
+  it("accepts intended static and board URLs", () => {
+    const r = selectIndexNowUrls([`${ORIGIN}/`, `${ORIGIN}/board/all`], intended, ORIGIN);
+    expect(r.urls).toHaveLength(2);
+  });
+  it("rejects claimed profiles while profiles are out of the sitemap (owner decision 2026-12-01)", () => {
+    const r = selectIndexNowUrls([`${ORIGIN}/user/alice`], intended, ORIGIN);
+    expect(r.urls).toEqual([]);
+    expect(r.rejected.map((x) => x.reason)).toEqual(["not-intended"]);
   });
   it("filters noindex pages, unclaimed/no-snapshot profiles and other hosts", () => {
     const r = selectIndexNowUrls(
@@ -49,9 +54,10 @@ describe("IndexNow selection", () => {
     expect(r.deduped).toBe(2);
   });
   it("respects the per-run cap", () => {
-    const rows = Array.from({ length: 500 }, (_, i) => op(`u${i}`, true));
-    const big = buildIntendedUrlSet(ORIGIN, [], rows);
-    const r = selectIndexNowUrls(rows.map((x) => `${ORIGIN}/user/${x.codename}`), big, ORIGIN);
+    // Synthetic intended set: the cap must hold regardless of which pages are intended.
+    const candidates = Array.from({ length: 500 }, (_, i) => `${ORIGIN}/page-${i}`);
+    const big = new Set(candidates);
+    const r = selectIndexNowUrls(candidates, big, ORIGIN);
     expect(r.urls).toHaveLength(MAX_URLS_PER_RUN);
     expect(r.overRunCap).toBe(300);
   });
