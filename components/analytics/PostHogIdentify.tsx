@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { initPostHog, posthog } from "@/lib/infra/posthog/client";
+import { hasPostHogKey, initPostHog, posthog } from "@/lib/infra/posthog/client";
 
 // Marks that THIS browser identified an operator, so a later logged-out load can
 // reset() to a fresh anonymous id instead of leaking the prior person.
@@ -16,7 +16,7 @@ const IDENTIFIED_FLAG = "sigrank_ph_identified";
  */
 export function PostHogIdentify() {
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
+    if (!hasPostHogKey()) return;
     initPostHog();
     let alive = true;
     fetch("/api/v1/profile", { cache: "no-store" })
