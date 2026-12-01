@@ -62,7 +62,10 @@ describe("M2: per-IP route rate limit", () => {
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("30");
     expect((await res.json()).error.code).toBe(-32029);
-    expect(h.record).not.toHaveBeenCalled();
+    // With FIX-06 rejection telemetry merged, a 429 writes exactly one bounded
+    // rejection row (never a call row); the body is still never processed.
+    expect(h.record).toHaveBeenCalledTimes(1);
+    expect(h.record.mock.calls[0][0]).toMatchObject({ result: "rate_limited", error_code: "rate_limited", metadata: { rejection: true } });
   });
   it("a batch that exhausts the budget part-way is answered 429", async () => {
     h.limit
