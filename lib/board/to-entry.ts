@@ -17,6 +17,7 @@
 import type { LeaderboardRow } from "@/lib/board/types";
 import type { LeaderboardEntry } from "@/components/sigrank";
 import { snapshotThroughput } from "@/lib/board/throughput";
+import { isIndexableLeaderboardRow } from "@/lib/seo/indexing-policy";
 
 /**
  * A LeaderboardEntry carrying the operator's distinct submitted-platform SET, for
@@ -54,6 +55,7 @@ export function toEntry(row: LeaderboardRow): LeaderboardEntryWithPlatforms {
   });
   return {
     rank: global_rank,
+    indexable: isIndexableLeaderboardRow(row),
     workflowMode: row.workflow_mode ?? null,
     workflowEvidenceUrl: row.workflow_evidence_url ?? null,
     periodStart: row.window_start ?? null,

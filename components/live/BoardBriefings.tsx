@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 import Link from "next/link";
 import type { FieldStat, HallEntry, LiveOperator, MoverEntry } from "@/lib/board/live-types";
 
@@ -18,6 +19,8 @@ export interface BriefingUpdate {
   codename?: string;
   /** Operator display name inside `text`, so the popup can link just that part. */
   name?: string;
+  /** /user/<codename> is index-eligible (else the link is rel=nofollow). */
+  indexable?: boolean;
   /** Non-profile link (e.g. /blog/<slug>) for the whole slide, when it has one. */
   href?: string;
 }
@@ -78,7 +81,9 @@ export function buildUpdates(
   stats.filter((s) => STAT_LABEL[s.field] && s.value)
     .forEach((s) => out.push({ key: `stat-${s.field}`, kind: "Field stat",
       text: `${STAT_LABEL[s.field]} ${s.value}` }));
-  return out;
+  return out.map((u) => u.codename
+    ? { ...u, indexable: ops.find((o) => o.codename === u.codename)?.indexable === true }
+    : u);
 }
 
 export function BoardBriefings({ ops, stats, movers, hall, leader, newestBadge, newestPost }: {
@@ -150,9 +155,9 @@ export function BoardBriefings({ ops, stats, movers, hall, leader, newestBadge, 
               {u.href
                 ? <Link href={u.href}>{u.text}</Link>
                 : u.codename && u.name && u.text.startsWith(u.name)
-                ? <><Link href={`/user/${encodeURIComponent(u.codename)}`}>{u.name}</Link>{u.text.slice(u.name.length)}</>
+                ? <><Link href={`/user/${encodeURIComponent(u.codename)}`} rel={profileLinkRel(u.indexable)}>{u.name}</Link>{u.text.slice(u.name.length)}</>
                 : u.text.startsWith("Welcome ") && u.codename && u.name
-                  ? <>Welcome <Link href={`/user/${encodeURIComponent(u.codename)}`}>{u.name}</Link>{u.text.slice(8 + u.name.length)}</>
+                  ? <>Welcome <Link href={`/user/${encodeURIComponent(u.codename)}`} rel={profileLinkRel(u.indexable)}>{u.name}</Link>{u.text.slice(8 + u.name.length)}</>
                   : u.text}
             </p>) : <p>No recent updates in this board view.</p>}
           </section>

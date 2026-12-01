@@ -394,9 +394,9 @@ test("sitemap inventory declares /exchange route", async () => {
   assert.match(sitemap, /path: "\/exchange"/);
 });
 
-test("sitemap inventory declares /exchange/signals route", async () => {
+test("sitemap inventory does NOT submit /exchange/signals (thin page; live, not submitted — 2026-11-30)", async () => {
   const sitemap = await source("lib/seo/sitemap-entries.ts");
-  assert.match(sitemap, /path: "\/exchange\/signals"/);
+  assert.doesNotMatch(sitemap, /path: "\/exchange\/signals"/);
 });
 
 test("sitemap inventory declares /exchange/propose route", async () => {

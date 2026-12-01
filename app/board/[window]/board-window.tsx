@@ -60,6 +60,7 @@ import { LeaderboardKey } from "@/components/leaderboard/LeaderboardKey";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { leaderboardItemList, sigrankDataset, faqPage, SIGRANK_DATASET_PUBLISHED } from "@/lib/jsonld";
 import { FaqSection } from "@/components/seo/FaqSection";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import { withOG } from "@/lib/seo";
 import { BoardTableClient } from "@/components/board/BoardTableClient";
 import { LiveBoardMount } from "./live-board-mount";
@@ -319,7 +320,10 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
         isHome={home}
         newestPost={newestPost}
         stageFooter={
-          <FaqSection faqs={boardFaqs} id="board-faq" variant="workspace" collapsed />
+          <>
+            {home && <LearnCompareLinks />}
+            <FaqSection faqs={boardFaqs} id="board-faq" variant="workspace" collapsed />
+          </>
         }
         legacy={
           <>

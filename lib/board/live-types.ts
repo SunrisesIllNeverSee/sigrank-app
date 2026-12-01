@@ -55,6 +55,9 @@ export interface LiveOperator {
   archetype: string;
   /** Claimed profile. */
   claimed: boolean;
+  /** /user/<codename> is index-eligible (lib/seo/indexing-policy.ts). Links to
+   *  profiles that are not get rel=nofollow. Absent = not known eligible. */
+  indexable?: boolean;
   /** Non-compounding row — canonical metrics render "—". */
   nc: boolean;
   /** Workflow mode tag when resolved ("hitl" | "agentic" | "hybrid"), else null. */

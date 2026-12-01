@@ -2233,7 +2233,7 @@ export function LiveBoardWorkspace({
                                     <span>
                                       <span className="nm" title={member.location ? `${member.display_label} · ◍ ${member.location}` : member.display_label}>
                                         {member.profile_slug ? (
-                                          <Link className="nmtxt" href={"/user/" + encodeURIComponent(member.profile_slug)}>
+                                          <Link className="nmtxt" rel="nofollow" href={"/user/" + encodeURIComponent(member.profile_slug)}>
                                             {member.display_label}
                                           </Link>
                                         ) : <span className="nmtxt">{member.display_label}</span>}
@@ -2407,7 +2407,7 @@ export function LiveBoardWorkspace({
                   name; SHARE renders only when a real /s/<codename> share
                   target exists (no dead "#" anchors). */}
               {selOp && (
-                <a href={`/s/${encodeURIComponent(selOp.slug)}`}>SHARE</a>
+                <a href={`/s/${encodeURIComponent(selOp.slug)}`} rel="nofollow">SHARE</a>
               )}
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>
