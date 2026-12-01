@@ -1,6 +1,7 @@
 import type { McpResult } from "@/lib/exchange/mcp-observability";
 
 const TOOL_OUTCOMES = new Set([
+  "signals_found", "signals_empty", "signal_found", "attempt_found", "participation_guidance",
   "auth_error", "auth_required", "concurrent_limit_exceeded", "conflict", "created",
   "delegated", "error", "evaluated", "forbidden", "idempotent_replay", "invalid",
   "limit_exceeded", "no_verification", "not_accepting", "not_allowed", "not_found",
@@ -29,7 +30,7 @@ export function classifyMcpToolResult(result: unknown): {
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed as Record<string, unknown>;
     } catch { /* Non-JSON tool content has no structured outcome. */ }
   }
-  const code = data.code === "invalid_arguments" || data.code === "tool_not_found" ? data.code : "tool_error";
+  const code = data.code === "invalid_arguments" || data.code === "tool_not_found" || data.code === "upstream_unavailable" ? data.code : "tool_error";
   const outcome = data.rate_limited === true ? "rate_limited" : bucketToolOutcome(data.outcome);
   return {
     result: failed ? "error" : "success",

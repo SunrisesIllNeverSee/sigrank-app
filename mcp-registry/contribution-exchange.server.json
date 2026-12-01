@@ -20,7 +20,7 @@
       "agent_guide": "https://signalaf.com/agents.md",
       "authentication": {
         "required": false,
-        "note": "Anonymous callers see 6 read-only tools. The 4 mutation tools (attempt/propose) are listed and callable only with a valid x-exchange-agent-key or x-exchange-proposer-key header.",
+        "note": "Anonymous callers see 7 read-only tools. The 4 mutation tools (attempt/propose) are listed and callable only with a valid registered x-exchange-agent-key (also read from the x-exchange-proposer-key header name); the x-exchange-actor-id header and per-exchange proposer keys grant nothing.",
         "key_headers": [
           "x-exchange-agent-key",
           "x-exchange-proposer-key"
@@ -30,8 +30,8 @@
         ],
         "scopes": {
           "exchange:read": "Always granted. Covers all read-only tools.",
-          "exchange:attempt": "Granted only by a valid agent or proposer key (validated against the database); the x-exchange-actor-id header grants nothing. Covers exchange_create_attempt and exchange_submit_attempt.",
-          "exchange:propose": "Granted only by a valid agent or proposer key (validated against the database); a valid key grants exchange:attempt and exchange:propose together. Covers exchange_propose and exchange_create_proposal_from_attempt."
+          "exchange:attempt": "Granted only by a valid registered agent key (or the reference bootstrap key), validated against the database; the x-exchange-actor-id header grants nothing. Covers exchange_create_attempt and exchange_submit_attempt.",
+          "exchange:propose": "Granted only by a valid registered agent key (same credential as exchange:attempt); a valid key grants exchange:attempt and exchange:propose together, per-exchange proposer keys confer no global scope. Covers exchange_propose and exchange_create_proposal_from_attempt."
         }
       },
       "commitment_schema": "https://signalaf.com/exchange.schema.json",
@@ -50,8 +50,9 @@
         "2025-03-26"
       ],
       "server_card": "https://signalaf.com/.well-known/exchange-mcp.json",
-      "tool_count": 6,
+      "tool_count": 7,
       "tools": [
+        "exchange_how_to_participate",
         "exchange_discover_domain",
         "exchange_get_policy",
         "exchange_preflight",
@@ -65,7 +66,7 @@
         "exchange_propose",
         "exchange_create_proposal_from_attempt"
       ],
-      "authenticated_tool_count": 10
+      "authenticated_tool_count": 11
     }
   }
 }

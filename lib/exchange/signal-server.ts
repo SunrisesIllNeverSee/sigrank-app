@@ -14,6 +14,8 @@ import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-ga
 
 const admin = () => getExchangeAdmin();
 
+const PUBLIC_SIGNAL_STATUSES: SignalStatus[] = ["published", "paused", "closed", "expired", "withdrawn"];
+
 // ─── Signal status transitions (§6.3) ────────────────────────────────────────
 
 const VALID_TRANSITIONS: Record<SignalStatus, SignalStatus[]> = {
@@ -142,6 +144,7 @@ export async function publishSignal(input: {
     // published_at is set on first publish (revision 1) and preserved
     // across subsequent revisions (see createRevision).
     published_at: now,
+    visibility: input.signal.participation.visibility,
     expires_at: input.signal.timestamps.expires_at ?? null,
     accepts_attempts_until: input.signal.timestamps.accepts_attempts_until ?? null,
     verification_mode: input.signal.verification.mode,
@@ -333,12 +336,13 @@ export async function transitionSignalStatus(input: {
 
 // ─── Get a single signal (current published revision) ────────────────────────
 
-export async function getSignal(signalId: string): Promise<ExchangeSignal | null> {
+export async function getSignal(signalId: string, options: { publicOnly?: boolean } = {}): Promise<ExchangeSignal | null> {
   const db = admin();
-  const { data: signal, error } = await db.from("exchange_signals")
-    .select("*")
-    .eq("id", signalId)
-    .maybeSingle();
+  let query = db.from("exchange_signals").select("*").eq("id", signalId);
+  if (options.publicOnly) {
+    query = query.eq("visibility", "public").in("status", PUBLIC_SIGNAL_STATUSES);
+  }
+  const { data: signal, error } = await query.maybeSingle();
   if (error || !signal) return null;
 
   // Get the current published revision
@@ -349,7 +353,9 @@ export async function getSignal(signalId: string): Promise<ExchangeSignal | null
     .maybeSingle();
   if (revError || !revision) return null;
 
-  return revision.canonical_document as ExchangeSignal;
+  const document = revision.canonical_document as ExchangeSignal;
+  if (options.publicOnly && document.participation?.visibility !== "public") return null;
+  return document;
 }
 
 // ─── Get signal metadata row (works for drafts) ──────────────────────────────
@@ -394,12 +400,11 @@ export async function listSignals(filters: SignalListFilters): Promise<{
 
   let query = db.from("exchange_signals").select("*").order("created_at", { ascending: false }).limit(limit + 1);
 
-  // Only show published/paused/closed/expired/withdrawn to public
-  // (drafts are private to the publisher)
+  // Public discovery is always bounded by visibility and published status.
+  // User-provided filters may narrow this boundary, never replace it.
+  query = query.eq("visibility", "public").in("status", PUBLIC_SIGNAL_STATUSES);
   if (filters.status) {
     query = query.eq("status", filters.status);
-  } else {
-    query = query.in("status", ["published", "paused", "closed", "expired", "withdrawn"]);
   }
 
   if (filters.domain) query = query.eq("publisher_domain", normalizeDomain(filters.domain));
@@ -450,16 +455,20 @@ export async function listSignals(filters: SignalListFilters): Promise<{
 
   if (revError) throw revError;
 
-  // Map signal_id → latest revision document
-  const latestBySignal = new Map<string, ExchangeSignal>();
+  // The immutable revision must match the parent's committed revision pointer.
+  // A newly inserted (not yet committed) or formerly private revision must not
+  // leak while the publisher updates the current revision and visibility.
+  const currentBySignal = new Map(pageRows.map((r: { id: string; current_revision: number }) => [r.id, r.current_revision]));
+  const visibleBySignal = new Map<string, ExchangeSignal>();
   for (const rev of revisions ?? []) {
-    if (!latestBySignal.has(rev.signal_id)) {
-      latestBySignal.set(rev.signal_id, rev.canonical_document as ExchangeSignal);
+    const document = rev.canonical_document as ExchangeSignal;
+    if (rev.revision === currentBySignal.get(rev.signal_id) && document.participation?.visibility === "public") {
+      visibleBySignal.set(rev.signal_id, document);
     }
   }
 
   const signals = pageRows
-    .map((r: { id: string }) => latestBySignal.get(r.id))
+    .map((r: { id: string }) => visibleBySignal.get(r.id))
     .filter((s): s is ExchangeSignal => s !== undefined);
 
   return { signals, next_cursor: nextCursor };

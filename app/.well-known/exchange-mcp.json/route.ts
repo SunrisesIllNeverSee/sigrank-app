@@ -21,6 +21,7 @@ import {
 export const revalidate = 3600;
 
 const ANONYMOUS_TOOLS = [
+      "exchange_how_to_participate",
       "exchange_discover_domain",
       "exchange_get_policy",
       "exchange_preflight",
@@ -65,17 +66,17 @@ export async function GET() {
       documentation: `${SITE_ORIGIN}/exchange`,
       scopes: [
         { name: "exchange:read", description: "Read-only Exchange discovery: domain profiles, policy, signals, attempts. Always granted." },
-        { name: "exchange:attempt", description: "Create and submit signal attempts. Granted only by a valid x-exchange-agent-key or x-exchange-proposer-key header (validated against the database). The actor identity is derived from the validated credential; the x-exchange-actor-id header grants nothing." },
-        { name: "exchange:propose", description: "Submit unsolicited proposals and create proposals from verified attempts. Granted only by a valid x-exchange-agent-key or x-exchange-proposer-key header (validated against the database). A valid key grants exchange:attempt and exchange:propose together." },
+        { name: "exchange:attempt", description: "Create and submit signal attempts. Granted only by a valid registered x-exchange-agent-key (or the reference bootstrap key), presented in the x-exchange-agent-key header (the x-exchange-proposer-key header name is also read) and validated against the database. The actor identity is derived from the validated credential; the x-exchange-actor-id header grants nothing. Per-exchange proposer keys are resource-specific and grant no global scope." },
+        { name: "exchange:propose", description: "Submit unsolicited proposals and create proposals from verified attempts. Granted only by a valid registered x-exchange-agent-key (same credential as exchange:attempt); a valid agent key grants exchange:attempt and exchange:propose together. Per-exchange proposer keys and the x-exchange-actor-id header grant nothing." },
       ],
       keyHeaders: [...EXCHANGE_KEY_HEADERS],
       metadataOnlyHeaders: [...EXCHANGE_METADATA_ONLY_HEADERS],
       userControl:
-        "State-changing tools (exchange_propose, exchange_create_attempt, exchange_submit_attempt, exchange_create_proposal_from_attempt) are listed and callable only with a valid x-exchange-agent-key or x-exchange-proposer-key header. An invalid key or the x-exchange-actor-id header alone grants nothing. " +
+        "State-changing tools (exchange_propose, exchange_create_attempt, exchange_submit_attempt, exchange_create_proposal_from_attempt) are listed and callable only with a valid registered x-exchange-agent-key (also accepted via the x-exchange-proposer-key header name). An invalid key, a per-exchange proposer key, or the x-exchange-actor-id header alone grants nothing. " +
         "Read-only tools are always available. No tool can create a Commitment, authorization, or settlement. " +
         "Every mutation response includes authoritative_exchange_state_advanced: false.",
     },
-    // Full catalog (10). Anonymous callers see only anonymousTools (6);
+    // Full catalog (11). Anonymous callers see only anonymousTools (7);
     // keyGatedTools (4) appear in tools/list only with a valid key.
     // Literal names on purpose (source-pinned by __tests__/contract); the drift
     // suite proves they equal the runtime registry and the shared constants.

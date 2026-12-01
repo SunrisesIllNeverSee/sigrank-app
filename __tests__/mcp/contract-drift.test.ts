@@ -60,7 +60,8 @@ describe("shared contract constants equal runtime", () => {
     expect([...EXCHANGE_ANONYMOUS_TOOLS]).toEqual(exchangeAnonymous);
     expect([...EXCHANGE_KEY_GATED_TOOLS].sort()).toEqual([...exchangeKeyGated].sort());
     expect(exchangeAnonymous.length + exchangeKeyGated.length).toBe(exchangeAll.length);
-    expect(exchangeAnonymous).toHaveLength(6);
+    expect(exchangeAnonymous).toHaveLength(7);
+    expect(exchangeAnonymous).toContain("exchange_how_to_participate");
   });
 
   it("every legacy version we advertise is accepted by the SDK that serves all three routes", () => {
@@ -166,7 +167,7 @@ describe("registry manifests", () => {
     expect(sig._meta[PUB].tool_count).toBe(REMOTE_TOOL_COUNT);
   });
 
-  it("exchange: tools/count = the anonymous (6) list; authenticated-only tools listed separately", () => {
+  it("exchange: tools/count = the anonymous (7) list; authenticated-only tools listed separately", () => {
     const p = exc._meta[PUB];
     expect(p.tools).toEqual(exchangeAnonymous);
     expect(p.tool_count).toBe(exchangeAnonymous.length);
@@ -180,7 +181,8 @@ describe("registry manifests", () => {
     expect(auth.key_headers).toEqual(["x-exchange-agent-key", "x-exchange-proposer-key"]);
     expect(auth.metadata_only_headers).toEqual(["x-exchange-actor-id"]);
     for (const scope of ["exchange:attempt", "exchange:propose"]) {
-      expect(auth.scopes[scope], scope).toMatch(/valid agent or proposer key/i);
+      expect(auth.scopes[scope], scope).toMatch(/valid registered agent key/i);
+      expect(auth.scopes[scope], scope).not.toMatch(/agent or proposer key/i);
       expect(auth.scopes[scope], scope).not.toMatch(/granted when x-exchange-actor-id/i);
     }
     expect(JSON.stringify(exc)).not.toMatch(/Granted when x-exchange-actor-id/);
@@ -220,7 +222,8 @@ describe("well-known cards", () => {
     expect(c.authentication.metadataOnlyHeaders).toEqual(["x-exchange-actor-id"]);
     const scopes = Object.fromEntries(c.authentication.scopes.map((s: { name: string; description: string }) => [s.name, s.description]));
     for (const s of ["exchange:attempt", "exchange:propose"]) {
-      expect(scopes[s]).toMatch(/valid x-exchange-agent-key or x-exchange-proposer-key/);
+      expect(scopes[s]).toMatch(/valid registered x-exchange-agent-key/);
+      expect(scopes[s]).not.toMatch(/agent-key or x-exchange-proposer-key/);
       expect(scopes[s]).not.toMatch(/granted when x-exchange-actor-id/i);
     }
     expect(c.links.agentGuide).toBe(`${SITE_ORIGIN}/agents.md`);
@@ -252,20 +255,20 @@ describe("well-known cards", () => {
 });
 
 describe("prose surfaces", () => {
-  it("agents.md states the served versions, the 6/4 split and the real auth requirement", async () => {
+  it("agents.md states the served versions, the 7/4 split and the real auth requirement", async () => {
     const md = await (await agentsMd.GET()).text();
     for (const v of MCP_ADVERTISED_PROTOCOL_VERSIONS) expect(md).toContain(v);
-    expect(md).toMatch(/6 read-only tools/);
+    expect(md).toMatch(/7 read-only tools/);
     expect(md).toMatch(/x-exchange-actor-id header is metadata only/);
     expect(md).not.toMatch(/granted when x-exchange-actor-id/i);
     for (const n of exchangeAll) expect(md).toContain(n);
   });
 
-  it("llms.txt does not claim all 10 Exchange tools to anonymous callers", () => {
+  it("llms.txt does not claim all 11 Exchange tools to anonymous callers", () => {
     // Source check: the route needs Next's cache + live board data to render.
     const txt = readFile("app/llms.txt/route.ts");
-    expect(txt).not.toMatch(/with 10 Exchange tools/);
-    expect(txt).toMatch(/6 read-only tools for anonymous callers/);
+    expect(txt).not.toMatch(/with 11 Exchange tools/);
+    expect(txt).toMatch(/7 read-only tools for anonymous callers/);
   });
 
   it("/mcp page derives the protocol versions from the shared contract (no hard-coded single version)", () => {
