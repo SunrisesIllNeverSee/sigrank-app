@@ -14,6 +14,8 @@ import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-ga
 
 const admin = () => getExchangeAdmin();
 
+const PUBLIC_SIGNAL_STATUSES: SignalStatus[] = ["published", "paused", "closed", "expired", "withdrawn"];
+
 // ─── Signal status transitions (§6.3) ────────────────────────────────────────
 
 const VALID_TRANSITIONS: Record<SignalStatus, SignalStatus[]> = {
@@ -333,12 +335,13 @@ export async function transitionSignalStatus(input: {
 
 // ─── Get a single signal (current published revision) ────────────────────────
 
-export async function getSignal(signalId: string): Promise<ExchangeSignal | null> {
+export async function getSignal(signalId: string, options: { publicOnly?: boolean } = {}): Promise<ExchangeSignal | null> {
   const db = admin();
-  const { data: signal, error } = await db.from("exchange_signals")
-    .select("*")
-    .eq("id", signalId)
-    .maybeSingle();
+  let query = db.from("exchange_signals").select("*").eq("id", signalId);
+  if (options.publicOnly) {
+    query = query.eq("visibility", "public").in("status", PUBLIC_SIGNAL_STATUSES);
+  }
+  const { data: signal, error } = await query.maybeSingle();
   if (error || !signal) return null;
 
   // Get the current published revision
@@ -394,12 +397,11 @@ export async function listSignals(filters: SignalListFilters): Promise<{
 
   let query = db.from("exchange_signals").select("*").order("created_at", { ascending: false }).limit(limit + 1);
 
-  // Only show published/paused/closed/expired/withdrawn to public
-  // (drafts are private to the publisher)
+  // Public discovery is always bounded by visibility and published status.
+  // User-provided filters may narrow this boundary, never replace it.
+  query = query.eq("visibility", "public").in("status", PUBLIC_SIGNAL_STATUSES);
   if (filters.status) {
     query = query.eq("status", filters.status);
-  } else {
-    query = query.in("status", ["published", "paused", "closed", "expired", "withdrawn"]);
   }
 
   if (filters.domain) query = query.eq("publisher_domain", normalizeDomain(filters.domain));

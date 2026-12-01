@@ -1054,7 +1054,7 @@ export async function handleListSignals(args: {
 export async function handleGetSignal(args: {
   signal_id: string;
 }): Promise<Record<string, unknown>> {
-  const signal = await getSignal(args.signal_id);
+  const signal = await getSignal(args.signal_id, { publicOnly: true });
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }

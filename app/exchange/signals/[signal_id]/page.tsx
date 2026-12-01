@@ -12,7 +12,7 @@ export async function generateMetadata({
   params: Promise<{ signal_id: string }>;
 }): Promise<Metadata> {
   const { signal_id } = await params;
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) return { title: "Signal not found" };
   return {
     title: `${signal.title} — Exchange Signal`,
@@ -27,7 +27,7 @@ export default async function SignalDetailPage({
   params: Promise<{ signal_id: string }>;
 }) {
   const { signal_id } = await params;
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) notFound();
 
   return (
