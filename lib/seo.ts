@@ -15,8 +15,7 @@ import type { Metadata } from "next";
 import { googleOnlyRobots } from "@/lib/seo/search-index-policy";
 
 /** Canonical production origin (no trailing slash).
- *  Env-configurable so the same codebase can deploy to signalaf.com or
- *  sigeconomy.com. Defaults to signalaf.com for backward compatibility. */
+ *  Env-configurable (previews, local dev). Defaults to signalaf.com. */
 export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://signalaf.com").replace(/\/$/, "");
 export const SITE_NAME = "SigRank SignalAF";
 /** Byline used for article:author on posts and reports. */
