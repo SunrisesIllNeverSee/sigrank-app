@@ -8,6 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
 
 export const revalidate = 3600;
 
@@ -72,8 +73,9 @@ export async function GET() {
       },
     ],
     mcp: {
-      endpoint: `${SITE_ORIGIN}/mcp`,
-      tools: 15,
+      endpoint: `${SITE_ORIGIN}/api/mcp`,
+      docs: `${SITE_ORIGIN}/mcp`,
+      tools: REMOTE_TOOL_COUNT,
       install: "npx sigrank",
     },
     privacy: "Token counts only. Never prompts. No personal data collected.",

@@ -1,0 +1,229 @@
+// @vitest-environment node
+/**
+ * Contract-drift guard. Every public statement about the MCP servers (registry
+ * manifests, /.well-known cards, agents.md, llms.txt, /mcp page) must match the
+ * runtime: the tool registries in code, the protocol versions the SDK serves,
+ * the transport URLs of the real routes, and the Exchange auth tiers.
+ * Extends remote-tool-count.test.ts rather than duplicating it.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { createMcpHandler, Server, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/server";
+
+vi.mock("@/lib/exchange/mcp-observability", async (orig) => ({
+  ...(await orig<typeof import("@/lib/exchange/mcp-observability")>()),
+  recordMcpCall: vi.fn(async () => {}),
+}));
+
+import { TOOLS, REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
+import { SITE_ORIGIN } from "@/lib/seo";
+import {
+  EXCHANGE_TOOL_DEFINITIONS,
+  filterExchangeToolsByScope,
+  type ExchangeScope,
+} from "@/lib/exchange/mcp-server";
+import { requiredScopeForTool } from "@/lib/exchange/mcp-tools";
+import {
+  MCP_ADVERTISED_PROTOCOL_VERSIONS,
+  MCP_LEGACY_PROTOCOL_VERSIONS,
+  MCP_STATELESS_PROTOCOL_VERSION,
+  MCP_LATEST_PROTOCOL_VERSION,
+  EXCHANGE_ANONYMOUS_TOOLS,
+  EXCHANGE_KEY_GATED_TOOLS,
+} from "@/lib/mcp/contract";
+import * as mcpCard from "@/app/.well-known/mcp.json/route";
+import * as exchangeCard from "@/app/.well-known/exchange-mcp.json/route";
+import * as agentCard from "@/app/.well-known/agent-card.json/route";
+import * as agentJson from "@/app/.well-known/agent.json/route";
+import * as apiCatalog from "@/app/.well-known/api-catalog/route";
+import * as acp from "@/app/.well-known/acp.json/route";
+import * as agentsMd from "@/app/agents.md/route";
+
+const root = resolve(__dirname, "..", "..");
+const readFile = (f: string) => readFileSync(resolve(root, f), "utf8");
+const manifest = (n: string) => JSON.parse(readFile(`mcp-registry/${n}.server.json`));
+const PUB = "io.modelcontextprotocol.registry/publisher-provided";
+const json = async (res: Response) => JSON.parse(await res.text());
+const names = (tools: { name: string }[]) => tools.map((t) => t.name);
+
+// Runtime truth ------------------------------------------------------------
+const SIGRANK_TOOLS = names(TOOLS as unknown as { name: string }[]);
+const exchangeAnonymous = names(filterExchangeToolsByScope(new Set<ExchangeScope>(["exchange:read"])));
+const exchangeAll = names(EXCHANGE_TOOL_DEFINITIONS as unknown as { name: string }[]);
+const exchangeKeyGated = exchangeAll.filter((n) => requiredScopeForTool(n) !== null);
+
+describe("shared contract constants equal runtime", () => {
+  it("Exchange anonymous/key-gated tool constants equal the Exchange registry and scope map", () => {
+    expect([...EXCHANGE_ANONYMOUS_TOOLS]).toEqual(exchangeAnonymous);
+    expect([...EXCHANGE_KEY_GATED_TOOLS].sort()).toEqual([...exchangeKeyGated].sort());
+    expect(exchangeAnonymous.length + exchangeKeyGated.length).toBe(exchangeAll.length);
+    expect(exchangeAnonymous).toHaveLength(6);
+  });
+
+  it("every legacy version we advertise is accepted by the SDK that serves all three routes", () => {
+    for (const v of MCP_LEGACY_PROTOCOL_VERSIONS) expect(SUPPORTED_PROTOCOL_VERSIONS).toContain(v);
+  });
+
+  it("the stateless version we advertise is what the SDK server/discover reports", async () => {
+    const handler = createMcpHandler(() => new Server({ name: "drift", version: "0" }, { capabilities: { tools: {} } }));
+    const res = await handler.fetch(
+      new Request("https://signalaf.com/x", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": MCP_STATELESS_PROTOCOL_VERSION, "mcp-method": "server/discover" },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "server/discover",
+          params: { _meta: { "io.modelcontextprotocol/protocolVersion": MCP_STATELESS_PROTOCOL_VERSION, "io.modelcontextprotocol/clientCapabilities": {} } },
+        }),
+      }),
+    );
+    const body = await json(res);
+    expect(body.result.supportedVersions).toContain(MCP_STATELESS_PROTOCOL_VERSION);
+  });
+
+  it("advertised list = stateless + legacy, newest first, latest = stateless", () => {
+    expect([...MCP_ADVERTISED_PROTOCOL_VERSIONS]).toEqual([MCP_STATELESS_PROTOCOL_VERSION, ...MCP_LEGACY_PROTOCOL_VERSIONS]);
+    expect(MCP_LATEST_PROTOCOL_VERSION).toBe(MCP_ADVERTISED_PROTOCOL_VERSIONS[0]);
+  });
+
+  it("all three routes are mounted on the SDK handler (so the shared versions apply)", () => {
+    for (const f of ["app/api/mcp/route.ts", "app/api/exchange/mcp/route.ts", "app/api/plugins/sigrank/mcp/route.ts"]) {
+      expect(readFile(f), f).toContain("createMcpHandler");
+    }
+  });
+});
+
+describe("registry manifests", () => {
+  const sig = manifest("sigrank");
+  const exc = manifest("contribution-exchange");
+
+  it("remote URLs are the real routes and the routes exist", () => {
+    expect(sig.remotes).toEqual([{ type: "streamable-http", url: `${SITE_ORIGIN}/api/mcp` }]);
+    expect(exc.remotes).toEqual([{ type: "streamable-http", url: `${SITE_ORIGIN}/api/exchange/mcp` }]);
+    expect(existsSync(resolve(root, "app/api/mcp/route.ts"))).toBe(true);
+    expect(existsSync(resolve(root, "app/api/exchange/mcp/route.ts"))).toBe(true);
+  });
+
+  it("advertised protocol versions equal the shared list (no stale '2025-06-18 only')", () => {
+    for (const m of [sig, exc]) expect(m._meta[PUB].protocol_versions).toEqual([...MCP_ADVERTISED_PROTOCOL_VERSIONS]);
+  });
+
+  it("sigrank: tools and count equal the tool registry", () => {
+    expect(sig._meta[PUB].tools).toEqual(SIGRANK_TOOLS);
+    expect(sig._meta[PUB].tool_count).toBe(REMOTE_TOOL_COUNT);
+  });
+
+  it("exchange: tools/count = the anonymous (6) list; authenticated-only tools listed separately", () => {
+    const p = exc._meta[PUB];
+    expect(p.tools).toEqual(exchangeAnonymous);
+    expect(p.tool_count).toBe(exchangeAnonymous.length);
+    expect([...p.authenticated_only_tools].sort()).toEqual([...exchangeKeyGated].sort());
+    expect(p.authenticated_tool_count).toBe(exchangeAll.length);
+    expect(p.authentication.required).toBe(false);
+  });
+
+  it("exchange auth wording: key headers grant scopes, actor-id grants nothing", () => {
+    const auth = exc._meta[PUB].authentication;
+    expect(auth.key_headers).toEqual(["x-exchange-agent-key", "x-exchange-proposer-key"]);
+    expect(auth.metadata_only_headers).toEqual(["x-exchange-actor-id"]);
+    for (const scope of ["exchange:attempt", "exchange:propose"]) {
+      expect(auth.scopes[scope], scope).toMatch(/valid agent or proposer key/i);
+      expect(auth.scopes[scope], scope).not.toMatch(/granted when x-exchange-actor-id/i);
+    }
+    expect(JSON.stringify(exc)).not.toMatch(/Granted when x-exchange-actor-id/);
+  });
+
+  it("server_card URLs point at implemented well-known routes", () => {
+    expect(sig._meta[PUB].server_card).toBe(`${SITE_ORIGIN}/.well-known/mcp.json`);
+    expect(exc._meta[PUB].server_card).toBe(`${SITE_ORIGIN}/.well-known/exchange-mcp.json`);
+    expect(existsSync(resolve(root, "app/.well-known/mcp.json/route.ts"))).toBe(true);
+    expect(existsSync(resolve(root, "app/.well-known/exchange-mcp.json/route.ts"))).toBe(true);
+  });
+});
+
+describe("well-known cards", () => {
+  it("mcp.json: versions, transport URL, tools equal runtime", async () => {
+    const c = await json(await mcpCard.GET());
+    expect(c.protocolVersion).toBe(MCP_LATEST_PROTOCOL_VERSION);
+    expect(c.supportedProtocolVersions).toEqual([...MCP_ADVERTISED_PROTOCOL_VERSIONS]);
+    expect(c.transports.find((t: { type: string }) => t.type === "streamable-http").endpoint).toBe(`${SITE_ORIGIN}/api/mcp`);
+    expect(c.tools).toEqual(SIGRANK_TOOLS);
+    expect(c.authentication.required).toBe(false);
+  });
+
+  it("exchange-mcp.json: versions, transport, tiers, counts and scope wording equal runtime", async () => {
+    const c = await json(await exchangeCard.GET());
+    expect(c.protocolVersion).toBe(MCP_LATEST_PROTOCOL_VERSION);
+    expect(c.supportedProtocolVersions).toEqual([...MCP_ADVERTISED_PROTOCOL_VERSIONS]);
+    expect(c.transports).toEqual([{ type: "streamable-http", endpoint: `${SITE_ORIGIN}/api/exchange/mcp` }]);
+    expect([...c.tools].sort()).toEqual([...exchangeAll].sort());
+    expect(c.anonymousTools).toEqual(exchangeAnonymous);
+    expect([...c.keyGatedTools].sort()).toEqual([...exchangeKeyGated].sort());
+    expect(c.toolBehavior.readOnly).toEqual(exchangeAnonymous);
+    expect([...c.toolBehavior.mutation].sort()).toEqual([...exchangeKeyGated].sort());
+    expect(c.toolCounts).toEqual({ anonymous: exchangeAnonymous.length, authenticated: exchangeAll.length });
+    expect(c.authentication.required).toBe(false);
+    expect(c.authentication.keyHeaders).toEqual(["x-exchange-agent-key", "x-exchange-proposer-key"]);
+    expect(c.authentication.metadataOnlyHeaders).toEqual(["x-exchange-actor-id"]);
+    const scopes = Object.fromEntries(c.authentication.scopes.map((s: { name: string; description: string }) => [s.name, s.description]));
+    for (const s of ["exchange:attempt", "exchange:propose"]) {
+      expect(scopes[s]).toMatch(/valid x-exchange-agent-key or x-exchange-proposer-key/);
+      expect(scopes[s]).not.toMatch(/granted when x-exchange-actor-id/i);
+    }
+    expect(c.links.agentGuide).toBe(`${SITE_ORIGIN}/agents.md`);
+  });
+
+  it("agent-card.json: MCP interface URL and version match the runtime", async () => {
+    const c = await json(await agentCard.GET());
+    const mcp = c.supportedInterfaces.find((i: { protocolBinding: string }) => i.protocolBinding === "MCP");
+    expect(mcp.url).toBe(`${SITE_ORIGIN}/api/mcp`);
+    expect(mcp.protocolVersion).toBe(MCP_LATEST_PROTOCOL_VERSION);
+  });
+
+  it("agent.json and api-catalog: endpoint is the transport route; tool count is the registry length", async () => {
+    const a = await json(await agentJson.GET());
+    expect(a.mcp.endpoint).toBe(`${SITE_ORIGIN}/api/mcp`);
+    expect(a.mcp.tools).toBe(REMOTE_TOOL_COUNT);
+    const cat = await json(await apiCatalog.GET());
+    expect(cat.mcp.endpoint).toBe(`${SITE_ORIGIN}/api/mcp`);
+    expect(cat.mcp.tools).toBe(REMOTE_TOOL_COUNT);
+  });
+
+  it("acp.json: MCP endpoint is the transport route and the count is derived", async () => {
+    const raw = await (await acp.GET()).text();
+    const c = JSON.parse(raw);
+    const svc = c.capabilities.services.find((s: { id: string }) => s.id === "mcp-tools");
+    expect(svc.endpoint).toBe(`${SITE_ORIGIN}/api/mcp`);
+    expect(svc.description).toContain(`${REMOTE_TOOL_COUNT} MCP tools`);
+  });
+});
+
+describe("prose surfaces", () => {
+  it("agents.md states the served versions, the 6/4 split and the real auth requirement", async () => {
+    const md = await (await agentsMd.GET()).text();
+    for (const v of MCP_ADVERTISED_PROTOCOL_VERSIONS) expect(md).toContain(v);
+    expect(md).toMatch(/6 read-only tools/);
+    expect(md).toMatch(/x-exchange-actor-id header is metadata only/);
+    expect(md).not.toMatch(/granted when x-exchange-actor-id/i);
+    for (const n of exchangeAll) expect(md).toContain(n);
+  });
+
+  it("llms.txt does not claim all 10 Exchange tools to anonymous callers", () => {
+    // Source check: the route needs Next's cache + live board data to render.
+    const txt = readFile("app/llms.txt/route.ts");
+    expect(txt).not.toMatch(/with 10 Exchange tools/);
+    expect(txt).toMatch(/6 read-only tools for anonymous callers/);
+  });
+
+  it("/mcp page derives the protocol versions from the shared contract (no hard-coded single version)", () => {
+    const src = readFile("app/mcp/page.tsx");
+    expect(src).toContain("MCP_PROTOCOL_VERSIONS_TEXT");
+    expect(src).not.toMatch(/Protocol 2025-06-18/);
+  });
+
+  it("no source file reintroduces an actor-id-grants-scope claim", () => {
+    for (const f of ["app/agents.md/route.ts", "app/.well-known/exchange-mcp.json/route.ts", "mcp-registry/contribution-exchange.server.json", "app/llms.txt/route.ts"]) {
+      expect(readFile(f), f).not.toMatch(/granted when x-exchange-actor-id/i);
+    }
+  });
+});

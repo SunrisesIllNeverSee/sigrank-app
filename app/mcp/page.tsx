@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
+import { MCP_PROTOCOL_VERSIONS_TEXT } from "@/lib/mcp/contract";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqPage } from "@/lib/jsonld";
 
@@ -271,7 +272,7 @@ export default function MCPPage() {
             https://signalaf.com/api/mcp
           </code>
           <p className="mt-2 font-sans text-xs text-text-muted">
-            Streamable HTTP transport. Protocol 2025-06-18. No auth required.
+            Streamable HTTP transport. Protocol versions {MCP_PROTOCOL_VERSIONS_TEXT} (stateless 2026-07-28 and legacy handshake). No auth required.
             Discovery card at{" "}
             <code className="font-mono text-text-secondary">
               /.well-known/mcp.json
