@@ -264,11 +264,12 @@ const nextConfig: NextConfig = {
       { source: "/ai-user-leaderboard", destination: "/board/all", permanent: true },
       { source: "/board", destination: "/board/all", permanent: true },
       { source: "/vercel/import", destination: "/vercel", permanent: true },
-      // Duplicate 200s -> one canonical URL. skipTrailingSlashRedirect is on for
-      // the PostHog /ingest proxy, so slash variants are folded explicitly.
-      { source: "/dashboards/index.html", destination: "/dashboards", permanent: true },
-      { source: "/dashboards/", destination: "/dashboards", permanent: true },
-      { source: "/tools/yield-calculator/", destination: "/tools/yield-calculator", permanent: true },
+      // Not redirected on purpose (review 2026-12-01): /dashboards/index.html, /dashboards/ and
+      // /tools/yield-calculator/ all return 200 in production and carry a self canonical to
+      // the slashless URL. /dashboards is served by the static public/dashboards/index.html
+      // directory index (no rewrite), so a redirect from /dashboards/index.html could interact
+      // with that serving, and skipTrailingSlashRedirect makes a "/x/" -> "/x" source loop-prone.
+      // The canonical does the folding.
     ];
   },
 };

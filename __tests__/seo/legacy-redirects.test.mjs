@@ -25,10 +25,11 @@ const NEW = {
   "/ai-user-leaderboard": "/board/all",
   "/board": "/board/all",
   "/vercel/import": "/vercel",
-  "/dashboards/index.html": "/dashboards",
-  "/dashboards/": "/dashboards",
-  "/tools/yield-calculator/": "/tools/yield-calculator",
 };
+
+// Duplicate-200 URLs folded by canonical only: a redirect here can loop with the static
+// directory index (/dashboards) or Next's trailing-slash handling.
+const CANONICAL_ONLY = ["/dashboards/index.html", "/dashboards/", "/tools/yield-calculator/"];
 
 // Paths deliberately left 404 (no same-intent replacement, or owner removal).
 const LEFT_404 = ["/operators", "/marketplace", "/sandbox", "/account/subscription",
@@ -68,13 +69,19 @@ test("paths without a clear replacement are not redirected", () => {
   for (const p of LEFT_404) assert.equal(r[p], undefined, p);
 });
 
+test("duplicate-200 URLs are not redirected and no redirect source ends in a slash", () => {
+  const r = redirects();
+  for (const p of CANONICAL_ONLY) assert.equal(r[p], undefined, p);
+  for (const from of Object.keys(r)) assert.ok(from === "/" || !from.endsWith("/"), `${from} ends in /`);
+});
+
 test("no redirect destination is itself a redirect or a missing route", () => {
   const r = redirects();
   for (const [from, { destination }] of Object.entries(r)) {
     const dest = destination.split("#")[0].split("?")[0];
     const norm = dest.replace(/\/+$/, "") || "/";
     assert.equal(r[dest] === undefined && r[norm] === undefined, true, `${from} -> ${destination} chains`);
-    assert.equal(routeExists(dest) || dest === "/dashboards", true, `${from} -> ${destination} has no route`);
+    assert.equal(routeExists(dest), true, `${from} -> ${destination} has no route`);
   }
 });
 
