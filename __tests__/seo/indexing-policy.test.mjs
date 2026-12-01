@@ -361,7 +361,9 @@ test("indexnow endpoint requires bearer auth and has no anonymous path", async (
 test("indexnow endpoint cannot accept a request-supplied key override", async () => {
   const src = await source("app/api/indexnow/route.ts");
   assert.doesNotMatch(src, /body\.key/);
-  assert.match(src, /key:\s*INDEXNOW_KEY/);
+  // The payload (always the served key) is built in lib/indexnow.
+  const lib = await source("lib/indexnow/index.ts");
+  assert.match(lib, /key:\s*INDEXNOW_KEY/);
 });
 
 test("indexnow endpoint rejects URLs outside SITE_ORIGIN", async () => {

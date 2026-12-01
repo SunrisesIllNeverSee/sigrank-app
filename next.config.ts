@@ -254,6 +254,21 @@ const nextConfig: NextConfig = {
       { source: "/wiki/metrics/context-activity-ratio", destination: "/metrics#context-activity-ratio", permanent: true },
       { source: "/wiki/metrics/active-output-share", destination: "/metrics#active-output-share", permanent: true },
       { source: "/wiki/metrics/scale-v", destination: "/metrics#scale-v", permanent: true },
+      // 2026-12 recovery (R-14 / TECH-07): legacy paths that 404ed although a page
+      // with the same intent exists. Only clear same-intent targets are listed;
+      // /operators (owner removed it on purpose), /marketplace, /sandbox,
+      // /account/subscription, the retired blog post and the /wiki/{ct,tests,
+      // measurement,validation,governance} section paths stay 404 (no matching
+      // replacement page). See __tests__/seo/legacy-redirects.test.mjs.
+      { source: "/ai-operator", destination: "/ai-operator-scoring", permanent: true },
+      { source: "/ai-user-leaderboard", destination: "/board/all", permanent: true },
+      { source: "/board", destination: "/board/all", permanent: true },
+      { source: "/vercel/import", destination: "/vercel", permanent: true },
+      // Duplicate 200s -> one canonical URL. skipTrailingSlashRedirect is on for
+      // the PostHog /ingest proxy, so slash variants are folded explicitly.
+      { source: "/dashboards/index.html", destination: "/dashboards", permanent: true },
+      { source: "/dashboards/", destination: "/dashboards", permanent: true },
+      { source: "/tools/yield-calculator/", destination: "/tools/yield-calculator", permanent: true },
     ];
   },
 };

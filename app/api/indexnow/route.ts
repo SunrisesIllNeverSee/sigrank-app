@@ -36,14 +36,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { getIndexableOperatorRows } from "@/lib/board";
+import { BOARD_WINDOWS } from "@/lib/board/windows";
+import {
+  buildIntendedUrlSet,
+  submitIndexNow,
+} from "@/lib/indexnow";
 
 export const dynamic = "force-dynamic";
 
-// The IndexNow key — must match the file served at /indexnow-key.txt.
-// Public by design; rotate by changing here AND the key file together.
-const INDEXNOW_KEY =
-  "a3f7b2c9e1d4f6a8b0c2e4d6f8a0b2c4e6d8f0a2b4c6d8e0f2a4b6c8d0e2f4a6";
-
+// Per-call cap (lib/indexnow also enforces a per-run cap and a per-day budget).
 const MAX_URLS = 100;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS_PER_WINDOW = 6;
@@ -136,34 +138,38 @@ export async function POST(req: NextRequest) {
   recentCalls.push(now);
 
   try {
-    const payload = {
-      host: new URL(SITE_ORIGIN).host,
-      key: INDEXNOW_KEY,
-      keyLocation: `${SITE_ORIGIN}/indexnow-key.txt`,
-      urlList: urls,
-    };
-
-    const res = await fetch("https://api.indexnow.org/IndexNow", {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify(payload),
-    });
-
-    const ok = res.ok || res.status === 200 || res.status === 202;
+    // Intended-index set = sitemap membership (promoted static routes, board
+    // windows, search-indexable claimed profiles). Same data layer as sitemap.ts;
+    // a data failure degrades to the static set, never to "allow everything".
+    let rows: Awaited<ReturnType<typeof getIndexableOperatorRows>> = [];
+    try {
+      rows = await getIndexableOperatorRows();
+    } catch {
+      /* static set only */
+    }
+    const intended = buildIntendedUrlSet(
+      SITE_ORIGIN,
+      BOARD_WINDOWS.map((w) => w.slug),
+      rows,
+    );
+    // Dry-run unless INDEXNOW_ENABLED=true: nothing is sent by default.
+    const result = await submitIndexNow(urls, { origin: SITE_ORIGIN, intended });
     console.log(
-      `[indexnow] submitted ${urls.length} URL(s) → ${res.status} (${ok ? "ok" : "rejected by IndexNow"})`,
+      `[indexnow] ${result.mode}: ${result.urls.length} URL(s), ${result.rejected.length} rejected, status ${result.status ?? "n/a"}`,
     );
 
     return NextResponse.json(
       {
-        status: res.status,
-        ok,
-        submitted: urls.length,
-        deduped: raw.length - unique.length,
+        mode: result.mode,
+        networkCall: result.networkCall,
+        status: result.status ?? null,
+        ok: result.ok ?? null,
+        submitted: result.networkCall ? result.urls.length : 0,
+        wouldSubmit: result.urls,
+        rejected: result.rejected,
+        deduped: raw.length - unique.length + result.deduped,
         // Caller-visible so a >MAX_URLS batch can't silently drop URLs.
-        // Both are computed on the post-dedupe unique count — raw-input
-        // size alone would over-report when duplicates push past the cap.
-        dropped: unique.length - urls.length,
+        dropped: unique.length - urls.length + result.overRunCap + result.overDayCap,
         truncated: unique.length > MAX_URLS,
       },
       { status: 200, headers: { "Cache-Control": "no-store" } },

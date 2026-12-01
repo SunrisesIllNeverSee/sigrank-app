@@ -424,8 +424,8 @@ test("wiki evidence text is carried onto the redirect targets as visible referen
   ]) assert.ok(hub.includes(ph), `hub missing "${ph}"`);
 });
 
-test("hard constraints: /user profiles, home title and crawl delay are untouched", () => {
+test("hard constraints: /user profiles stay indexable; no global Crawl-delay", () => {
   assert.equal(isGoogleOnlyNoindex("/user/anyone"), false);
   const robots = read("app/robots.ts");
-  assert.match(robots, /crawlDelay:\s*10/);
+  assert.doesNotMatch(robots, /crawlDelay\s*:/);
 });

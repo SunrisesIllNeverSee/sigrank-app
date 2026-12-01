@@ -113,9 +113,11 @@ export default function robots(): MetadataRoute.Robots {
         // agents (spec §11.4). The more specific Allow rule wins over the
         // broader Disallow: /api/ rule per RFC 9309.
         disallow: ["/api/", "/auth/", "/internal/"],
-        // Throttle aggressive crawlers — 10s between requests prevents edge-request
-        // spikes (2026-07-24: Googlebot crawl caused 16K requests/hour).
-        crawlDelay: 10,
+        // No Crawl-delay (2026-12 recovery, TECH robots): Google ignores it, and
+        // Bing (the only major engine that honours it) was held to 6 pages/min
+        // against a ~1,700-URL surface while the named AI groups ran unthrottled.
+        // Indexable templates are ISR/edge-cached (see docs in the recovery
+        // evidence note), the dynamic routes are Disallowed (/api/) or noindex.
       },
     ],
     sitemap: `${SITE_ORIGIN}/sitemap.xml`,
