@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           <div className="mod">
             <div className="mini-h"><span className="sq" />PRIVACY</div>
             <div className="ws-kv">
-              <div className="row"><span className="k">updated</span><span className="v">2026-11-20</span></div>
+              <div className="row"><span className="k">updated</span><span className="v">2026-12-01</span></div>
               <div className="row"><span className="k">collected</span><span className="v acc">token counts</span></div>
               <div className="row"><span className="k">never</span><span className="v">prompts · code</span></div>
             </div>
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="font-mono text-[11px] text-text-dim">
-          Last updated 2026-11-20
+          Last updated 2026-12-01
         </p>
       </header>
 
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="text-text-primary">Account identity</span> —
-              when you sign in with GitHub, X, or an email magic link, we
+              when you sign in with GitHub, X, LinkedIn, or an email magic link, we
               receive an identifier and email from that provider to create
               your account.
             </li>
@@ -190,21 +190,71 @@ export default function PrivacyPage() {
             Service providers
           </h2>
           <p>
-            We use Supabase (authentication, database, and avatar storage),
-            Vercel (hosting), Resend (support email delivery), Plugins Radar
-            (Analyst connector usage analytics, when enabled), your chosen
-            sign-in provider (GitHub, X, or email), and — only if you choose
-            to support the build — Stripe for payments. Stripe handles card
-            data directly; we never see or store it.
+            We use the following service providers to run SigRank. Each
+            receives only the data needed for the purpose listed.
           </p>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            <li>
+              <span className="text-text-primary">Supabase</span> — sign-in (including the email magic link), the database that holds your account, profile, token telemetry and scores, and avatar image storage. It also holds request counters used for rate limiting.
+            </li>
+            <li>
+              <span className="text-text-primary">Vercel</span> — hosting. Vercel Web Analytics and Speed Insights receive page views and page-performance measurements, and a few click events on our Vercel integration pages.
+            </li>
+            <li>
+              <span className="text-text-primary">PostHog</span> — product analytics. In your browser it receives page views with the page URL and any UTM campaign parameters, page-leave events, web vitals, unhandled error reports and named interaction events (such as opening a board or sharing a profile). Once you sign in, these events are tied to your codename. Browser events go through our own <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">/ingest</code> path. If session replay is enabled in our PostHog project, our configuration masks all text and all input values, and the token paste field is excluded. Our servers also send PostHog server-side events keyed to your codename (for example when a device enrolls or a snapshot is submitted), automated-crawler visit counts, and anonymous Analyst connector usage events keyed to a hash of the connector session ID.
+            </li>
+            <li>
+              <span className="text-text-primary">Google Analytics</span> — web analytics through Google Analytics 4 (gtag.js), loaded on every page. It receives page views and visit information as described in Google&rsquo;s documentation.
+            </li>
+            <li>
+              <span className="text-text-primary">Plugins Radar</span> — Analyst connector usage analytics, when enabled, as described above.
+            </li>
+            <li>
+              <span className="text-text-primary">Resend</span> — email delivery for the contact form (your name, email address and message), account-removal requests, plugin beta reports, and internal alerts about flagged or rejected submissions (codename, platform, board window and reason).
+            </li>
+            <li>
+              <span className="text-text-primary">Upstash</span> — Redis counters for rate limiting, held for a short time. They can be keyed to a request IP address.
+            </li>
+            <li>
+              <span className="text-text-primary">Cloudflare Workers</span> — searches sent to our search endpoint are forwarded to our own search worker running on Cloudflare.
+            </li>
+            <li>
+              <span className="text-text-primary">AgentMail</span> — when enabled, notification email for Contribution Exchange agents (submission receipts, verification results, proposal status). The inbox is keyed to a shortened hash of the agent key, not the key itself.
+            </li>
+            <li>
+              <span className="text-text-primary">Stripe</span> — payments, only if you choose to support the build, plus the billing portal and subscription management. Stripe handles card data directly; we never see or store it.
+            </li>
+            <li>
+              <span className="text-text-primary">GitHub, X, LinkedIn</span> — sign-in providers you may choose. We receive an identifier and email from the one you use to create your account.
+            </li>
+          </ul>
         </section>
 
         <section className="flex flex-col gap-1.5">
           <h2 className="font-semibold text-text-primary">Cookies</h2>
           <p>
-            We use a single authentication cookie to keep you signed in. We do
-            not use advertising or third-party tracking cookies.
+            We use these cookies and browser storage:
           </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            <li>
+              <span className="text-text-primary">Authentication cookie</span>{" "}
+              — keeps you signed in (set by Supabase).
+            </li>
+            <li>
+              <span className="text-text-primary">Vercel integration cookie</span>{" "}
+              — set only if you install the Vercel integration; stores the
+              installation ID.
+            </li>
+            <li>
+              <span className="text-text-primary">PostHog</span> — an
+              analytics identifier stored in local storage and a cookie.
+            </li>
+            <li>
+              <span className="text-text-primary">Google Analytics</span> —
+              analytics cookies set by gtag.js.
+            </li>
+          </ul>
+          <p>We do not use advertising cookies.</p>
         </section>
 
         <section className="flex flex-col gap-1.5">
