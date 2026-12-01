@@ -98,3 +98,30 @@ describe("probeLive request shapes (mock fetch)", () => {
     expect(r.error).toMatch(/boom/);
   });
 });
+
+describe("publish workflow guards (static check of .github/workflows/mcp-registry-publish.yml)", () => {
+  const wf = readFileSync(resolve(__dirname, "..", "..", ".github/workflows/mcp-registry-publish.yml"), "utf8");
+  const step = (name: string) => {
+    const i = wf.indexOf(`- name: ${name}`);
+    expect(i, `step "${name}" exists`).toBeGreaterThan(-1);
+    const next = wf.indexOf("\n      - name:", i + 1);
+    return wf.slice(i, next === -1 ? undefined : next);
+  };
+  it("login and publish run only for a real publish from refs/heads/main", () => {
+    for (const n of ["Log in with the signalaf.com domain key", "Publish"]) {
+      expect(step(n)).toMatch(/if: \$\{\{ !inputs\.dry_run && github\.ref == 'refs\/heads\/main' \}\}/);
+    }
+  });
+  it("a real publish from a non-main ref, or without production_verified, fails the job", () => {
+    expect(step("Refuse real publish from a non-main ref")).toMatch(/github\.ref != 'refs\/heads\/main'[\s\S]*exit 1/);
+    expect(step("Refuse real publish without production_verified")).toMatch(/!inputs\.production_verified[\s\S]*exit 1/);
+  });
+  it("the live gate cannot fail soft on a real publish, and a dry-run failure is annotated", () => {
+    expect(step("Live production gate (tools/list per protocol era vs manifest)")).toMatch(/continue-on-error: \$\{\{ inputs\.dry_run \}\}/);
+    expect(step("Live production gate (tools/list per protocol era vs manifest)")).toMatch(/id: gate/);
+    const warn = step("Report dry-run gate failure");
+    expect(warn).toMatch(/inputs\.dry_run && steps\.gate\.outcome == 'failure'/);
+    expect(warn).toMatch(/::warning/);
+    expect(warn).toMatch(/GITHUB_STEP_SUMMARY/);
+  });
+});
