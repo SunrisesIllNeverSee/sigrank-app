@@ -68,7 +68,10 @@ test("SigRank MCP route does NOT include Exchange tool definitions", async () =>
 });
 
 test("Exchange MCP route includes all expected Exchange tools in dispatch", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  // Handlers live in the SDK adapter the route mounts (createMcpHandler).
+  const routeSrc = await source("app/api/exchange/mcp/route.ts");
+  assert.match(routeSrc, /createExchangeServer/);
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   // The route imports from mcp-server which has the definitions
   assert.match(route, /filterExchangeToolsByScope/);
   assert.match(route, /dispatchExchangeTool/);
@@ -147,13 +150,13 @@ test("Exchange MCP server module dispatches all Exchange tools", async () => {
 });
 
 test("Exchange MCP route implements scope-based filtering", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /resolveScopes/);
   assert.match(route, /filterExchangeToolsByScope/);
 });
 
 test("Exchange MCP route enforces scopes at tools/call time", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /enforceScopeForCall/);
 });
 
@@ -875,12 +878,12 @@ test("R2-Fix 5b: enforceScopeForCall returns error when scope is missing", async
 });
 
 test("R2-Fix 5c: Exchange MCP route enforces scopes at tools/call time", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /enforceScopeForCall/,
     "Exchange MCP route must import and call enforceScopeForCall");
   // The enforcement must be in the tools/call handler, before the dispatch
-  const callHandlerStart = route.indexOf('method === "tools/call"');
-  const callHandlerEnd = route.indexOf("return jsonRpc(id, result);", callHandlerStart);
+  const callHandlerStart = route.indexOf('setRequestHandler("tools/call"');
+  const callHandlerEnd = route.indexOf("return result as never;", callHandlerStart);
   const callSection = route.slice(callHandlerStart, callHandlerEnd);
   assert.match(callSection, /enforceScopeForCall/,
     "enforceScopeForCall must be called in the tools/call handler");

@@ -8,7 +8,9 @@
  *
  * Server identity: contribution-exchange
  * Tool catalog: 10 Exchange tools (6 read-only + 4 mutation)
- * Transport: Streamable HTTP (POST-based JSON-RPC)
+ * Transport: Streamable HTTP (POST-based JSON-RPC), protocol negotiation and
+ * lifecycle (legacy 2025-era sessions AND stateless 2026-07-28) owned by the
+ * SDK's createMcpHandler. Exchange surface: lib/exchange/mcp-sdk-server.ts.
  *
  * Invariants:
  * - No tool creates a Commitment, authorization, or settlement
@@ -18,46 +20,51 @@
  */
 
 import type { NextRequest } from "next/server";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { requestHost } from "@/lib/infra/request-host";
-import {
-  PROTOCOL_VERSION,
-  SUPPORTED_VERSIONS,
-  jsonRpc,
-  rpcError,
-  allowedOrigin,
-  negotiateProtocolVersion,
-  type RpcRequest,
-} from "@/lib/mcp/protocol";
-import {
-  EXCHANGE_SERVER_INFO,
-  EXCHANGE_INSTRUCTIONS,
-  filterExchangeToolsByScope,
-  dispatchExchangeTool,
-  isExchangeTool,
-  resolveScopes,
-  enforceScopeForCall,
-} from "@/lib/exchange/mcp-server";
-import {
-  recordMcpCall,
-  hashIp,
-  deriveAgentIdentity,
-  deriveAuthTier,
-  type McpTransport,
-  type McpOperation,
-} from "@/lib/exchange/mcp-observability";
-import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
+import { rpcError, allowedOrigin, type RpcRequest } from "@/lib/mcp/protocol";
+import { recordMcpCall, hashIp } from "@/lib/exchange/mcp-observability";
+import { createExchangeServer, type ExchangeObservability } from "@/lib/exchange/mcp-sdk-server";
 
 export const dynamic = "force-dynamic";
 
-function getClientInfo(req: NextRequest): { name?: string; version?: string } {
-  const name = req.headers.get("mcp-client-name") ?? undefined;
-  const version = req.headers.get("mcp-client-version") ?? undefined;
-  return { name, version };
+/** JSON-RPC error code of an SDK response (plain JSON or a single SSE data frame). */
+async function rpcErrorCodeOf(res: Response): Promise<{ code?: number; message?: string }> {
+  try {
+    let text = await res.clone().text();
+    const frame = text.match(/^data:\s*(.+)$/m);
+    if (frame) text = frame[1];
+    const parsed = JSON.parse(text) as { error?: { code?: unknown; message?: unknown } };
+    return {
+      code: typeof parsed.error?.code === "number" ? parsed.error.code : undefined,
+      message: typeof parsed.error?.message === "string" ? parsed.error.message : undefined,
+    };
+  } catch {
+    return {};
+  }
 }
 
-function getRequestId(req: NextRequest): string {
-  return req.headers.get("x-request-id") ?? crypto.randomUUID();
-}
+// createMcpHandler: modern (2026-07-28 stateless) + legacy (2025-era) traffic.
+// The factory runs per request; request context rides on stamped headers.
+const mcpHandler = createMcpHandler(({ requestInfo }) => {
+  const req = requestInfo as unknown as NextRequest;
+  const h = req.headers;
+  const obs: ExchangeObservability = {
+    request_id: h.get("x-request-id") ?? crypto.randomUUID(),
+    ip_hash: hashIp(h.get("x-forwarded-for")?.split(",")[0]?.trim()),
+    client_name: h.get("mcp-client-name") ?? undefined,
+    client_version: h.get("mcp-client-version") ?? undefined,
+    user_agent: h.get("user-agent") ?? undefined,
+    protocol_version: h.get("mcp-protocol-version") ?? undefined,
+    host: requestHost(req),
+    start_time: Number(h.get("x-mcp-start-time")) || Date.now(),
+  };
+  return createExchangeServer(req, obs);
+}, {
+  // Exchange tools emit no mid-call notifications; keep the plain-JSON
+  // response body the pre-SDK route always returned.
+  responseMode: "json",
+});
 
 export async function POST(req: NextRequest) {
   if (!allowedOrigin(req)) {
@@ -65,52 +72,43 @@ export async function POST(req: NextRequest) {
   }
 
   const startTime = Date.now();
-  const requestId = getRequestId(req);
-  const clientInfo = getClientInfo(req);
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
+  const clientName = req.headers.get("mcp-client-name") ?? undefined;
+  const clientVersion = req.headers.get("mcp-client-version") ?? undefined;
   const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
-  const transport: McpTransport = "remote_mcp";
   const host = requestHost(req);
   const requestTelemetry = {
     user_agent: req.headers.get("user-agent") ?? undefined,
     protocol_version: req.headers.get("mcp-protocol-version") ?? undefined,
   };
-
-  let message: RpcRequest;
-  try {
-    message = (await req.json()) as RpcRequest;
-  } catch {
-    await recordMcpCall({
+  const record = (fields: Omit<Parameters<typeof recordMcpCall>[0], "request_id" | "server_id" | "transport" | "ip_hash" | "client_name" | "client_version" | "host" | "duration_ms">) =>
+    recordMcpCall({
       ...requestTelemetry,
       request_id: requestId,
       server_id: "contribution-exchange",
-      transport,
-      operation: "invalid_request",
-      result: "invalid_request",
-      error_code: "parse_error",
+      transport: "remote_mcp",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
+      client_name: clientName,
+      client_version: clientVersion,
       host,
+      ...fields,
     });
+
+  // The body is read once here (envelope checks + lifecycle telemetry) and
+  // handed to the SDK unchanged.
+  let rawBody: string;
+  let message: RpcRequest;
+  try {
+    rawBody = await req.text();
+    message = JSON.parse(rawBody) as RpcRequest;
+  } catch {
+    await record({ operation: "invalid_request", result: "invalid_request", error_code: "parse_error" });
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
   if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "contribution-exchange",
-      transport,
-      operation: "invalid_request",
-      result: "invalid_request",
-      error_code: "invalid_request",
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
-      host,
-    });
+    await record({ operation: "invalid_request", result: "invalid_request", error_code: "invalid_request" });
     return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
@@ -118,187 +116,67 @@ export async function POST(req: NextRequest) {
   const method = message.method;
 
   if (method === "initialize") {
-    const negotiated = negotiateProtocolVersion(message.params?.protocolVersion);
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "contribution-exchange",
-      transport,
+    // Recorded even for an unsupported requested version: the SDK negotiates
+    // (a legacy initialize with an unknown version is answered with the
+    // server's latest, per the 2025 lifecycle) and clients retry or disconnect.
+    await record({
       operation: "initialize",
-      protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
+      protocol_version: (message.params?.protocolVersion as string | undefined) ?? requestTelemetry.protocol_version,
       result: "success",
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
-      host,
-    });
-    return jsonRpc(id, {
-      protocolVersion: negotiated,
-      capabilities: { tools: {} },
-      serverInfo: EXCHANGE_SERVER_INFO,
-      instructions: EXCHANGE_INSTRUCTIONS,
     });
   }
 
-  if (method === "notifications/initialized") {
-    return new Response(null, {
-      status: 202,
-      headers: { "MCP-Protocol-Version": PROTOCOL_VERSION },
-    });
+  if (method === "tools/call" && typeof message.params?.name !== "string") {
+    await record({ operation: "tools_call", result: "invalid_request", error_code: "missing_tool_name" });
+    return rpcError(id, -32602, "Invalid params", { required: "params.name" });
   }
 
-  const version = req.headers.get("mcp-protocol-version");
-  if (version && !SUPPORTED_VERSIONS.has(version)) {
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "contribution-exchange",
-      transport,
-      operation: "invalid_request",
-      result: "invalid_request",
-      error_code: "unsupported_protocol",
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
-      host,
-    });
-    return rpcError(id, -32602, "Unsupported protocol version", {
-      supported: [...SUPPORTED_VERSIONS],
-      requested: version,
-    }, 400);
+  // Stamp observability context for the factory / handlers (tools/list and
+  // tools/call are recorded there, with the actual scopes, result and duration).
+  const forwardedHeaders = new Headers(req.headers);
+  forwardedHeaders.set("x-mcp-start-time", String(startTime));
+  forwardedHeaders.set("x-request-id", requestId);
+  // The pre-SDK route never required an Accept header; keep accepting such
+  // clients (the SDK's Streamable HTTP transport otherwise answers 406).
+  const accept = forwardedHeaders.get("accept") ?? "";
+  const clientAcceptsSse = accept.includes("text/event-stream");
+  if (!(accept.includes("application/json") && clientAcceptsSse)) {
+    forwardedHeaders.set("accept", "application/json, text/event-stream");
   }
+  const sdkRequest = new Request(req.url, { method: "POST", headers: forwardedHeaders, body: rawBody });
 
-  if (method === "ping") return jsonRpc(id, {});
+  const response = await mcpHandler.fetch(sdkRequest);
 
-  if (method === "tools/list") {
-    const scopes = await resolveScopes(req);
-    const scopedTools = filterExchangeToolsByScope(scopes);
-    const authTier = deriveAuthTier(scopes);
-    const agentIdentity = deriveAgentIdentity(
-      req.headers.get("x-exchange-actor-id"),
-      req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key"),
-    );
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "contribution-exchange",
-      transport,
-      operation: "tools_list",
-      auth_tier: authTier,
-      scopes: [...scopes],
-      agent_identity: agentIdentity,
-      result: "success",
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
-      host,
-    });
-    return jsonRpc(id, { tools: scopedTools });
-  }
-
-  if (method === "tools/call") {
-    const name = message.params?.name;
-    const args = message.params?.arguments;
-    if (typeof name !== "string") {
-      await recordMcpCall({
-        ...requestTelemetry,
-        request_id: requestId,
-        server_id: "contribution-exchange",
-        transport,
-        operation: "tools_call",
-        result: "invalid_request",
-        error_code: "missing_tool_name",
-        duration_ms: Date.now() - startTime,
-        ip_hash: ipHash,
-        client_name: clientInfo.name,
-        client_version: clientInfo.version,
-        host,
+  // Rejections the SDK produced before any handler ran.
+  if (response.status >= 400 || method !== "tools/list" && method !== "tools/call" && method !== "initialize") {
+    const { code, message: errMessage } = await rpcErrorCodeOf(response);
+    if (code === -32022 || (response.status === 400 && /unsupported protocol version/i.test(errMessage ?? ""))) {
+      await record({ operation: "invalid_request", result: "invalid_request", error_code: "unsupported_protocol" });
+    } else if (code === -32601) {
+      await record({
+        operation: "unsupported_method",
+        result: "error",
+        error_code: "method_not_found",
+        metadata: { method: method.slice(0, 64) },
       });
-      return rpcError(id, -32602, "Invalid params", { required: "params.name" });
     }
-    // Enforce scopes at call time
-    const scopes = await resolveScopes(req);
-    const scopeError = enforceScopeForCall(name, scopes);
-    if (scopeError) {
-      const authTier = deriveAuthTier(scopes);
-      await recordMcpCall({
-        ...requestTelemetry,
-        request_id: requestId,
-        server_id: "contribution-exchange",
-        transport,
-        operation: "tools_call",
-        tool_name: name,
-        known_tool: isExchangeTool(name),
-        auth_tier: authTier,
-        scopes: [...scopes],
-        result: "denied",
-        error_code: "missing_scope",
-        duration_ms: Date.now() - startTime,
-        ip_hash: ipHash,
-        client_name: clientInfo.name,
-        client_version: clientInfo.version,
-        host,
-      });
-      return jsonRpc(id, scopeError);
-    }
-    const result = await dispatchExchangeTool(
-      name,
-      args && typeof args === "object" && !Array.isArray(args)
-        ? (args as Record<string, unknown>)
-        : {},
-      req,
-    );
-    const authTier = deriveAuthTier(scopes);
-    const agentIdentity = deriveAgentIdentity(
-      req.headers.get("x-exchange-actor-id"),
-      req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key"),
-    );
-    // Extract target_domain from args for domain-scoped tools
-    const argsRecord = (args && typeof args === "object" && !Array.isArray(args)) ? args as Record<string, unknown> : {};
-    const targetDomain = typeof argsRecord.target_domain === "string" ? argsRecord.target_domain
-      : typeof argsRecord.domain === "string" ? argsRecord.domain
-      : undefined;
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "contribution-exchange",
-      transport,
-      operation: "tools_call",
-      tool_name: name,
-      known_tool: isExchangeTool(name),
-      target_domain: targetDomain,
-      auth_tier: authTier,
-      scopes: [...scopes],
-      agent_identity: agentIdentity,
-      ...classifyMcpToolResult(result),
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientInfo.name,
-      client_version: clientInfo.version,
-      host,
-    });
-    return jsonRpc(id, result);
   }
+  return clientAcceptsSse ? response : sseToJson(response);
+}
 
-  await recordMcpCall({
-    ...requestTelemetry,
-    request_id: requestId,
-    server_id: "contribution-exchange",
-    transport,
-    operation: "unsupported_method",
-    result: "error",
-    error_code: "method_not_found",
-    metadata: { method: typeof method === "string" ? method.slice(0, 64) : null },
-    duration_ms: Date.now() - startTime,
-    ip_hash: ipHash,
-    client_name: clientInfo.name,
-    client_version: clientInfo.version,
-    host,
-  });
-  return rpcError(id, -32601, "Method not found", { method });
+/**
+ * The SDK's legacy leg frames a single reply as one SSE event. A client that
+ * did not ask for text/event-stream gets the plain JSON body the route has
+ * always returned (Exchange tools never stream, so there is exactly one frame).
+ */
+async function sseToJson(res: Response): Promise<Response> {
+  if (!res.headers.get("content-type")?.includes("text/event-stream")) return res;
+  const frame = (await res.text()).match(/^data:\s*(.+)$/m);
+  if (!frame) return res;
+  const headers = new Headers(res.headers);
+  headers.set("content-type", "application/json");
+  headers.delete("content-length");
+  return new Response(frame[1], { status: res.status, headers });
 }
 
 export async function GET() {
