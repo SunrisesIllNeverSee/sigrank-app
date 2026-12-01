@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
       transport: "remote_mcp",
       operation: "initialize",
       protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
+      client_info: message.params?.clientInfo,
       result: "success",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,

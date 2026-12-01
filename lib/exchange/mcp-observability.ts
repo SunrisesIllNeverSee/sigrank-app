@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
 import { bucketToolOutcome } from "@/lib/mcp/tool-result";
+import { attributeClient } from "@/lib/mcp/client-attribution";
 
 export type McpServerId = "sigrank" | "contribution-exchange";
 export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
@@ -54,6 +55,8 @@ export interface McpCallRecord {
   client_version?: string;
   /** Transient only; never persist or export raw user-agent or version strings. */
   user_agent?: string;
+  /** initialize params.clientInfo (untrusted). Transient: only bounded attribution buckets are stored. */
+  client_info?: unknown;
   protocol_version?: unknown;
   known_tool?: boolean;
   tool_outcome?: string;
@@ -147,6 +150,17 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     const traffic = probe ? "probe" : "client";
     const surface = mcpSurface(record.client_name ?? "", record.user_agent ?? "");
     const protocol = bucketProtocolVersion(record.protocol_version);
+    // Bounded, privacy-safe attribution (lib/mcp/client-attribution.ts). Same field
+    // names go to Supabase metadata and PostHog. Raw UA/clientInfo are never stored.
+    const attribution = attributeClient({
+      clientInfo: record.client_info,
+      userAgent: record.user_agent,
+      headerClientName: record.client_name,
+      headerClientVersion: record.client_version,
+      protocolVersion: record.protocol_version,
+      isProbe: probe,
+      result: record.result,
+    });
     const outcome = bucketToolOutcome(record.tool_outcome) ?? null;
     const insertPayload = {
       request_id: record.request_id ?? null,
@@ -173,6 +187,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         sigrank_traffic: traffic,
         is_probe: probe,
         protocol_version: protocol,
+        ...attribution,
         ...(record.known_tool !== undefined ? { mcp_tool_known: record.known_tool } : {}),
         ...(outcome ? { tool_outcome: outcome } : {}),
       },
@@ -220,6 +235,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         is_probe: probe,
         mcp_tool_known: record.known_tool ?? null,
         protocol_version: protocol,
+        ...attribution,
         tool_outcome: outcome,
         $process_person_profile: false,
         target_domain: record.target_domain ?? null,

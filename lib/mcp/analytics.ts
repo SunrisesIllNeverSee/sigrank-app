@@ -19,6 +19,7 @@ import { instrument, getRequestHeaders, type MCPAnalyticsOptions } from "@postho
 import type { PostHog } from "posthog-node";
 
 import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
+import { attributeClient } from "@/lib/mcp/client-attribution";
 export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 
 function text(value: unknown): string {
@@ -75,6 +76,17 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
         props.sigrank_traffic = props.is_probe ? "probe" : "client";
         props.mcp_tool_known = toolName && isKnownTool ? isKnownTool(toolName) : null;
       }
+      // Bounded attribution fields (same names as exchange_mcp_calls.metadata).
+      // $mcp_client_name/version are the SDK's clientInfo from initialize.
+      Object.assign(props, attributeClient({
+        clientInfo: { name: clientName, version: text(props.$mcp_client_version) },
+        userAgent,
+        protocolVersion: props.$mcp_protocol_version,
+        isProbe: props.sigrank_traffic === "probe",
+        result: props.$mcp_is_error === true ? "error" : "success",
+      }));
+      // Never keep the raw User-Agent: ua_family above replaces it.
+      delete props.$mcp_client_user_agent;
       return event;
     },
   };
