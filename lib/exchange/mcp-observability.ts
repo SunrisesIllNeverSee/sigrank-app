@@ -135,13 +135,50 @@ export function deriveAuthTier(scopes: Set<string>): McpAuthTier {
 }
 
 /**
+ * Coarse, payload-free class for a failed insert. Never includes the message
+ * text; only a bounded enum is exported to PostHog.
+ */
+export function classifyInsertError(err: unknown): string {
+  const e = (err ?? {}) as { code?: unknown; message?: unknown };
+  const code = typeof e.code === "string" ? e.code : "";
+  const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  if (code === "23514") return "check_violation";
+  if (code === "23502") return "not_null_violation";
+  if (code === "23505") return "unique_violation";
+  if (code === "42501" || msg.includes("row-level security") || msg.includes("permission denied")) return "permission";
+  if (code === "42P01" || code === "PGRST205" || msg.includes("does not exist")) return "missing_relation";
+  if (code.startsWith("22")) return "data_exception";
+  if (msg.includes("jwt") || msg.includes("api key") || msg.includes("apikey")) return "auth";
+  if (msg.includes("fetch failed") || msg.includes("network") || msg.includes("timeout") || msg.includes("econn")) return "network";
+  if (code.startsWith("PGRST")) return "postgrest";
+  return "unknown";
+}
+
+/**
+ * Report a failed durable insert independently of Supabase, as a payload-free
+ * PostHog event, so persistence incidents are visible even when the table is empty.
+ */
+async function reportInsertFailure(record: McpCallRecord, errorClass: string): Promise<void> {
+  await captureServer("mcp-persistence", "mcp_persistence_insert_failed", {
+    server_id: record.server_id,
+    operation: record.operation,
+    transport: record.transport,
+    error_class: errorClass,
+    $process_person_profile: false,
+  }).catch(() => {});
+}
+
+/**
  * Record an MCP call to the durable observability table.
  * Failures are non-fatal — observability should never break the request.
  */
 export async function recordMcpCall(record: McpCallRecord): Promise<void> {
   try {
     const client = getAdminClient();
-    if (!client) return; // No Supabase configured — skip silently
+    if (!client) {
+      await reportInsertFailure(record, "client_unconfigured");
+      return; // No Supabase configured
+    }
 
     const probe = isProbeRequest(record.client_name ?? "", record.user_agent ?? "", record.tool_name ?? "");
     const traffic = probe ? "probe" : "client";
@@ -184,6 +221,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     if (error) {
       // Log but don't throw — observability is non-blocking
       console.error("[mcp-observability] insert failed:", error.message);
+      await reportInsertFailure(record, classifyInsertError(error));
     }
 
     // Emit a privacy-safe PostHog event for behavioral analytics.
@@ -241,6 +279,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
   } catch (err) {
     // Never let observability break the actual request
     console.error("[mcp-observability] recordMcpCall error:", err);
+    await reportInsertFailure(record, "exception");
   }
 }
 

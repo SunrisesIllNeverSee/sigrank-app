@@ -10,6 +10,10 @@
     {
       "path": "/api/cron/recompute",
       "schedule": "11 6 * * *"
+    },
+    {
+      "path": "/api/cron/mcp-persistence-check",
+      "schedule": "17 * * * *"
     }
   ]
 }
