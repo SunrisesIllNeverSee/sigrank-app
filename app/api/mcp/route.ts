@@ -36,6 +36,7 @@ import {
   type RpcRequest,
 } from "@/lib/mcp/protocol";
 import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { trustedClientIp } from "@/lib/mcp/untrusted";
 import { createSigrankServer } from "@/lib/mcp/server";
 // Compatibility bridge: legacy Exchange tool calls through /api/mcp are
 // dispatched to the shared Exchange dispatcher. Exchange tools are NOT
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   const clientName = req.headers.get("mcp-client-name") ?? undefined;
   const clientVersion = req.headers.get("mcp-client-version") ?? undefined;
-  const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
+  const ipHash = hashIp(trustedClientIp(req.headers));
   const host = requestHost(req);
   const requestTelemetry = {
     user_agent: req.headers.get("user-agent") ?? undefined,

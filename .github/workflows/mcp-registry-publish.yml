@@ -31,6 +31,12 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Owner action: create a GitHub Environment named mcp-registry-publish
+    # (Settings > Environments), restrict deployment branches to main, add a
+    # required reviewer, and move MCP_REGISTRY_PRIVATE_KEY there from the
+    # repository secrets. A modified copy of this workflow dispatched from
+    # another branch then cannot read the key.
+    environment: mcp-registry-publish
     steps:
       - uses: actions/checkout@v7
 
