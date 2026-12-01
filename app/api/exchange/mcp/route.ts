@@ -46,6 +46,7 @@ import {
   type McpOperation,
 } from "@/lib/exchange/mcp-observability";
 import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
+import { recordMcpRejection } from "@/lib/mcp/rejection-telemetry";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ function getRequestId(req: NextRequest): string {
 
 export async function POST(req: NextRequest) {
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
 

@@ -5,6 +5,7 @@ import { createPluginServer } from "@/lib/mcp/plugin/server";
 import { posthogMcp } from "@/lib/mcp/posthog";
 import { radarMcp } from "@/lib/mcp/plugin/radar";
 import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { recordMcpRejection } from "@/lib/mcp/rejection-telemetry";
 import { sanitizeUntrusted } from "@/lib/mcp/untrusted";
 import contracts from "@/lib/mcp/plugin/contracts.json";
 
@@ -57,7 +58,10 @@ function rpcError(status: number, message: string): Response {
 }
 
 export async function POST(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 403, reason: "origin_forbidden" });
+    return new Response("Forbidden", { status: 403 });
+  }
   flushAnalytics();
   const limited = await mcpRateLimitResponse(req, "plugin");
   if (limited) return limited;
@@ -65,6 +69,7 @@ export async function POST(req: NextRequest) {
   const raw = await withTimeout(req.text(), BODY_TIMEOUT_MS);
   if (raw === TIMED_OUT) {
     console.warn("plugin mcp: request body not received", { agent: sanitizeUntrusted(req.headers.get("user-agent") ?? "") });
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 408, reason: "body_timeout" });
     return rpcError(408, "Request body not received in time");
   }
   const parsed = parseBody(raw);
@@ -85,6 +90,7 @@ export async function POST(req: NextRequest) {
   if (response === TIMED_OUT) {
     done();
     console.warn("plugin mcp: handler timed out", summary);
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 504, reason: "handler_timeout" });
     return rpcError(504, "Request timed out");
   }
 
