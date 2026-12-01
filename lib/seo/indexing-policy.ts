@@ -29,17 +29,23 @@ export interface SearchIndexableOperator {
  * Site-wide switch for operator profile indexing.
  *
  * Owner decision 2026-12-01 (signalaf.com recovery): reduce the profile
- * footprint in Google's index so core product, research, methodology, tools and
- * comparison pages come first. While this is `false`, EVERY /user/* profile,
- * the claimed ones included, serves `noindex, follow`, is left out of
- * sitemap.xml, and is linked with rel="nofollow". Profiles stay live (200),
- * keep their features and keep their links. Set it back to `true` to restore
- * the per-operator eligibility rule below; nothing else needs to change.
+ * footprint in GOOGLE's index so core product, research, methodology, tools
+ * and comparison pages come first. While this is `false`, EVERY /user/*
+ * profile, the claimed ones included:
+ *   - tells Google `noindex, follow` (googlebot meta; generic robots, which
+ *     Bing reads, is unchanged: see operatorProfileRobots),
+ *   - is left out of sitemap.xml,
+ *   - is linked with rel="nofollow" (keeps Google's crawl off pages it may
+ *     not index; rel has no per-engine form, so Bing sees it too).
+ * Profiles stay live (200), keep their features and keep their links. Set it
+ * back to `true` to restore the per-operator eligibility rule below; nothing
+ * else needs to change.
  */
 export const OPERATOR_PROFILES_SEARCH_INDEXABLE: boolean = false;
 
 /**
- * Is this operator profile eligible for Google Search indexing?
+ * Is this operator profile eligible for Google Search indexing? (Drives the
+ * googlebot meta, sitemap membership and link rel.)
  * `hasMetricSnapshot` is supplied by the caller because the signal differs by
  * surface: the profile page knows it as `!row.pending`; the sitemap derives it
  * from a snapshot-existence query.
@@ -72,19 +78,44 @@ export function meetsProfileEligibility(
   );
 }
 
+export interface OperatorProfileRobots {
+  index: boolean;
+  follow: boolean;
+  googleBot?: { index: boolean; follow: boolean };
+}
+
 /**
- * `robots` metadata for an operator profile page. Ineligible profiles emit
- * `noindex, follow` — the page stays a 200 for humans and Google still follows
- * its links (the profile is part of the product surface; it is only excluded
- * from the index). Never 404 or redirect a profile solely over indexing.
+ * `robots` metadata for an operator profile page.
+ *
+ * Generic robots (Bing and every other engine) follows the per-operator rule
+ * only, exactly as before 2026-12-01: an eligible profile is `index, follow`,
+ * an ineligible one `noindex, follow`.
+ *
+ * Google follows the site-wide switch as well. While
+ * OPERATOR_PROFILES_SEARCH_INDEXABLE is off, an eligible profile also emits
+ * <meta name="googlebot" content="noindex, follow">: the same Google-only
+ * mechanism the /vs, /alternatives and /guides pages use
+ * (googleOnlyRobots in search-index-policy.ts). The owner asked to reduce
+ * GOOGLE's profile footprint; Bing, where the site ranks, is left alone.
+ *
+ * The page stays a 200 for humans and links stay followable. Never 404 or
+ * redirect a profile solely over indexing.
  */
 export function operatorProfileRobots(
   operator: SearchIndexableOperator,
   hasMetricSnapshot: boolean,
-): { index: boolean; follow: boolean } {
-  return isIndexableOperatorProfile(operator, hasMetricSnapshot)
+): OperatorProfileRobots {
+  if (!meetsProfileEligibility(operator, hasMetricSnapshot)) {
+    return { index: false, follow: true };
+  }
+  return OPERATOR_PROFILES_SEARCH_INDEXABLE
     ? { index: true, follow: true }
-    : { index: false, follow: true };
+    : { index: true, follow: true, googleBot: { index: false, follow: true } };
+}
+
+/** May Google index a page carrying this robots value? */
+export function googleMayIndex(robots: OperatorProfileRobots): boolean {
+  return robots.index && robots.googleBot?.index !== false;
 }
 
 /** Structural subset of a LeaderboardRow the link policy needs. */
