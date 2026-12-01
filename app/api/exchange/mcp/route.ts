@@ -63,7 +63,7 @@ const MAX_REJECTIONS_RECORDED = 10;
  * DNS lookup plus an outbound fetch, so an unbounded batch amplifies one
  * anonymous request into thousands of side effects.
  */
-export const MAX_BATCH_LENGTH = 10;
+const MAX_BATCH_LENGTH = 10;
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
