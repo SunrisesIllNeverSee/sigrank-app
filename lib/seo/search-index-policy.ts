@@ -316,6 +316,17 @@ export function isSitemapPromoted(path: string): boolean {
   return cls !== undefined && SITEMAP_CLASSES.has(cls);
 }
 
+/**
+ * Is this path a member of sitemap.xml? Promoted by class AND not hidden from
+ * Google. sitemap.xml lists only URLs we want Google to index, so a
+ * googlebot-noindex page is left out until it is taken off the noindex list
+ * (owner decision 2026-12-01: sitemap = the intended indexable set). The page
+ * itself is unchanged, and llms.txt keeps using isSitemapPromoted.
+ */
+export function isSitemapMember(path: string): boolean {
+  return isSitemapPromoted(path) && !isGoogleOnlyNoindex(path);
+}
+
 /** All routes in a class (deterministic order for tests/audits). */
 export function routesInClass(cls: RouteClass): string[] {
   return Object.keys(ROUTE_CLASSES).filter((p) => ROUTE_CLASSES[p] === cls).sort();
@@ -324,16 +335,18 @@ export function routesInClass(cls: RouteClass): string[] {
 // ── Google-only noindex (2026-11 spam-update cleanup) ─────────────────────
 //
 // Templated comparison / alternatives / guides pages and the persona
-// "best X" blog posts stay live, stay in sitemap.xml and llms.txt, and stay
-// indexable by Bing and AI crawlers. Only Google is told not to index them:
+// "best X" blog posts stay live, stay in llms.txt, and stay indexable by Bing
+// and AI crawlers. Only Google is told not to index them:
 // Next emits <meta name="robots" content="index, follow"> plus
 // <meta name="googlebot" content="noindex, follow">. robots.txt is untouched
 // and no X-Robots-Tag header is used (that would hit every bot).
 //
-// DELIBERATE: these googlebot-noindex URLs stay in sitemap.xml and llms.txt
-// because Bing and AI crawlers (OAI-SearchBot, PerplexityBot, Bingbot) use
-// them. Google Search Console will therefore report "Submitted URL marked
-// 'noindex'" for them; that is expected, not a bug.
+// SITEMAP (changed 2026-12-01, owner decision "align the sitemap with the
+// pages we intend to have indexed"): these googlebot-noindex URLs are no
+// longer listed in sitemap.xml (see isSitemapMember), which ends the
+// "Submitted URL marked 'noindex'" reports in Search Console. They stay in
+// llms.txt. A page returns to the sitemap by itself when it is added to a
+// KEEP set below (i.e. when it is unhidden from Google).
 //
 // Hubs (/vs, /alternatives, /guides, /blog) and the pages listed in the
 // KEEP sets stay fully indexable. GOOGLE_INDEX_KEEP_VS lists /vs/<x> pages

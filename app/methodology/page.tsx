@@ -7,7 +7,7 @@
  * from the real leaderboard data — not hardcoded — so the quotable stats stay
  * current.
  *
- * JSON-LD: Dataset (sigrankDataset) + FAQPage + Breadcrumb.
+ * JSON-LD: Dataset (liveBoardDataset, the live ranking) + FAQPage + Breadcrumb.
  * Moat: describes the scoring SHAPE only — RS.xx weights stay server-side.
  */
 
@@ -22,7 +22,7 @@ import { WorkspaceShell } from "@/components/live/WorkspaceShell";
 import { EditorialNav } from "@/components/live/EditorialSidebar";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { sigrankDataset, faqPage, breadcrumb, SIGRANK_DATASET_PUBLISHED } from "@/lib/jsonld";
+import { liveBoardDataset, latestSnapshotDate, faqPage, breadcrumb } from "@/lib/jsonld";
 import { BUILD_ARCHETYPES } from "@/lib/analytics/build-archetypes";
 
 export const metadata: Metadata = withOG({
@@ -184,8 +184,20 @@ export default async function MethodologyPage() {
     <div className="ws-doc flex flex-col gap-8 py-2">
       <JsonLd
         data={[
-          // Dataset dateModified = the real v3.1 data revision, not render time.
-          sigrankDataset({ updated: SIGRANK_DATASET_PUBLISHED }),
+          // The page states the live ranking's numbers, so the Dataset describes
+          // the live ranking with the same count and platform total. The July
+          // 2026 study Dataset (Zenodo DOI) is on /research.
+          // Left out when no ranked rows were read (no "0 operators" Dataset).
+          ...(operatorCount > 0
+            ? [
+                liveBoardDataset({
+                  operatorCount,
+                  platformCount: platforms.size || undefined,
+                  path: "/board/all",
+                  asOf: latestSnapshotDate(liveRows),
+                }),
+              ]
+            : []),
           breadcrumb([{ name: "Methodology", path: "/methodology" }]),
           faqPage([
             {

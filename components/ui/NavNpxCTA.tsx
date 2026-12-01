@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { CopyButton } from "@/components/marketing/CopyButton";
 
@@ -7,10 +8,24 @@ import { CopyButton } from "@/components/marketing/CopyButton";
  * NavNpxCTA — a floating "npx sigrank" CTA button pinned to the bottom-right
  * corner. Landing page only (pathname === "/"). Stays visible as the user
  * scrolls. Clicking copies "npx sigrank" to clipboard.
+ *
+ * Rendered in the browser only, never in the server HTML. It lives in the root
+ * layout and decides by pathname, and the pathname the server sees is not
+ * always the one the browser sees: production's regenerated "/" page came out
+ * of the server without this block while the browser rendered it. That one
+ * element of difference failed hydration for the whole document (React #418),
+ * and React rebuilt the page in the browser, which also left a second copy of
+ * the layout's Organization and WebSite JSON-LD in the DOM. With no server
+ * output there is nothing to disagree about. useSyncExternalStore returns the
+ * server snapshot (false) during hydration too, so the first browser render
+ * matches the server and the button appears right after.
  */
+const subscribe = () => () => {};
+
 export function NavNpxCTA() {
   const pathname = usePathname() ?? "";
-  if (pathname !== "/") return null;
+  const inBrowser = useSyncExternalStore(subscribe, () => true, () => false);
+  if (!inBrowser || pathname !== "/") return null;
 
   return (
     <div className="fixed bottom-5 right-5 z-50">

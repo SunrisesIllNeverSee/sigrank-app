@@ -17,6 +17,7 @@ import { avatarStyle, isVerifiedOp } from "../live/utils";
 import type { ColMode, ViewMode } from "../live/rows";
 import { YouCard } from "../live/RankMe";
 import "./board-mobile.css";
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 
 export interface BoardCardsProps {
   /** [operator, index into the full field] — the same pairs the table maps. */
@@ -57,7 +58,7 @@ const Card = memo(function Card({
   const top = r <= 3 ? ` bc-top${r}` : "";
   return (
     <li className={`bc${own ? " bc-me" : ""}${top}`} data-op={i} data-own={own || undefined}>
-      <Link href={href} className="bc-main" aria-current={own ? "true" : undefined}>
+      <Link href={href} rel={profileLinkRel(o.indexable)} className="bc-main" aria-current={own ? "true" : undefined}>
         <span className="bc-rk">{r}</span>
         <span className="bc-av" style={avatarStyle(i)} aria-hidden="true">
           {o.avatarUrl ? (

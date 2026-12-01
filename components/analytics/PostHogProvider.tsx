@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { initPostHog, posthog } from "@/lib/infra/posthog/client";
+import { hasPostHogKey, initPostHog, posthog } from "@/lib/infra/posthog/client";
 import { PostHogIdentify } from "./PostHogIdentify";
 
 /**
@@ -39,9 +39,10 @@ function PageViews() {
 
   useEffect(() => {
     // Child effects run before the parent's init effect on first mount, so ensure
-    // init here too (idempotent) — otherwise the very first pageview would be lost.
+    // init here too (idempotent). The proxy queues this capture until the lazy
+    // posthog-js import resolves, then replays it after init (MEAS-01).
     initPostHog();
-    if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
+    if (!hasPostHogKey()) return;
     // A01-7: Parse UTM params on landing and register as super properties so
     // they persist across the session for first-touch attribution.
     const utm = searchParams;

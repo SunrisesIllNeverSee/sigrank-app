@@ -1992,6 +1992,18 @@
   .lbw-root .ws-editorial-stage .board :is(.grid,.flex)>*:not(.fixed,.absolute){min-width:0}
 }
 
+/* Leaderboards / Product / Learn / Compare links (components/home/LearnCompareLinks):
+   board windows and the hub pages /field, /metrics, /blog, /science. */
+.lbw-root .ws-learn{flex:none;margin-top:12px;border-top:1px solid var(--line);padding-top:10px;min-width:0;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 24px}
+.lbw-root .ws-learn-h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+.lbw-root .ws-learn ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.lbw-root .ws-learn a{font-size:12.5px;color:var(--tx2);text-decoration:none}
+.lbw-root .ws-learn a:hover{color:var(--ac);text-decoration:underline}
+.lbw-root .ws-learn a[aria-current="page"]{color:var(--tx);font-weight:600}
+.lbw-root .ws-learn a:focus-visible{outline:1px solid var(--ac);outline-offset:1px}
+
 /* ── Visible FAQ on workspace surfaces (components/seo/FaqSection
    variant="workspace") — /board/*, /compare. Questions are <details>
    closed by default; answers stay in the DOM for crawlers. ── */

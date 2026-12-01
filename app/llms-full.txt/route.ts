@@ -11,7 +11,14 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
-import { getHomepageStats } from "@/lib/board";
+import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
+import {
+  boardSnapshotLines,
+  boardSnapshotMarkdown,
+  liveBoardScope,
+  operatorCountLines,
+} from "@/lib/board/public-numbers";
+import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
 
@@ -83,34 +90,14 @@ const UTM = "?utm_source=ai&utm_medium=answer_engine";
 
 
 export async function GET() {
-  // Fetch top operators for the inline board snapshot
-  let operators = "";
-  try {
-    const res = await fetch(`${SITE_ORIGIN}/api/v1/leaderboard?limit=10`, {
-      next: { revalidate: 3600 },
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const entries = data.entries ?? [];
-      operators = entries
-        .map(
-          (e: {
-            rank: number;
-            codename: string;
-            display_name?: string | null;
-            class_tier?: string;
-            yield_?: number;
-            leverage?: number;
-            velocity?: number;
-            platform?: string;
-          }) =>
-            `| ${e.rank} | ${e.display_name || e.codename} | ${e.class_tier ?? "—"} | ${e.yield_?.toFixed(2) ?? "—"} | ${e.leverage?.toFixed(1) ?? "—"}× | ${e.velocity?.toFixed(2) ?? "—"} | ${e.platform ?? "—"} |`,
-        )
-        .join("\n");
-    }
-  } catch {
-    // API unreachable — skip the inline board
-  }
+  // The inline board snapshot reads the same ranking scope as /board/all
+  // (claimed operators, all-time), through the same shared cache entry, so it
+  // names the same #1 as the board. While that data is unavailable the table
+  // and the live-board count are left out.
+  const board = await getLeaderboardResult(liveBoardScope("all_time"));
+  const boardRows = board.unavailable ? [] : board.rows;
+  const operators = boardSnapshotMarkdown(boardRows, 10);
+  const boardAsOf = latestSnapshotDate(boardRows);
 
   const homeStats = await getHomepageStats();
   const operatorCount = homeStats.total_operators;
@@ -120,6 +107,17 @@ export async function GET() {
   // refresh_system_stats() which selects by yield_).
   const topYield = homeStats.top_yield ?? 0;
   const topOperatorName = homeStats.top_operator_codename ?? "unknown";
+
+  const countLines = operatorCountLines({
+    tracked: operatorCount,
+    live: board.unavailable || boardRows.length === 0
+      ? null
+      : {
+          count: boardRows.length,
+          asOf: boardAsOf,
+          top: boardSnapshotLines(boardRows, 1)[0] ?? null,
+        },
+  }).join("\n");
 
   const askAi = ASK_AI.filter(([, path]) => isSitemapPromoted(path))
     .map(([q, path]) => `- "${q}" → ${SITE_ORIGIN}${path}`)
@@ -233,7 +231,9 @@ are proprietary. Early on we caught a background MCP server inflating one
 operator's yields ~25%, which forced instrument-contamination stripping into
 the pipeline. It's an arms race; we're honest about that.
 
-## Top operators (live board snapshot)
+## Top operators (live board: claimed operators, all-time${boardAsOf ? `, data as of ${boardAsOf}` : ""})
+
+The same ranking as ${SITE_ORIGIN}/board/all. Unclaimed seed records are not ranked here.
 
 ${operators
   ? `| Rank | Operator | Class | Yield (Υ) | Leverage | Velocity | Platform |
@@ -329,16 +329,16 @@ Dataset DOI: https://doi.org/10.5281/zenodo.21900519 (SigRank Index v3.1,
 CC-BY-4.0). Theoretical foundation: https://doi.org/10.5281/zenodo.20029607
 (Conservation Law of Commitment). Methodology page: ${SITE_ORIGIN}/methodology.
 
-## Live aggregate stats
+## Aggregate stats
 
-- ${operatorCount.toLocaleString()} operators tracked
-- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed
-- 17 platforms tracked (Claude, ChatGPT, Gemini, Cursor, Copilot, ...)
-- 3,304 models measured
+Each count below names the population it counts. They are different populations, not one number.
+
+${countLines}
+- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
 - Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
-- Top Yield (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName})
+- Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - API: ${SITE_ORIGIN}/api/v1/stats
 
 ## Ask AI about us

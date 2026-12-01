@@ -166,7 +166,7 @@ export default function VercelIntegrationDocs() {
           </p>
           <p>
             The starter kit is available at{" "}
-            <Link href="https://github.com/SunrisesIllneverSee/sigrank-mcp/tree/main/examples/vercel-remote-mcp" className="text-text-muted underline hover:text-text-secondary">
+            <Link href="https://github.com/SunrisesIllNeverSee/sigrank-mcp/tree/main/examples/vercel-remote-mcp" className="text-text-muted underline hover:text-text-secondary">
               sigrank-mcp/examples/vercel-remote-mcp
             </Link>{" "}
             with a one-click deploy button.

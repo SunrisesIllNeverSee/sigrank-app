@@ -4,7 +4,9 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
-import { getHomepageStats } from "@/lib/board";
+import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
+import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
+import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
 
@@ -29,11 +31,22 @@ const TOPIC_PAGES: { path: string; title: string; description: string }[] = [
 ];
 
 export async function GET() {
-  const [homeStats, editorialPages] = await Promise.all([
+  // board: the same ranking scope and shared cache entry as /board/all.
+  const [homeStats, editorialPages, board] = await Promise.all([
     getHomepageStats(),
     editorialPagesMarkdown(SITE_ORIGIN),
+    getLeaderboardResult(liveBoardScope("all_time")),
   ]);
-  const operatorCount = homeStats.total_operators;
+  const countLines = operatorCountLines({
+    tracked: homeStats.total_operators,
+    live: board.unavailable || board.rows.length === 0
+      ? null
+      : {
+          count: board.rows.length,
+          asOf: latestSnapshotDate(board.rows),
+          top: boardSnapshotLines(board.rows, 1)[0] ?? null,
+        },
+  }).join("\n");
   const medianYield = homeStats.median_yield;
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
@@ -186,14 +199,12 @@ A: Use the canonical Streamable HTTP MCP endpoint at ${SITE_ORIGIN}/api/mcp, or 
 - [Blog](${SITE_ORIGIN}/blog): analysis on operator efficiency, token cascade economics, and outlier detection
 
 ## The numbers
-- ${operatorCount.toLocaleString()} operators tracked
-- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed
-- 17 platforms tracked
-- 3,304 models measured
+${countLines}
+- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
 - Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
-- Top Yield (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName})
+- Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - Dataset DOI: 10.5281/zenodo.21900519
 - Install: \`npx sigrank\` (local, publishes nothing); to publish, create a connect code in Settings, then \`sigrank enroll\` and \`sigrank submit\`
 

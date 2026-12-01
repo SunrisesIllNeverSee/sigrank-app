@@ -244,8 +244,10 @@ test("no page overrides the googlebot policy with its own robots metadata", () =
   }
 });
 
-test("noindex-for-Google pages stay in the sitemap/llms manifest classes unchanged", () => {
-  // Established comparisons and kept pages remain promoted (sitemap + llms.txt).
+test("noindex-for-Google pages keep their manifest class (llms.txt membership) unchanged", () => {
+  // Class is unchanged, so llms.txt still lists them. sitemap.xml membership is
+  // narrower since 2026-12-01 (isSitemapMember drops googlebot-noindex pages):
+  // see __tests__/seo/recovery-index.test.mjs.
   for (const p of [
     "/vs/ccusage",
     "/vs/langfuse",
@@ -424,8 +426,8 @@ test("wiki evidence text is carried onto the redirect targets as visible referen
   ]) assert.ok(hub.includes(ph), `hub missing "${ph}"`);
 });
 
-test("hard constraints: /user profiles, home title and crawl delay are untouched", () => {
+test("hard constraints: /user profiles stay indexable; no global Crawl-delay", () => {
   assert.equal(isGoogleOnlyNoindex("/user/anyone"), false);
   const robots = read("app/robots.ts");
-  assert.match(robots, /crawlDelay:\s*10/);
+  assert.doesNotMatch(robots, /crawlDelay\s*:/);
 });

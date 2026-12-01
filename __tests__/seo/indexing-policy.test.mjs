@@ -19,7 +19,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 import {
+  OPERATOR_PROFILES_SEARCH_INDEXABLE,
   isIndexableOperatorProfile,
+  meetsProfileEligibility,
+  buildOperatorSitemapEntry,
+  googleMayIndex,
   operatorProfileRobots,
   operatorSitemapEntry,
 } from "../../lib/seo/indexing-policy.ts";
@@ -39,40 +43,100 @@ const CLAIMED_PUBLIC_ACTIVE = {
   profile_visibility: "public",
 };
 
-test("claimed + public + active + snapshot -> index", () => {
-  assert.equal(isIndexableOperatorProfile(CLAIMED_PUBLIC_ACTIVE, true), true);
+test("claimed + public + active + snapshot -> meets the per-operator conditions", () => {
+  assert.equal(meetsProfileEligibility(CLAIMED_PUBLIC_ACTIVE, true), true);
 });
 
-test("claimed + public + active + no snapshot -> noindex", () => {
-  assert.equal(isIndexableOperatorProfile(CLAIMED_PUBLIC_ACTIVE, false), false);
+test("claimed + public + active + no snapshot -> fails the per-operator conditions", () => {
+  assert.equal(meetsProfileEligibility(CLAIMED_PUBLIC_ACTIVE, false), false);
 });
 
-test("unclaimed + snapshot -> noindex", () => {
+test("unclaimed + snapshot -> fails the per-operator conditions", () => {
   const op = { ...CLAIMED_PUBLIC_ACTIVE, claimed: false };
-  assert.equal(isIndexableOperatorProfile(op, true), false);
+  assert.equal(meetsProfileEligibility(op, true), false);
 });
 
-test("private claimed + snapshot -> noindex", () => {
+test("private claimed + snapshot -> fails the per-operator conditions", () => {
   const op = { ...CLAIMED_PUBLIC_ACTIVE, profile_visibility: "private" };
-  assert.equal(isIndexableOperatorProfile(op, true), false);
+  assert.equal(meetsProfileEligibility(op, true), false);
 });
 
-test("retired claimed + snapshot -> noindex", () => {
+test("retired claimed + snapshot -> fails the per-operator conditions", () => {
   const op = { ...CLAIMED_PUBLIC_ACTIVE, status: "retired" };
-  assert.equal(isIndexableOperatorProfile(op, true), false);
+  assert.equal(meetsProfileEligibility(op, true), false);
 });
 
 // Null/absent fields must not accidentally grant eligibility — a claimed op
 // with unset status/visibility is still indexable (defaults are open), but an
 // unclaimed op never is.
-test("claimed op with null status/visibility + snapshot -> index", () => {
+test("claimed op with null status/visibility + snapshot -> meets the per-operator conditions", () => {
   const op = {
     codename: "nullable",
     claimed: true,
     status: null,
     profile_visibility: null,
   };
-  assert.equal(isIndexableOperatorProfile(op, true), true);
+  assert.equal(meetsProfileEligibility(op, true), true);
+});
+
+// ── Site-wide profile switch (owner decision 2026-12-01) ───────────────────
+// Profiles are out of the index for now, the claimed ones included. One
+// constant drives robots, sitemap and link rel together.
+
+test("owner decision 2026-12-01: the profile indexing switch is off", () => {
+  assert.equal(
+    OPERATOR_PROFILES_SEARCH_INDEXABLE,
+    false,
+    "turning profile indexing back on is an owner decision; update this test with the date of that decision",
+  );
+});
+
+test("a profile is indexable only when the switch is on AND the operator conditions hold", () => {
+  for (const [op, snap] of [
+    [CLAIMED_PUBLIC_ACTIVE, true],
+    [CLAIMED_PUBLIC_ACTIVE, false],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, claimed: false }, true],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, profile_visibility: "private" }, true],
+  ]) {
+    assert.equal(
+      isIndexableOperatorProfile(op, snap),
+      OPERATOR_PROFILES_SEARCH_INDEXABLE && meetsProfileEligibility(op, snap),
+    );
+  }
+});
+
+test("generic robots (Bing) follows the per-operator rule only, as before 2026-12-01", () => {
+  for (const [op, snap] of [
+    [CLAIMED_PUBLIC_ACTIVE, true],
+    [CLAIMED_PUBLIC_ACTIVE, false],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, claimed: false }, true],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, profile_visibility: "private" }, true],
+    [{ ...CLAIMED_PUBLIC_ACTIVE, status: "retired" }, true],
+  ]) {
+    const robots = operatorProfileRobots(op, snap);
+    assert.equal(robots.index, meetsProfileEligibility(op, snap));
+    assert.equal(robots.follow, true);
+    // An ineligible profile is noindex for everyone: no googlebot override needed.
+    if (!robots.index) assert.equal("googleBot" in robots, false);
+  }
+});
+
+test("with the switch off, a claimed public profile with a snapshot is noindex for Google only, absent from the sitemap and linked nofollow", () => {
+  assert.equal(meetsProfileEligibility(CLAIMED_PUBLIC_ACTIVE, true), true);
+  // Generic robots (Bing) unchanged; googlebot gets noindex, follow: the same
+  // shape googleOnlyRobots() emits for the /vs, /alternatives, /guides pages.
+  assert.deepEqual(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true), {
+    index: true,
+    follow: true,
+    googleBot: { index: false, follow: true },
+  });
+  assert.deepEqual(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true), googleOnlyRobots("/vs/cursor"));
+  assert.equal(googleMayIndex(operatorProfileRobots(CLAIMED_PUBLIC_ACTIVE, true)), false);
+  assert.equal(operatorSitemapEntry(CLAIMED_PUBLIC_ACTIVE, true, ORIGIN), null);
+  assert.equal(
+    profileLinkRel(isIndexableLeaderboardRow({ operator: CLAIMED_PUBLIC_ACTIVE, pending: false })),
+    "nofollow",
+  );
 });
 
 // ── Sitemap contract ──────────────────────────────────────────────────────
@@ -82,10 +146,14 @@ test("sitemap: unclaimed seed profile -> absent", () => {
   assert.equal(operatorSitemapEntry(seed, true, ORIGIN), null);
 });
 
-test("sitemap: claimed active public profile with a snapshot -> present", () => {
+test("sitemap: claimed active public profile with a snapshot -> present only while the switch is on", () => {
   const entry = operatorSitemapEntry(CLAIMED_PUBLIC_ACTIVE, true, ORIGIN);
-  assert.ok(entry);
-  assert.equal(entry.url, `${ORIGIN}/user/claimedop`);
+  if (OPERATOR_PROFILES_SEARCH_INDEXABLE) {
+    assert.ok(entry);
+    assert.equal(entry.url, `${ORIGIN}/user/claimedop`);
+  } else {
+    assert.equal(entry, null);
+  }
 });
 
 test("sitemap: claimed active public profile without a snapshot -> absent", () => {
@@ -103,22 +171,20 @@ test("sitemap: retired profile -> absent", () => {
 });
 
 test("sitemap entry carries no lastModified (no synthetic freshness)", () => {
-  const entry = operatorSitemapEntry(CLAIMED_PUBLIC_ACTIVE, true, ORIGIN);
-  assert.ok(entry);
+  const entry = buildOperatorSitemapEntry("claimedop", ORIGIN);
+  assert.equal(entry.url, `${ORIGIN}/user/claimedop`);
   assert.equal("lastModified" in entry, false);
 });
 
 test("sitemap URL is URL-encoded to byte-match the self-canonical", () => {
-  const op = { ...CLAIMED_PUBLIC_ACTIVE, codename: "op name·x" };
-  const entry = operatorSitemapEntry(op, true, ORIGIN);
-  assert.ok(entry);
+  const entry = buildOperatorSitemapEntry("op name·x", ORIGIN);
   assert.equal(entry.url, `${ORIGIN}/user/op%20name%C2%B7x`);
   assert.equal(entry.url.includes(" "), false);
 });
 
 // ── The core invariant: profile robots eligibility == sitemap eligibility ──
 
-test("profile metadata indexing eligibility == sitemap eligibility", () => {
+test("profile Google-indexing eligibility == sitemap eligibility", () => {
   const cases = [
     { op: CLAIMED_PUBLIC_ACTIVE, snap: true },
     { op: CLAIMED_PUBLIC_ACTIVE, snap: false },
@@ -128,7 +194,8 @@ test("profile metadata indexing eligibility == sitemap eligibility", () => {
     { op: { ...CLAIMED_PUBLIC_ACTIVE, status: null, profile_visibility: null }, snap: true },
   ];
   for (const { op, snap } of cases) {
-    const pageDecision = operatorProfileRobots(op, snap).index;
+    // Google's view of the page: generic robots AND the googlebot override.
+    const pageDecision = googleMayIndex(operatorProfileRobots(op, snap));
     const sitemapDecision = operatorSitemapEntry(op, snap, ORIGIN) !== null;
     assert.equal(
       pageDecision,
@@ -361,7 +428,9 @@ test("indexnow endpoint requires bearer auth and has no anonymous path", async (
 test("indexnow endpoint cannot accept a request-supplied key override", async () => {
   const src = await source("app/api/indexnow/route.ts");
   assert.doesNotMatch(src, /body\.key/);
-  assert.match(src, /key:\s*INDEXNOW_KEY/);
+  // The payload (always the served key) is built in lib/indexnow.
+  const lib = await source("lib/indexnow/index.ts");
+  assert.match(lib, /key:\s*INDEXNOW_KEY/);
 });
 
 test("indexnow endpoint rejects URLs outside SITE_ORIGIN", async () => {
@@ -385,6 +454,7 @@ import {
   ROUTE_CLASSES,
   isSitemapPromoted,
   routesInClass,
+  googleOnlyRobots,
 } from "../../lib/seo/search-index-policy.ts";
 
 test("every emitted static sitemap route is classified", () => {
@@ -442,7 +512,9 @@ test("operator sitemap entries pass the shared policy (no noindex rows emitted)"
     { ...CLAIMED_PUBLIC_ACTIVE, codename: "priv", profile_visibility: "private", has_metric_snapshot: true },
   ];
   const emitted = operatorSitemapEntries(rows, ORIGIN).map((e) => e.url);
-  assert.deepEqual(emitted, [`${ORIGIN}/user/ok`]);
+  // Only "ok" meets the operator conditions; with the site-wide switch off
+  // (owner decision 2026-12-01) not even that row is emitted.
+  assert.deepEqual(emitted, OPERATOR_PROFILES_SEARCH_INDEXABLE ? [`${ORIGIN}/user/ok`] : []);
 });
 
 // ── Post-redesign search closeout (2026-10-22) ──────────────────────────────
@@ -470,8 +542,13 @@ test("llms.txt advertises topic pages only through the sitemap manifest", async 
 
 test("board Dataset JSON-LD never stamps render time as dateModified", async () => {
   const board = await source("app/board/[window]/board-window.tsx");
-  assert.doesNotMatch(board, /sigrankDataset\(\{\s*updated:\s*new Date\(/);
-  assert.match(board, /sigrankDataset\(\{\s*updated:\s*SIGRANK_DATASET_PUBLISHED\s*\}\)/);
+  // 2026-12-01 (SCH-02): the board emits liveBoardDataset, dated by the newest
+  // snapshot among its rows. The study Dataset (sigrankDataset) is /research only.
+  assert.doesNotMatch(board, /sigrankDataset/);
+  assert.doesNotMatch(board, /(?:asOf|updated|dateModified):\s*new Date\(/);
+  assert.match(board, /liveBoardDataset\(\{[\s\S]{0,400}?asOf:\s*latestSnapshotDate\(liveRows\)/);
+  const research = await source("app/research/page.tsx");
+  assert.match(research, /sigrankDataset\(\{\s*updated:\s*DATA_MODIFIED\s*\}\)/);
 });
 
 // ── Redesign discovery refresh (2026-10-22) ─────────────────────────────────
@@ -527,4 +604,33 @@ test("named AI crawler groups share the default allow/disallow lists", async () 
 test("operator profile workspace does not bail out of server rendering", async () => {
   const ws = await source("components/profile-v2/ProfileWorkspace.tsx");
   assert.doesNotMatch(ws, /useSearchParams\(/);
+});
+
+// ── Crawl focus (2026-11-30) ─────────────────────────────────────────────────
+
+import {
+  isIndexableLeaderboardRow,
+  profileLinkRel,
+} from "../../lib/seo/indexing-policy.ts";
+
+test("profile link rel follows the same eligibility as the profile robots", () => {
+  const ok = { operator: CLAIMED_PUBLIC_ACTIVE, pending: false };
+  const seed = { operator: { ...CLAIMED_PUBLIC_ACTIVE, claimed: false }, pending: false };
+  const pending = { operator: CLAIMED_PUBLIC_ACTIVE, pending: true };
+  assert.equal(
+    profileLinkRel(isIndexableLeaderboardRow(ok)),
+    OPERATOR_PROFILES_SEARCH_INDEXABLE ? undefined : "nofollow",
+  );
+  assert.equal(profileLinkRel(true), undefined);
+  assert.equal(profileLinkRel(isIndexableLeaderboardRow(seed)), "nofollow");
+  assert.equal(profileLinkRel(isIndexableLeaderboardRow(pending)), "nofollow");
+  assert.equal(profileLinkRel(undefined), "nofollow");
+});
+
+test("sitemap excludes the thin pages (still live, just not submitted)", () => {
+  const emitted = new Set(emittedStaticPlusBoardUrls().map((u) => new URL(u).pathname));
+  for (const p of ["/contact", "/live", "/tools", "/upsilon", "/exchange/signals", "/articles"]) {
+    assert.equal(emitted.has(p), false, `${p} must not be in the sitemap`);
+  }
+  assert.ok(emitted.has("/metrics") && emitted.has("/token-telemetry"));
 });

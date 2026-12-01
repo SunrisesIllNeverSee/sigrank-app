@@ -113,9 +113,13 @@ export default function robots(): MetadataRoute.Robots {
         // agents (spec §11.4). The more specific Allow rule wins over the
         // broader Disallow: /api/ rule per RFC 9309.
         disallow: ["/api/", "/auth/", "/internal/"],
-        // Throttle aggressive crawlers — 10s between requests prevents edge-request
-        // spikes (2026-07-24: Googlebot crawl caused 16K requests/hour).
-        crawlDelay: 10,
+        // No Crawl-delay. Bing honours Crawl-delay (Google ignores it); the old
+        // value of 10 held Bing to about 6 pages a minute against a ~1,700-URL
+        // surface while the named AI groups ran unthrottled. The owner removed it
+        // on 2026-12-01 after a capacity check: the indexable templates are cache
+        // HITs (ISR), and the dynamic routes are Disallowed (/api/) or noindex.
+        // Do not re-add the delay. Fallback if Bing load ever spikes: add a
+        // bingbot-specific group with a delay, or `Disallow: /compare?`.
       },
     ],
     sitemap: `${SITE_ORIGIN}/sitemap.xml`,

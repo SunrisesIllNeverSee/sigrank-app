@@ -77,6 +77,7 @@ import type {
   LiveOperator,
 } from "@/lib/board/live-types";
 import type { URMember } from "@/lib/board/unranked-status";
+import { urMemberProfileRel } from "@/lib/seo/indexing-policy";
 import { lbwFontVars } from "./fonts";
 import { mountRankedBoardCaptureSurface } from "@/lib/board/board-capture-surface";
 import "./proto-scoped.css";
@@ -144,6 +145,7 @@ import {
   type LiveOperatorDetail,
 } from "./enrich";
 import { useBoardSession } from "./session";
+import { archiveCountLabel } from "@/lib/stats/operator-counts";
 
 export interface LiveBoardWorkspaceProps {
   /** SSR payload — see lib/board/live-types.ts. */
@@ -1912,7 +1914,7 @@ export function LiveBoardWorkspace({
                     Operators ranked by how efficiently they use tokens, not how many.
                   </p>
                   <p className="bd-sub">
-                    Where would you place in the July 2026 field of 1,642? Run{" "}
+                    Where would you place among the {archiveCountLabel()}? Run{" "}
                     <code>npx sigrank</code> to see your Yield.{" "}
                     <Link href="/board/history" onClick={() => liveTrack.bannerCtaClicked({ target: "archive" })}>
                       See the archive →
@@ -2233,7 +2235,7 @@ export function LiveBoardWorkspace({
                                     <span>
                                       <span className="nm" title={member.location ? `${member.display_label} · ◍ ${member.location}` : member.display_label}>
                                         {member.profile_slug ? (
-                                          <Link className="nmtxt" href={"/user/" + encodeURIComponent(member.profile_slug)}>
+                                          <Link className="nmtxt" rel={urMemberProfileRel(member)} href={"/user/" + encodeURIComponent(member.profile_slug)}>
                                             {member.display_label}
                                           </Link>
                                         ) : <span className="nmtxt">{member.display_label}</span>}
@@ -2407,7 +2409,7 @@ export function LiveBoardWorkspace({
                   name; SHARE renders only when a real /s/<codename> share
                   target exists (no dead "#" anchors). */}
               {selOp && (
-                <a href={`/s/${encodeURIComponent(selOp.slug)}`}>SHARE</a>
+                <a href={`/s/${encodeURIComponent(selOp.slug)}`} rel="nofollow">SHARE</a>
               )}
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>

@@ -4,6 +4,7 @@
  * Adds COMPARE only when a signed-in operator selects someone else.
  * Shared by the peek rail and inspector; compare visibility is explicit.
  */
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 import Link from "next/link";
 import type { LiveOperator } from "@/lib/board/live-types";
 import { WatchButton } from "./WatchButton";
@@ -22,6 +23,7 @@ export function ProfileActions({
       <Link
         className="pkbtn"
         href={`/user/${encodeURIComponent(op.codename)}`}
+        rel={profileLinkRel(op.indexable)}
         onClick={(e) => e.stopPropagation()}
       >
         PROFILE

@@ -75,6 +75,8 @@ export type Platform = "ChatGPT" | "Claude" | "Pi" | "Gemini";
 
 export interface LeaderboardEntry {
   rank: number;
+  /** /user/<codename> is index-eligible; false/absent => links get rel=nofollow. */
+  indexable?: boolean;
   workflowMode?: "hitl" | "agentic" | "hybrid" | null;
   workflowEvidenceUrl?: string | null;
   periodStart?: string | null;

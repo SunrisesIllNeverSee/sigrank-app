@@ -247,6 +247,7 @@ export function SharePreview({
     return () => observer.disconnect();
   }, [hasOperator]);
   const slug = encodeURIComponent(d.op?.slug ?? d.codename);
+  // /s/<codename> is a noindex share page: real link for users, nofollow for crawlers.
   const href = `/s/${slug}#share-holocard`;
   const op = d.op;
   if (!op) return <p className="drill-note">— SELECT AN OPERATOR</p>;
@@ -256,10 +257,10 @@ export function SharePreview({
       <div className="sharecopy">
         <div className="sh-t">SHARE YOUR SIGNAL</div>
         <p className="sh-d">Create your share card.</p>
-        <a className="btn ghost" href={href}>Share card →</a>
+        <a className="btn ghost" href={href} rel="nofollow">Share card →</a>
         <span className="board-holocard-context">{population.tag}</span>
       </div>
-      <a ref={previewRef} className="pv2-pcard-scope" href={href} aria-label={`Share ${d.name} holographic card`}>
+      <a ref={previewRef} className="pv2-pcard-scope" href={href} rel="nofollow" aria-label={`Share ${d.name} holographic card`}>
         <div className="board-holocard-canvas" style={{ transform: `scale(${cardScale})` }}>
         <PassportCard
           id={`board-holocard-${cardId}`}
