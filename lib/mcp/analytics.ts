@@ -67,7 +67,9 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       props.sigrank_traffic = mcpTraffic(clientName, userAgent);
       // Sessions stay anonymous events: no PostHog person profile per session id.
       props.$process_person_profile = false;
-      if (event.event === "$mcp_tool_call") {
+      // @posthog/mcp 1.x records a call to a tool the server does not list as
+      // `$mcp_unknown_tool` (0.25 sent it as `$mcp_tool_call`), so stamp both.
+      if (event.event === "$mcp_tool_call" || event.event === "$mcp_unknown_tool") {
         const toolName = text(props.$mcp_tool_name);
         props.is_probe = isProbeCall(clientName, userAgent, toolName);
         props.sigrank_traffic = props.is_probe ? "probe" : "client";

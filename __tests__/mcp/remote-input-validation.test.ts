@@ -88,7 +88,7 @@ describe("remote sigrank probe flag and session id", () => {
     h.captured.length = 0;
     await callTool("__mcp_index_nonexistent__", {});
     await callTool("rank_paste", { input: 1, output: 1, cache_read: 1, cache_write: 1 });
-    const calls = h.captured.filter(e => e.event === "$mcp_tool_call");
+    const calls = h.captured.filter(e => e.event === "$mcp_tool_call" || e.event === "$mcp_unknown_tool");
     expect(calls.find(c => c.properties.$mcp_tool_name === "__mcp_index_nonexistent__")?.properties.is_probe).toBe(true);
     expect(calls.find(c => c.properties.$mcp_tool_name === "rank_paste")?.properties.is_probe).toBe(false);
     expect(calls.find(c => c.properties.$mcp_tool_name === "__mcp_index_nonexistent__")?.properties.mcp_tool_known).toBe(false);
@@ -110,7 +110,7 @@ describe("session distinct id on the wire", () => {
     h.captured.length = 0;
     await callTool("rank_paste", { input: 1, output: 1, cache_read: 1, cache_write: 1 }, { "mcp-session-id": "sess-secret-1" });
     await callTool("rank_paste", { input: 1, output: 1, cache_read: 1, cache_write: 1 });
-    const calls = h.captured.filter(e => e.event === "$mcp_tool_call");
+    const calls = h.captured.filter(e => e.event === "$mcp_tool_call" || e.event === "$mcp_unknown_tool");
     const withId = calls.find(c => String(c.distinctId ?? c.properties.distinct_id).startsWith("mcp-session:"));
     expect(withId).toBeTruthy();
     expect(calls.every(c => c.properties.$process_person_profile === false)).toBe(true);
