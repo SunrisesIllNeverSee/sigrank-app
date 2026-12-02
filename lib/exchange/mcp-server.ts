@@ -33,7 +33,7 @@ import {
   type ExchangeScope,
 } from "./mcp-tools";
 import { textResult } from "@/lib/mcp/protocol";
-import { SignalDiscoveryFilters } from "./signal-discovery";
+import { SignalDiscoveryFilters, signalDiscoveryNextActions } from "./signal-discovery";
 
 // ─── Tool definitions ───────────────────────────────────────────────────────
 
@@ -400,7 +400,10 @@ export async function dispatchExchangeTool(
       fields: parsed.error.issues.map(issue => issue.path.join(".")),
     }, true);
     try {
-      return textResult(await handleListSignals(parsed.data));
+      const result = await handleListSignals(parsed.data);
+      return textResult(result.outcome === "signals_empty"
+        ? { ...result, ...signalDiscoveryNextActions(parsed.data, typeof result.next_cursor === "string" ? result.next_cursor : null) }
+        : result);
     } catch {
       return textResult({ code: "upstream_unavailable", message: "Signal discovery is temporarily unavailable." }, true);
     }

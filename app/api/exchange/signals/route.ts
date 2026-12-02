@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listSignals } from "@/lib/exchange/signal-server";
-import { parseHttpSignalFilters } from "@/lib/exchange/signal-discovery";
+import { parseHttpSignalFilters, signalDiscoveryNextActions } from "@/lib/exchange/signal-discovery";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
       {
         signals: result.signals,
         next_cursor: result.next_cursor,
+        ...(result.signals.length === 0 ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
       },
       {
         headers: {
