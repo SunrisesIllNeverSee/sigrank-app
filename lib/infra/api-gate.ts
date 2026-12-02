@@ -4,28 +4,27 @@ import "server-only";
  * lib/api/gate.ts — CORPUS gate (Gate #3) for the public /api/v1 read endpoints.
  */
 
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { type NextRequest, type NextResponse } from "next/server";
 import { problemResponse } from "@/lib/infra/problem";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 
 /**
  * Length-safe constant-time string comparison for API key validation.
- * Hashes both inputs to fixed-length digests before timingSafeEqual,
- * avoiding the early-exit timing leak on length mismatch.
- *
- * Note: SHA-256 is used here as a fixed-length digest for constant-time
- * comparison, NOT as a password hash. API keys are high-entropy secrets
- * that do not require slow KDF hashing. CodeQL's "insufficient computational
- * effort" warning is a false positive in this context.
+ * Both inputs are zero-padded to the same length before timingSafeEqual, so
+ * comparison time does not depend on where they differ or on a length
+ * mismatch; equal padded bytes only count as a match when the original
+ * lengths are equal too. No hashing is involved: nothing here is stored.
  */
 function safeEqualStrings(a: string, b: string): boolean {
-  // SHA-256 used as a fixed-length digest for timingSafeEqual, not as a password hash.
-  // lgtm[js/hashing-insufficient-computational-effort]
-  const ha = createHash("sha256").update(a).digest();
-  // lgtm[js/hashing-insufficient-computational-effort]
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  const len = Math.max(ba.length, bb.length);
+  const pa = Buffer.alloc(len);
+  const pb = Buffer.alloc(len);
+  ba.copy(pa);
+  bb.copy(pb);
+  return timingSafeEqual(pa, pb) && ba.length === bb.length;
 }
 
 /** Max entries an unauthenticated caller may read (the public "top N"). */
