@@ -15,13 +15,13 @@ import "server-only";
  */
 
 import { notifyAgent } from "./agent-notifications";
+import { summarizeVerificationResult } from "./verification-summary";
+import { buildResubmissionBlock } from "./resubmission";
 import { getExchangeAdmin } from "./server";
 import { getAttemptSignal, listSignals } from "./signal-server";
 import { controlledActorIds } from "./signal-telemetry";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
-const MAX_CHECKS = 50;
-const MAX_TEXT = 500;
 const MAX_OTHER_SIGNALS = 3;
 const MAX_PUBLIC_LIST = 20;
 
@@ -30,47 +30,7 @@ export const CREDIT_NOTE =
   "GET /api/exchange/signals/{signal_id}/contributions. " +
   "Credit is not a payment, a Commitment or an acceptance of any proposal.";
 
-export interface CheckResult {
-  check_id: string;
-  outcome: string;
-}
-
-export interface VerificationSummary {
-  checks: CheckResult[];
-  note?: string;
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, MAX_TEXT) : undefined;
-}
-
-/**
- * The contributor-facing part of a verification's result_json: each check's id
- * and outcome, plus the Steward's `public_note` if one was written for the
- * contributor. Other result fields (internal notes, per-check remarks, verifier
- * details) are never shared. Accepts `checks` as a list or as an id → result map.
- */
-export function summarizeVerificationResult(resultJson: unknown): VerificationSummary {
-  const result = (resultJson && typeof resultJson === "object" ? resultJson : {}) as Record<string, unknown>;
-  const rawChecks = result.checks ?? result.check_results;
-  const entries: Array<[string | undefined, unknown]> = Array.isArray(rawChecks)
-    ? rawChecks.map((c): [string | undefined, unknown] => [undefined, c])
-    : rawChecks && typeof rawChecks === "object"
-      ? Object.entries(rawChecks as Record<string, unknown>)
-      : [];
-
-  const checks: CheckResult[] = [];
-  for (const [key, entry] of entries.slice(0, MAX_CHECKS)) {
-    const item = (entry && typeof entry === "object" ? entry : { outcome: entry }) as Record<string, unknown>;
-    const checkId = text(item.check_id) ?? key;
-    if (!checkId) continue;
-    const raw = item.outcome ?? item.status ?? item.passed;
-    const outcome = typeof raw === "boolean" ? (raw ? "passed" : "failed") : text(raw) ?? "unknown";
-    checks.push({ check_id: checkId.slice(0, 200), outcome });
-  }
-  const note = text(result.public_note);
-  return { checks, ...(note ? { note } : {}) };
-}
+export { summarizeVerificationResult, type CheckResult, type VerificationSummary } from "./verification-summary";
 
 /** An actor id is `actor:<16 hex>` when it came from an agent key; anything else cannot be notified. */
 function agentKeyHashFromActorId(actorId: unknown): string | null {
@@ -95,12 +55,15 @@ export async function notifyAttemptVerdict(input: {
   verificationId: string;
   status: string;
   resultJson: unknown;
+  /** Steward guidance already validated by the verification route. */
+  guidance?: unknown;
 }): Promise<boolean> {
   try {
     const eventType = NOTIFIED_OUTCOMES[input.status];
     const agentKeyHash = agentKeyHashFromActorId(input.attempt.actor_id);
     if (!eventType || !agentKeyHash) return false;
     const summary = summarizeVerificationResult(input.resultJson);
+    const resubmission = await buildResubmissionBlock({ attempt: input.attempt, status: input.status, resultJson: input.resultJson, guidance: input.guidance });
     return await notifyAgent({
       agentKeyHash,
       resourceId: String(input.attempt.signal_id),
@@ -112,6 +75,7 @@ export async function notifyAttemptVerdict(input: {
         outcome: input.status,
         checks: summary.checks,
         note: summary.note,
+        ...(resubmission ? { resubmission } : {}),
       },
     });
   } catch {
@@ -173,6 +137,12 @@ export async function buildVerificationReceipt(
     if (proposal) nextActions.push(proposal);
   }
   nextActions.push(...(await otherOpenSignals(signalId)));
+  const resubmission = await buildResubmissionBlock({
+    attempt,
+    status: verification.status,
+    resultJson: verification.result_json,
+    guidance: verification.guidance,
+  });
 
   return {
     signal_id: signalId,
@@ -183,6 +153,7 @@ export async function buildVerificationReceipt(
     submitted_at: attempt.submitted_at ?? null,
     verified_at: verification.completed_at ?? null,
     steward_summary: summarizeVerificationResult(verification.result_json),
+    ...(resubmission ? { resubmission } : {}),
     credit_note: CREDIT_NOTE,
     next_actions: nextActions,
   };

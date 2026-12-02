@@ -53,6 +53,7 @@ import {
 } from "./signal-server";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 import { buildVerificationReceipt } from "./contribution-return";
+import { pendingReviewFor, validatePreviousAttempt } from "./resubmission";
 import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
@@ -1099,12 +1100,14 @@ export async function handleGetAttempt(
     return { outcome: "not_found", signal_id: args.signal_id, attempt_id: args.attempt_id };
   }
   const verification = await getVerification(args.attempt_id);
+  const review = verification ? null : await pendingReviewFor(attempt);
   return {
     outcome: "attempt_found",
     attempt,
     verification: verification ?? null,
     ...(verification ? { receipt: await buildVerificationReceipt(attempt, verification) } : {}),
     qualification: await getAttemptQualification(attempt, verification),
+    ...(review ? { review } : {}),
     authoritative_exchange_state_advanced: false,
     note: "Attempt visibility is enforced. An attempt status is not an exchange state.",
   };
@@ -1178,6 +1181,7 @@ export async function handleCreateAttempt(
     signal_id: string;
     idempotency_key: string;
     declarations?: Record<string, unknown>;
+    previous_attempt_id?: string;
   },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
@@ -1240,6 +1244,16 @@ export async function handleCreateAttempt(
     };
   }
 
+  // An attempt that follows up an earlier one must name your own attempt on this Signal.
+  let previousAttemptId: string | undefined;
+  if (args.previous_attempt_id !== undefined && args.previous_attempt_id !== null) {
+    const previous = await validatePreviousAttempt({ previousAttemptId: args.previous_attempt_id, signalId: args.signal_id, actorId });
+    if (!previous.ok) {
+      return { outcome: previous.outcome, error: previous.error, authoritative_exchange_state_advanced: false };
+    }
+    previousAttemptId = previous.previousAttemptId;
+  }
+
   const requestHash = createHash("sha256").update(JSON.stringify(args)).digest("hex");
 
   try {
@@ -1250,6 +1264,7 @@ export async function handleCreateAttempt(
       idempotencyKey: args.idempotency_key,
       requestHash,
       declarations: args.declarations ?? {},
+      previousAttemptId,
     });
     await logEncounter({
       targetDomain: signal.publisher.domain,

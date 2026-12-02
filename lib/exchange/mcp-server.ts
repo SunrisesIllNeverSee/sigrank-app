@@ -219,6 +219,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID to attempt." },
         idempotency_key: { type: "string", minLength: 1, maxLength: 200, description: "Idempotency key. Same key + same content returns the original result." },
         declarations: { type: "object", description: "Attempt declarations (constraints_observed, unauthorized_actions_taken, requested_consideration)." },
+        previous_attempt_id: { type: "string", minLength: 1, maxLength: 200, description: "Optional. The attempt this one follows up: it must be your own attempt on this Signal with a verdict that is not passing. The earlier verdict is not changed. Retry is still limited by the Signal's published maximum attempts per agent." },
       },
     },
   },
@@ -470,6 +471,8 @@ export async function dispatchExchangeTool(
       signal_id,
       idempotency_key,
       declarations: typeof args.declarations === "object" && args.declarations !== null ? args.declarations as Record<string, unknown> : undefined,
+      // Passed through as given: the handler rejects anything that is not one of the caller's own attempts.
+      previous_attempt_id: args.previous_attempt_id as string | undefined,
     });
     return textResult(result);
   }

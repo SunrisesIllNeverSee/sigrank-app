@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAttempt, getVerification, getAttemptQualification } from "@/lib/exchange/signal-server";
+import { pendingReviewFor } from "@/lib/exchange/resubmission";
 import { requestIdentity } from "@/lib/exchange/server";
 import { ATTEMPT_AUTH_REQUIRED, resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
@@ -31,5 +32,7 @@ export async function GET(
 
   const verification = await getVerification(attempt_id);
   const qualification = await getAttemptQualification(attempt, verification);
-  return NextResponse.json({ ...attempt, qualification }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
+  // A submitted attempt with no verdict yet shows its review status and the Signal's published turnaround, if any.
+  const review = await pendingReviewFor(attempt);
+  return NextResponse.json({ ...attempt, qualification, ...(review ? { review } : {}) }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
 }

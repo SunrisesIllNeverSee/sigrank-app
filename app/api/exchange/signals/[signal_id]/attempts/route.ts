@@ -3,6 +3,7 @@ import { createAttempt, isAcceptingAttempts, countActorAttempts, countConcurrent
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
+import { validatePreviousAttempt } from "@/lib/exchange/resubmission";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
 /**
@@ -90,6 +91,19 @@ export async function POST(
     );
   }
 
+  // An attempt that follows up an earlier one must name your own attempt on this Signal.
+  let previousAttemptId: string | undefined;
+  if (body.previous_attempt_id !== undefined && body.previous_attempt_id !== null) {
+    const previous = await validatePreviousAttempt({ previousAttemptId: body.previous_attempt_id, signalId: signal_id, actorId });
+    if (!previous.ok) {
+      return NextResponse.json(
+        { outcome: previous.outcome, error: previous.error },
+        { status: previous.status, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
+      );
+    }
+    previousAttemptId = previous.previousAttemptId;
+  }
+
   // Compute request hash for idempotency
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
 
@@ -119,6 +133,7 @@ export async function POST(
       idempotencyKey,
       requestHash,
       declarations: body.declarations ?? {},
+      previousAttemptId,
     });
 
     await logEncounter({
@@ -137,13 +152,14 @@ export async function POST(
         signal_revision: result.signal_revision,
         signal_revision_hash: result.signal_revision_hash,
         status: result.status,
+        ...(previousAttemptId ? { previous_attempt_id: previousAttemptId } : {}),
         note: "Attempt created. Submit your work via the submit endpoint. This attempt does not grant any authority.",
       },
       { status: 201, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed";
-    const status = message.includes("Idempotency key reuse") ? 409 : 500;
+    const status = message.includes("Idempotency key reuse") ? 409 : message.includes("not available yet") ? 503 : 500;
     await logEncounter({
       targetDomain: signal.publisher.domain,
       endpoint: `/api/exchange/signals/${signal_id}/attempts`,

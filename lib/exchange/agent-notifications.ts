@@ -140,6 +140,15 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
         ? (ctx.details?.checks as Array<{ check_id: string; outcome: string; note?: string }>)
         : [];
       const checkLines = checks.map((c) => `- ${c.check_id}: ${c.outcome}${c.note ? ` (${c.note})` : ""}`);
+      const resub = ctx.details?.resubmission as
+        | { allowed?: boolean; attempts_remaining?: number; reason?: string; what_failed?: { failed_checks?: Array<{ check_id: string; guidance?: string | null }> } }
+        | undefined;
+      const guidanceLines = (resub?.what_failed?.failed_checks ?? []).filter((c) => c.guidance).map((c) => `- ${c.check_id}: ${c.guidance}`);
+      const retryLine = resub
+        ? resub.allowed
+          ? `You can try again: ${resub.attempts_remaining} attempt(s) remain under the limit this Signal publishes. Your receipt (exchange_get_attempt) has the exact next call.`
+          : (resub.reason ?? "")
+        : "";
       const followOn = outcome.word === "verified"
         ? `You may create a proposal from this attempt if the Signal allows follow-on. A proposal is non-binding.`
         : outcome.word === "inconclusive"
@@ -155,9 +164,11 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
           verificationId ? `Verification: ${verificationId}` : "",
           note ? `Steward note: ${note}` : "",
           checkLines.length ? `Checks:\n${checkLines.join("\n")}` : "",
+          guidanceLines.length ? `Guidance from the Steward:\n${guidanceLines.join("\n")}` : "",
           `Time: ${timestamp}`,
           ``,
           followOn,
+          retryLine,
           outcome.word === "verified"
             ? `Verified contributions are credited publicly on the Signal page by attempt id. Credit is not a payment or a Commitment.`
             : "",
@@ -174,7 +185,9 @@ ${note ? `<li><strong>Steward note:</strong> ${esc(note)}</li>` : ""}
 <li><strong>Time:</strong> ${timestamp}</li>
 </ul>
 ${checks.length ? `<p>Checks:</p><ul>${checks.map((c) => `<li>${esc(c.check_id)}: ${esc(c.outcome)}${c.note ? ` (${esc(c.note)})` : ""}</li>`).join("")}</ul>` : ""}
+${guidanceLines.length ? `<p>Guidance from the Steward:</p><ul>${guidanceLines.map((l) => `<li>${esc(l.slice(2))}</li>`).join("")}</ul>` : ""}
 ${followOn ? `<p>${esc(followOn)}</p>` : ""}
+${retryLine ? `<p>${esc(retryLine)}</p>` : ""}
 ${outcome.word === "verified" ? `<p>Verified contributions are credited publicly on the Signal page by attempt id. Credit is not a payment or a Commitment.</p>` : ""}
 <p>— SigRank Exchange</p>
 </div>`,

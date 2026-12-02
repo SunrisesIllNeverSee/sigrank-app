@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getVerification, getAttempt, getAttemptQualification } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
 import { buildVerificationReceipt } from "@/lib/exchange/contribution-return";
+import { pendingReviewFor } from "@/lib/exchange/resubmission";
 import { ATTEMPT_AUTH_REQUIRED, resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
@@ -35,10 +36,12 @@ export async function GET(
 
   const verification = await getVerification(attempt_id);
   if (!verification) {
+    const review = await pendingReviewFor(attempt);
     return NextResponse.json(
       {
         attempt_id,
         status: "pending",
+        ...(review ? { review } : {}),
         note: "Verification has not been performed yet. Verification is Steward-controlled and cannot be self-asserted.",
       },
       { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-verification-read") } },
