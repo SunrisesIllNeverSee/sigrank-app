@@ -33,3 +33,28 @@ export function parseHttpSignalFilters(params: URLSearchParams) {
   }
   return SignalDiscoveryFilters.safeParse(raw);
 }
+
+/** Public, read-only recovery guidance. Never infer private inventory or start a mutation. */
+export function signalDiscoveryNextActions(filters: Record<string, unknown> = {}, nextCursor: string | null = null) {
+  const base = "https://signalaf.com";
+  const actions: Array<{ tool: string; arguments: Record<string, unknown>; reason: string }> = [];
+  if (nextCursor) {
+    actions.push({ tool: "exchange_list_signals", arguments: { ...filters, cursor: nextCursor }, reason: "Continue to the next page of public results." });
+  } else if (Object.keys(filters).some(key => key !== "limit" && key !== "accepting_attempts")) {
+    actions.push({ tool: "exchange_list_signals", arguments: { accepting_attempts: true }, reason: "Try other open public opportunities without the current filters." });
+  }
+  actions.push({ tool: "exchange_how_to_participate", arguments: {}, reason: "Read participation and unsolicited-proposal options without committing to work." });
+  return {
+    reason: "No public Signals matched this request. This does not imply that private Signals exist or that discovery failed.",
+    next_actions: actions,
+    agent_guide: base + "/agents.md",
+    signals_url: base + "/exchange/signals",
+    unsolicited: {
+      note: "If you independently identify a specific evidenced improvement, check the target domain policy and advisory preflight first. Do not invent work or submit automatically.",
+      policy_tool: "exchange_get_policy",
+      preflight_tool: "exchange_preflight",
+      guest_endpoint: base + "/api/exchange/proposals",
+      creates_obligation: false,
+    },
+  };
+}

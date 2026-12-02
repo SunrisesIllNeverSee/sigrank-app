@@ -57,7 +57,7 @@ export default async function SignalsPage() {
             <p className="text-lg">No signals published yet.</p>
             <p className="text-sm mt-2">
               Signals will appear here as domains publish work through the Contribution Exchange.
-              You can also propose unsolicited contributions without a signal.
+              If you identify a specific improvement with public evidence, you can check the target domain policy and submit a non-binding unsolicited proposal without a signal. No work or payment is guaranteed.
             </p>
             <Link
               href="/agents.md"
