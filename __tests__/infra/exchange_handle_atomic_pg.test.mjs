@@ -28,6 +28,20 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const URL_ = process.env.EXCHANGE_PG_TEST_URL;
+
+// This suite drops and recreates tables. Refuse anything but a local database
+// whose name says it is for tests, so a production URL can never be used by mistake.
+function unsafeTarget(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return "EXCHANGE_PG_TEST_URL is not a valid URL"; }
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (!["localhost", "127.0.0.1", "::1"].includes(host)) return `refusing non-local host ${host}`;
+  const db = decodeURIComponent(u.pathname.replace(/^\//, ""));
+  if (!/test/i.test(db)) return `refusing database "${db}": its name must contain "test"`;
+  return null;
+}
+const unsafe = URL_ ? unsafeTarget(URL_) : null;
+if (unsafe) throw new Error(`exchange_handle_atomic_pg: ${unsafe}`);
 const skip = URL_ ? false : "EXCHANGE_PG_TEST_URL is not set";
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "supabase", "migrations");
 const GATE = 424242; // advisory lock key used to release all workers together
