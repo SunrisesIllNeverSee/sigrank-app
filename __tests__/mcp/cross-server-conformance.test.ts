@@ -420,10 +420,7 @@ const SPEC: Record<string, Record<string, Spec>> = {
 /** Checks expected to fail today for Exchange (the hand-rolled route cannot speak the modern era). */
 const EXCHANGE_MODERN_BUG = new Set(["discover", "tools_list", "tools_call_anon"]);
 const KNOWN_FAILING_UNTIL_MIGRATED = (sid: Sid, era: string, check: string) =>
-  (!EXCHANGE_SDK_MIGRATED && sid === "exchange" && era === "modern-2026-07-28" && EXCHANGE_MODERN_BUG.has(check)) ||
-  // Tracked defect (app/api/mcp/route.ts, not changed here): /api/mcp rejects the 2025-03-26 batch the spec requires it to answer.
-  // it.fails: passes while the defect exists, fails (=> delete this line) once it is fixed.
-  (sid === "sigrank" && era === "legacy-2025-03-26" && check === "batch");
+  !EXCHANGE_SDK_MIGRATED && sid === "exchange" && era === "modern-2026-07-28" && EXCHANGE_MODERN_BUG.has(check);
 
 describe("cross-server conformance: spec contract per server x era x check", () => {
   for (const era of Object.keys(SPEC)) {
@@ -473,17 +470,11 @@ for (const v of LEGACY_VERSIONS) {
   const era = `legacy-${v}`;
   diff("sigrank", era, "malformed_json", { kind: "legitimate", expected: PV, why: PREPARSE });
   diff("sigrank", era, "invalid_envelope", { kind: "legitimate", expected: PV, why: PREPARSE });
-  diff("sigrank", era, "batch", {
-    kind: "defect",
-    expected: { status: "400", ct: "json", pvHeader: "present", rpc: "error:-32600" },
-    why: "/api/mcp rejects every JSON array with -32600 in its own pre-parse (it assumes a single message); the SDK (Analyst, and now Exchange) answers the batch. Tracked defect in app/api/mcp/route.ts, outside the protocol fix-round scope.",
-  });
   diff("exchange", era, "initialize", { kind: "legitimate", expected: PV, why: EX_INIT_HEADER });
   diff("exchange", era, "malformed_json", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
   diff("exchange", era, "invalid_envelope", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
 }
 diff("sigrank", "modern-2026-07-28", "malformed_json", { kind: "legitimate", expected: PV, why: PREPARSE });
-diff("sigrank", "modern-2026-07-28", "batch", { kind: "legitimate", expected: PV, why: PREPARSE });
 diff("exchange", "modern-2026-07-28", "malformed_json", { kind: "legitimate", expected: PV, why: EX_PREPARSE });
 diff("exchange", "unsupported-version", "initialize_version", { kind: "legitimate", expected: PV, why: EX_INIT_HEADER });
 const EX_ACCEPT = "Exchange keeps serving clients that do not offer BOTH application/json and text/event-stream (curl, health probes, older registries), as the pre-migration route did: the route rewrites Accept before the SDK, which would answer 406. A client that did not ask for text/event-stream gets the single SSE frame unwrapped to plain JSON. Deliberate leniency, pinned here and in exchange-sdk-protocol.test.ts.";

@@ -101,7 +101,46 @@ export async function POST(req: NextRequest) {
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+  // A JSON-RPC batch (legacy 2025-era clients) goes straight to the SDK, which
+  // answers each message or rejects the batch as its protocol era requires
+  // (initialize is never allowed inside a batch, so only tools/list items are
+  // recorded here; SigRank tools/call items are recorded by the tool handler).
+  // The Exchange bridge handles single messages only: an Exchange tool inside a
+  // batch reaches the SDK, which does not register it, so it never runs.
+  if (Array.isArray(message)) {
+    const batch = message as unknown[];
+    for (const item of batch) {
+      const m = item as Partial<RpcRequest> | null;
+      if (!m || typeof m !== "object" || m.method !== "tools/list") continue;
+      await recordMcpCall({
+        ...requestTelemetry,
+        request_id: requestId,
+        server_id: "sigrank",
+        transport: "remote_mcp",
+        operation: "tools_list",
+        auth_tier: "anonymous",
+        result: "success",
+        duration_ms: Date.now() - startTime,
+        ip_hash: ipHash,
+        client_name: clientName,
+        client_version: clientVersion,
+        host,
+        metadata: { batch: true },
+      });
+    }
+    const forwarded = new Headers(req.headers);
+    forwarded.delete("content-length");
+    forwarded.set("x-mcp-start-time", String(startTime));
+    forwarded.set("x-request-id", requestId);
+    const response = await mcpHandler.fetch(new Request(req.url, { method: "POST", headers: forwarded, body: rawBody }));
+    try {
+      return response;
+    } finally {
+      await posthogMcp?.flush().catch(() => {});
+    }
+  }
+
+  if (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "invalid_request", clientName });
     return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
