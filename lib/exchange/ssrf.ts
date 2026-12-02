@@ -195,7 +195,7 @@ export async function pinnedExchangeFetch(url: string, init: PinnedFetchInit = {
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
           if (size > MAX_RESPONSE_BODY) {
-            req.destroy(new Error("SSRF guard: response exceeds 1MB limit"));
+            req.destroy(Object.assign(new Error("SSRF guard: response exceeds 1MB limit"), { status: res.statusCode }));
             return;
           }
           chunks.push(chunk);
