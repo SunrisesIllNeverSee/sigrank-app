@@ -29,7 +29,7 @@ describe("compareClaimsToLive", () => {
     const p = compareClaimsToLive(claims, allVersions([...claims.tools, "exchange_propose"]));
     expect(p.join("\n")).toMatch(/missing from manifest: exchange_propose/);
   });
-  it("flags an era that errors live (the pre-FIX-01 modern-era 400)", () => {
+  it("flags an era that errors live (the old modern-era 400)", () => {
     const live = allVersions(claims.tools);
     live["2026-07-28"] = { error: "tools/list -> -32602 Unsupported protocol version" };
     expect(compareClaimsToLive(claims, live).join("\n")).toMatch(/2026-07-28 failed live/);
@@ -119,13 +119,27 @@ describe("publish workflow guards (static check of .github/workflows/mcp-registr
     const next = wf.indexOf("\n      - name:", i + 1);
     return wf.slice(i, next === -1 ? undefined : next);
   };
-  it("the publish job runs in the mcp-registry-publish Environment (secret scoped to main + reviewer)", () => {
-    expect(wf).toMatch(/jobs:\n {2}publish:\n {4}runs-on: ubuntu-latest\n(?: {4}#.*\n)* {4}environment: mcp-registry-publish\n/);
+  const job = (name: string) => {
+    const i = wf.indexOf(`\n  ${name}:\n`);
+    expect(i, `job "${name}" exists`).toBeGreaterThan(-1);
+    const next = wf.slice(i + 1).search(/\n {2}[a-z_-]+:\n/);
+    return wf.slice(i, next === -1 ? undefined : i + 1 + next);
+  };
+  it("validation and the dry run run in an ungated job (no Environment, no secret)", () => {
+    const v = job("validate");
+    expect(v).not.toMatch(/environment:/);
+    expect(v).not.toMatch(/secrets\./);
+    expect(v).toMatch(/- name: Validate server files/);
   });
-  it("login and publish run only for a real publish from refs/heads/main", () => {
-    for (const n of ["Log in with the signalaf.com domain key", "Publish"]) {
-      expect(step(n)).toMatch(/if: \$\{\{ !inputs\.dry_run && github\.ref == 'refs\/heads\/main' \}\}/);
-    }
+  it("only the publish job enters the mcp-registry-publish Environment, after validate, for a real publish from main", () => {
+    const p = job("publish");
+    expect(p).toMatch(/needs: validate/);
+    expect(p).toMatch(/if: \$\{\{ !inputs\.dry_run && inputs\.production_verified && github\.ref == 'refs\/heads\/main' \}\}/);
+    expect(p).toMatch(/\n {4}environment: mcp-registry-publish\n/);
+    expect(p).toMatch(/- name: Log in with the signalaf\.com domain key/);
+    expect(p).toMatch(/- name: Publish\n/);
+    expect(p).toMatch(/- name: Live production gate, strict[\s\S]*mcp-registry-live-gate\.mjs/);
+    expect(p).not.toMatch(/continue-on-error/);
   });
   it("a real publish from a non-main ref, or without production_verified, fails the job", () => {
     expect(step("Refuse real publish from a non-main ref")).toMatch(/github\.ref != 'refs\/heads\/main'[\s\S]*exit 1/);

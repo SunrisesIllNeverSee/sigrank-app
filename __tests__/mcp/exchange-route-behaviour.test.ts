@@ -1,6 +1,7 @@
 // @vitest-environment node
 /**
- * Exchange MCP protocol fix round (R02 findings M1-M5, m1-m3).
+ * Exchange MCP route behaviour on the SDK handler: error sanitising, initialize
+ * recording, SDK rejections, batches, argument coercion and response shaping.
  *
  * recordMcpCall is mocked so the telemetry rows can be asserted; everything
  * else is real: resolveScopes / validateAgentKey (no Supabase env, so a bad key
@@ -30,14 +31,14 @@ vi.mock("@/lib/exchange/mcp-server", async (orig) => {
   };
 });
 
-process.env.EXCHANGE_REFERENCE_ADMIN_KEY = "test-admin-key-for-fixround";
+process.env.EXCHANGE_REFERENCE_ADMIN_KEY = "test-admin-key-for-route-behaviour";
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 import { POST } from "@/app/api/exchange/mcp/route";
 
 const URL_ = "https://signalaf.com/api/exchange/mcp";
-const KEY = "test-admin-key-for-fixround";
+const KEY = "test-admin-key-for-route-behaviour";
 const BOTH = "application/json, text/event-stream";
 
 function req(body: unknown, headers: Record<string, string | undefined> = {}) {
@@ -67,7 +68,7 @@ const init = (v = "2025-06-18") => ({ jsonrpc: "2.0", id: 1, method: "initialize
 
 beforeEach(() => { h.record.mockClear(); h.dispatchThrows = false; });
 
-describe("M1: unexpected failures never leak internal text and are recorded", () => {
+describe("unexpected failures never leak internal text and are recorded", () => {
   const BAD = { "x-exchange-agent-key": "definitely-not-a-key" };
   const noLeak = async (res: Response) => {
     const text = await res.text();
@@ -102,7 +103,7 @@ describe("M1: unexpected failures never leak internal text and are recorded", ()
   });
 });
 
-describe("M2: initialize is recorded only after the SDK decides", () => {
+describe("initialize is recorded only after the SDK decides", () => {
   it("a successful initialize is recorded as success", async () => {
     const res = await POST(req(init("2025-11-25")));
     expect(res.status).toBe(200);
@@ -140,7 +141,7 @@ describe("M2: initialize is recorded only after the SDK decides", () => {
   });
 });
 
-describe("M3: SDK-originated rejections are recorded with bounded codes", () => {
+describe("SDK-originated rejections are recorded with bounded codes", () => {
   const expectOne = (error_code: string, operation = "invalid_request") => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toMatchObject({ operation, result: "invalid_request", error_code });
@@ -217,7 +218,7 @@ describe("M3: SDK-originated rejections are recorded with bounded codes", () => 
   });
 });
 
-describe("M4: batches are decided by the SDK per era", () => {
+describe("batches are decided by the SDK per era", () => {
   const batch = [
     { jsonrpc: "2.0", id: 1, method: "tools/list" },
     { jsonrpc: "2.0", id: 2, method: "ping" },
@@ -269,7 +270,42 @@ describe("M4: batches are decided by the SDK per era", () => {
   });
 });
 
-describe("m1: non-object tools/call arguments keep the pre-migration tool-level result", () => {
+describe("batch error telemetry: one row per distinct failing request", () => {
+  const msgsOf = (text: string) => [...text.matchAll(/^data:\s*(.*)$/gm)].map((m) => JSON.parse(m[1])).flatMap((m) => (Array.isArray(m) ? m : [m]));
+
+  it("two handler internal errors in one batch: each recorded once by its handler, none duplicated by the route", async () => {
+    const res = await POST(legacy(
+      [{ jsonrpc: "2.0", id: 1, method: "tools/list" }, { jsonrpc: "2.0", id: 2, method: "tools/list" }],
+      { "mcp-protocol-version": "2025-03-26", "x-exchange-agent-key": "definitely-not-a-key" },
+    ));
+    await res.text();
+    const internal = rows().filter((r) => r.error_code === "internal_error");
+    expect(internal).toHaveLength(2);
+    expect(internal.every((r) => r.operation === "tools_list")).toBe(true);
+  });
+
+  it("the same error code on two different requests is recorded for each request", async () => {
+    const res = await POST(legacy(
+      [{ jsonrpc: "2.0", id: 1, method: "no/such" }, { jsonrpc: "2.0", id: 2, method: "also/missing" }],
+      { "mcp-protocol-version": "2025-03-26" },
+    ));
+    const ids = msgsOf(await res.text()).filter((m) => m.error?.code === -32601).map((m) => m.id).sort();
+    expect(ids).toEqual([1, 2]);
+    expect(rows().filter((r) => r.error_code === "method_not_found")).toHaveLength(2);
+  });
+});
+
+describe("argument coercion with a client content-length", () => {
+  it("a coerced body is forwarded without the stale content-length and still succeeds", async () => {
+    const raw = JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "exchange_get_signal", arguments: "oops" } });
+    const res = await POST(legacy(raw, { "content-length": String(Buffer.byteLength(raw)) }));
+    expect(res.status).toBe(200);
+    const body = await bodyOf(res);
+    expect(JSON.parse(body.result.content[0].text)).toMatchObject({ code: "invalid_arguments" });
+  });
+});
+
+describe("non-object tools/call arguments keep the pre-migration tool-level result", () => {
   for (const [label, args] of [["string", "oops"], ["array", [1]], ["null", null], ["number", 5]] as const) {
     it(`arguments=${label}: invalid_arguments tool result (not an SDK -32602), recorded as a tools_call error`, async () => {
       h.record.mockClear();
@@ -285,7 +321,7 @@ describe("m1: non-object tools/call arguments keep the pre-migration tool-level 
   }
 });
 
-describe("m2/m3: Accept leniency and response shaping", () => {
+describe("Accept leniency and response shaping", () => {
   const list = { jsonrpc: "2.0", id: 2, method: "tools/list" };
 
   for (const [label, accept] of [["no Accept", undefined], ["application/json only", "application/json"], ["text/event-stream only", "text/event-stream"]] as const) {
@@ -330,7 +366,7 @@ describe("m2/m3: Accept leniency and response shaping", () => {
   });
 });
 
-describe("M5: recordMcpCall operation and tier per path (real deriveAuthTier / resolveScopes)", () => {
+describe("recordMcpCall operation and tier per path (real deriveAuthTier / resolveScopes)", () => {
   it("each path records exactly one row with the right operation, result and tier", async () => {
     const cases: Array<[string, NextRequest, Record<string, unknown>]> = [
       ["initialize", req(init()), { operation: "initialize", result: "success" }],
@@ -358,7 +394,7 @@ describe("M5: recordMcpCall operation and tier per path (real deriveAuthTier / r
   });
 });
 
-describe("m7: the missing_scope denial keeps the pre-migration (main c968988c) result shape", () => {
+describe("the missing_scope denial keeps the pre-migration (main c968988c) result shape", () => {
   const call = { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "exchange_propose", arguments: {} } };
   const MAIN_SHAPE = {
     error: "Missing required scope: exchange:propose",

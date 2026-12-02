@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * R01 M2 / m3 on the Exchange route: batch cap, per-IP rate limit (a batch of N
+ * Exchange route limits: batch cap, per-IP rate limit (a batch of N
  * is charged N slots), and the trusted client IP used for ip_hash.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -35,7 +35,7 @@ const batchOf = (n: number) => Array.from({ length: n }, (_, i) => ({ jsonrpc: "
 
 beforeEach(() => { h.record.mockClear(); h.limit.mockClear(); h.hash.mockClear(); });
 
-describe("M2: batch cap", () => {
+describe("batch cap", () => {
   it("an 11-element batch is rejected with 400 -32600 before the SDK", async () => {
     expect(MAX_BATCH_LENGTH).toBe(10);
     const res = await POST(call(batchOf(11)));
@@ -55,7 +55,7 @@ describe("M2: batch cap", () => {
   });
 });
 
-describe("M2: per-IP route rate limit", () => {
+describe("per-IP route rate limit", () => {
   it("returns 429 with Retry-After once the limiter denies, before the body is processed", async () => {
     h.limit.mockResolvedValueOnce({ ok: false, retryAfter: 30, limit: 120, remaining: 0, reset: 30 });
     const res = await POST(call({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
@@ -73,7 +73,7 @@ describe("M2: per-IP route rate limit", () => {
   });
 });
 
-describe("m3: ip_hash uses the trusted client IP", () => {
+describe("ip_hash uses the trusted client IP", () => {
   it("prefers x-real-ip over a client-supplied first x-forwarded-for entry", async () => {
     await (await POST(call({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } } },
       { "x-real-ip": "198.51.100.7", "x-forwarded-for": "203.0.113.99, 198.51.100.7" }))).text();
