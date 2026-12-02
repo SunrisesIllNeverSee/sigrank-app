@@ -72,6 +72,7 @@ export async function GET(request: Request) {
   if (db === null) degraded.push("supabase_unconfigured");
 
   const out: Record<string, unknown> = {};
+  const serverHealth: Record<string, { unavailableHours: number; stateAvailable: boolean; action: string }> = {};
   let deliveryFailed = false;
   for (const serverId of MCP_SERVERS) {
     const supa: Array<number | null> = [];
@@ -118,6 +119,11 @@ export async function GET(request: Request) {
         deliveryFailed = true;
       }
     }
+    serverHealth[serverId] = {
+      unavailableHours: supa.filter((count) => count === null).length,
+      stateAvailable: state !== "unavailable",
+      action: decision.action,
+    };
     out[serverId] = {
       action: decision.action,
       reason: decision.reason,
@@ -162,6 +168,15 @@ export async function GET(request: Request) {
         text: `The daily retention job (mcp_calls_retention, run ${cap.ranAt}) deleted ${cap.deletedByCap} rows early to stay under the row ceiling. Per-request detail for those rows is gone; their counts are in exchange_mcp_calls_daily. Likely a request flood: check rejection rows (metadata.rejection) and ip_hash concentration.`,
       })
     : null;
+
+  console.info("[mcp-persistence-check] health", JSON.stringify({
+    ok: !deliveryFailed,
+    posthogReader: ph !== null,
+    supabaseConfigured: db !== null,
+    degraded,
+    checkedHours: bounds.length,
+    servers: serverHealth,
+  }));
 
   return Response.json(
     {
