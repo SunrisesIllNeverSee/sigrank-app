@@ -31,5 +31,5 @@ export async function GET(
 
   const verification = await getVerification(attempt_id);
   const qualification = await getAttemptQualification(attempt, verification);
-  return NextResponse.json({ ...attempt, verification, qualification }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
+  return NextResponse.json({ ...attempt, qualification }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
 }
