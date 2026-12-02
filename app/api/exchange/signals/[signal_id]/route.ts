@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSignal } from "@/lib/exchange/signal-server";
+import { getPublicVerifiedContributions } from "@/lib/exchange/contribution-return";
 import { logEncounter } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
@@ -48,7 +49,9 @@ export async function GET(
       metadata: { type: signal.type, status: signal.status },
     });
 
-    return NextResponse.json(signal, {
+    const verified_contributions = await getPublicVerifiedContributions(signal.signal_id);
+
+    return NextResponse.json({ ...signal, verified_contributions }, {
       headers: {
         "Cache-Control": "public, max-age=60",
         ...distributedRateLimitHeaders(rl, "signal-detail"),

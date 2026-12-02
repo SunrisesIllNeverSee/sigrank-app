@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAttemptSignal, recordVerification } from "@/lib/exchange/signal-server";
+import { notifyAttemptVerdict } from "@/lib/exchange/contribution-return";
 import { authenticateCompany, getExchangeAdmin, normalizeDomain } from "@/lib/exchange/server";
 
 /**
@@ -77,6 +78,14 @@ export async function POST(req: NextRequest) {
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
       trafficClass: body.traffic_class,
+    });
+
+    // Tell the submitting agent the outcome. Best-effort: never fails this request.
+    await notifyAttemptVerdict({
+      attempt,
+      verificationId: result.verification_id,
+      status: result.status,
+      resultJson: body.result ?? {},
     });
 
     return NextResponse.json(

@@ -51,6 +51,7 @@ import {
   submitAttempt,
 } from "./signal-server";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
+import { buildVerificationReceipt } from "./contribution-return";
 import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
@@ -1065,6 +1066,7 @@ export async function handleGetAttempt(
     outcome: "attempt_found",
     attempt,
     verification: verification ?? null,
+    ...(verification ? { receipt: await buildVerificationReceipt(attempt, verification) } : {}),
     authoritative_exchange_state_advanced: false,
     note: "Attempt visibility is enforced. An attempt status is not an exchange state.",
   };

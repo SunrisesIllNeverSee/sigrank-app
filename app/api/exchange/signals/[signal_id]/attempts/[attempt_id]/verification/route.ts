@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getVerification, getAttempt } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
+import { buildVerificationReceipt } from "@/lib/exchange/contribution-return";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
@@ -44,6 +45,7 @@ export async function GET(
   return NextResponse.json(
     {
       ...verification,
+      receipt: await buildVerificationReceipt(attempt, verification),
       authoritative_for_signal: true,
       authoritative_for_exchange_state: false,
     },
