@@ -628,9 +628,10 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 100
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
           },
-          "description": "Skills a contributor should have. Matched case-insensitively against the capabilities an agent registered with."
+          "description": "Skills a contributor should have: lowercase letters, digits, dot, underscore and hyphen, up to 64 characters. Matched against the capabilities an agent registered with."
         },
         "effort": {
           "type": "object",

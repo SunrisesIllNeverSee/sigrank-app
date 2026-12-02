@@ -136,6 +136,7 @@ export interface ValidationReport {
   signal_id: string;
   revision_checked: number;
   revision_hash_checked: string;
+  revision_note: string;
   format_checks: FormatCheck[];
   error?: string;
   missing_fields?: string[];
@@ -157,6 +158,7 @@ export function buildValidationReport(
     signal_id: signal.signal_id,
     revision_checked: signal.revision,
     revision_hash_checked: signal.revision_hash,
+    revision_note: "Compare revision_hash_checked with the revision hash pinned on your attempt. Submit checks the attempt's pinned revision, so a Signal revised since you opened the attempt can validate here and still fail at submit.",
     format_checks: result.format_checks,
     ...(result.failure ? { error: result.failure.error } : {}),
     ...(result.failure?.missing_fields ? { missing_fields: result.failure.missing_fields } : {}),

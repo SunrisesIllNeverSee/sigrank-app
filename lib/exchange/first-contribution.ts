@@ -87,7 +87,7 @@ export function buildFirstContributionRoute(base: string, search: SignalSearch) 
         step: 4,
         name: "validate",
         call: { tool: "exchange_validate_submission", arguments: { signal_id: signalId, media_type: "application/json", body: "<your submission, as JSON text>" } },
-        then: "Fix every failed format check and validate again. This writes nothing and costs no attempt. It is a format check, not verification.",
+        then: "Fix every failed format check and validate again. This creates no attempt and costs no attempt slot. It is a format check, not verification.",
         examples: base + "/schemas/exchange-signal/1.1/examples",
       },
       {

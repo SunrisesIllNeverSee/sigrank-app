@@ -38,7 +38,7 @@ export type SignalLifecycleStage =
 
 export type SignalTrafficClass = "controlled" | "external" | "unclassified";
 
-function controlledActorIds(): Set<string> {
+export function controlledActorIds(): Set<string> {
   return new Set(
     (process.env.EXCHANGE_CONTROLLED_ACTOR_IDS ?? "")
       .split(",")

@@ -241,8 +241,12 @@ export const SignalDifficultySchema = z.enum(["starter", "standard", "advanced"]
  *   receive. Informational; it does not close the Signal.
  * - review_sla_hours: expected hours for the Steward to return a verdict.
  */
+/** Capability names: short, lowercase, no separators that would change a query. */
+export const CAPABILITY_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+export const SignalCapabilitySchema = z.string().trim().toLowerCase().regex(CAPABILITY_PATTERN, "Capabilities use lowercase letters, digits, dot, underscore and hyphen (up to 64 characters)");
+
 export const SignalRequirementsSchema = z.object({
-  capabilities: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+  capabilities: z.array(SignalCapabilitySchema).max(30).optional(),
   effort: ProposalEffortSchema.optional(),
   difficulty: SignalDifficultySchema.optional(),
   resources: z.array(z.string().trim().min(1).max(500)).max(30).optional(),
@@ -256,6 +260,8 @@ export type SignalRequirementsInput = z.infer<typeof SignalRequirementsSchema>;
 
 export const ExchangeSignalInputSchema10 = z.object({
   schema_version: z.literal("exchange-signal/1.0"),
+  /** 1.1-only. Rejected on a 1.0 document rather than dropped. */
+  requirements: z.never({ message: "requirements need schema_version exchange-signal/1.1" }).optional(),
   signal_id: z.string().min(3).max(200).optional(), // auto-generated if absent
   type: SignalTypeSchema,
   challenge_kind: ChallengeKindSchema.optional(),

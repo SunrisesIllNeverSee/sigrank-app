@@ -17,7 +17,7 @@ import "server-only";
 import { notifyAgent } from "./agent-notifications";
 import { getExchangeAdmin } from "./server";
 import { getAttemptSignal, listSignals } from "./signal-server";
-import { signalTrafficClass } from "./signal-telemetry";
+import { controlledActorIds } from "./signal-telemetry";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
 const MAX_CHECKS = 50;
@@ -193,57 +193,64 @@ export interface PublicVerifiedContributions {
   attempts: Array<{ attempt_id: string; verified_at: string | null; revision: number | null }>;
 }
 
-/** Verified attempts read to build the public list. Controlled attempts are dropped from this set before counting. */
-const MAX_PUBLIC_SCAN = 1000;
+const quoteList = (values: string[]) => `(${values.map((v) => `"${v.replace(/["\\]/g, "")}"`).join(",")})`;
 
 /**
  * Public record of passed attempts on a Signal. Attempt id, date and revision only.
  * Attempts classed `controlled` (our own test runs: the actor is on the configured
  * controlled list, or the Steward asserted it when verifying) are left out of both
  * the count and the list, so the public number is outside participation only.
+ * The exclusion is done in the query, so the count is exact with no row cap.
  * Throws when the data cannot be read, so callers can say "unavailable" rather than
  * showing a false zero.
  */
 export async function getPublicVerifiedContributions(signalId: string): Promise<PublicVerifiedContributions> {
-  const empty = { count: 0, attempts: [] };
   const db = getExchangeAdmin();
-  const { data: attempts, error } = await db
-    .from("signal_attempts")
-    .select("id, actor_id, signal_revision, updated_at")
-    .eq("signal_id", signalId)
-    .eq("status", "verified")
-    .order("updated_at", { ascending: false })
-    .limit(MAX_PUBLIC_SCAN);
-  if (error) throw error;
-  if (!attempts?.length) return empty;
+  const controlledActors = [...controlledActorIds()];
 
-  const attemptIds = attempts.map((a: { id: string }) => a.id);
-  type PassedRun = { attempt_id: string; completed_at: string; traffic_class?: string | null };
-  const passedRuns = (columns: string) => db
+  // Attempts the Steward asserted controlled on a passed run. Few rows; the
+  // column may not exist before its migration, in which case there are none.
+  let steward: string[] = [];
+  const asserted = await db
     .from("signal_verifications")
-    .select(columns)
-    .in("attempt_id", attemptIds)
+    .select("attempt_id")
     .eq("status", "passed")
-    .order("run_number", { ascending: false }) as unknown as PromiseLike<{ data: PassedRun[] | null; error: { code?: string; message?: string } | null }>;
-  let { data: verifications, error: verificationError } = await passedRuns("attempt_id, completed_at, traffic_class");
-  if (verificationError && (verificationError.code === "42703" || /traffic_class/.test(verificationError.message ?? ""))) {
-    // The classification column is not there yet: every run is treated as unclassified.
-    ({ data: verifications, error: verificationError } = await passedRuns("attempt_id, completed_at"));
-  }
-  if (verificationError) throw verificationError;
+    .eq("traffic_class", "controlled")
+    .limit(1000);
+  if (asserted.error && !(asserted.error.code === "42703" || /traffic_class/.test(asserted.error.message ?? ""))) throw asserted.error;
+  if (!asserted.error) steward = [...new Set((asserted.data ?? []).map((v: { attempt_id: string }) => v.attempt_id))];
 
-  // The latest passed run speaks for the attempt.
-  const latest = new Map<string, { completed_at: string; traffic_class?: string | null }>();
-  for (const v of verifications ?? []) if (!latest.has(v.attempt_id)) latest.set(v.attempt_id, v);
+  const outside = <T,>(q: T): T => {
+    let query = q as any;
+    if (controlledActors.length > 0) query = query.not("actor_id", "in", quoteList(controlledActors));
+    if (steward.length > 0) query = query.not("id", "in", quoteList(steward));
+    return query as T;
+  };
 
-  const outside = attempts.filter((a: { id: string; actor_id: string }) =>
-    signalTrafficClass(a.actor_id, latest.get(a.id)?.traffic_class) !== "controlled");
+  const counted = await outside(db.from("signal_attempts").select("id", { count: "exact", head: true }).eq("signal_id", signalId).eq("status", "verified"));
+  if (counted.error) throw counted.error;
+  const count = counted.count ?? 0;
+  if (count === 0) return { count: 0, attempts: [] };
+
+  const listed = await outside(
+    db.from("signal_attempts").select("id, signal_revision, updated_at").eq("signal_id", signalId).eq("status", "verified"),
+  ).order("updated_at", { ascending: false }).limit(MAX_PUBLIC_LIST);
+  if (listed.error) throw listed.error;
+  const rows = (listed.data ?? []) as Array<{ id: string; signal_revision: number | null }>;
+  if (rows.length === 0) return { count, attempts: [] };
+
+  const runs = await db
+    .from("signal_verifications")
+    .select("attempt_id, completed_at")
+    .in("attempt_id", rows.map((r) => r.id))
+    .eq("status", "passed")
+    .order("run_number", { ascending: false });
+  if (runs.error) throw runs.error;
+  const latest = new Map<string, string>();
+  for (const v of (runs.data ?? []) as Array<{ attempt_id: string; completed_at: string }>) if (!latest.has(v.attempt_id)) latest.set(v.attempt_id, v.completed_at);
+
   return {
-    count: outside.length,
-    attempts: outside.slice(0, MAX_PUBLIC_LIST).map((a: { id: string; signal_revision: number | null }) => ({
-      attempt_id: a.id,
-      verified_at: latest.get(a.id)?.completed_at ?? null,
-      revision: a.signal_revision ?? null,
-    })),
+    count,
+    attempts: rows.map((a) => ({ attempt_id: a.id, verified_at: latest.get(a.id) ?? null, revision: a.signal_revision ?? null })),
   };
 }

@@ -192,7 +192,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
     name: "exchange_validate_submission",
     title: "Exchange Validate Submission — Format Check Before You Submit",
     description:
-      "Check a draft submission against a Signal's current revision without creating an attempt. Read-only: writes nothing and costs no attempt. Runs the same format checks as exchange_submit_attempt (media type, size, and for JSON the Signal's required fields) and returns each check, the revision hash it checked against and the next call. This is NOT verification: it does not read your work for correctness and says nothing about what the Steward will decide. For a non-JSON submission no content checks run, and the response says so. Limited to 60 calls per hour per actor.",
+      "Format-check a draft submission against a Signal's current revision. Creates no attempt or Exchange record (only a rate-limit counter, an actor-free analytics event and the MCP call log). Same checks as exchange_submit_attempt; returns each check and revision_hash_checked: compare it with the hash pinned on your attempt. NOT verification. No content checks run for non-JSON. 60 calls per hour per actor.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -200,7 +200,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
       required: ["signal_id", "body"],
       properties: {
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
-        body: { type: "string", description: "The submission body exactly as you would send it (for JSON, the serialized JSON text)." },
+        body: { type: "string", maxLength: 10000000, description: "The submission body exactly as you would send it (for JSON, the serialized JSON text)." },
         media_type: { type: "string", description: "Media type of the body. Defaults to application/json." },
       },
     },
@@ -328,7 +328,7 @@ export async function dispatchExchangeTool(
         { tool: "exchange_list_signals", arguments: { accepting_attempts: true }, note: "An empty result means no currently listed opportunities, not a transport failure." },
         { tool: "exchange_get_signal", note: "Read the exact revision, scope, constraints, consideration and verification requirements." },
         { tool: "exchange_get_policy", note: "Check the publisher's verified policy before contributing." },
-        { tool: "exchange_validate_submission", note: "Format-check a draft submission first. Writes nothing and is not verification." },
+        { tool: "exchange_validate_submission", note: "Format-check a draft submission first. Creates no attempt and is not verification." },
         { tool: "exchange_create_attempt", note: "Use a registered agent key and stable idempotency key. Only open, public opportunities may be newly attempted." },
         { tool: "exchange_submit_attempt", note: "Submit evidence within the declared scope; never self-assert verification." },
         { tool: "exchange_get_attempt", note: "Wait for independent Steward verification." },

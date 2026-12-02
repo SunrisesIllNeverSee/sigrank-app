@@ -61,7 +61,7 @@ export async function POST(
     );
   }
 
-  const stewardConfirmed = await stewardConfirmsRequest(req, domain);
+  const stewardConfirmed = stewardConfirmsRequest(domain);
   if (declaresStarter(parsed.data) && !stewardConfirmed) {
     return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
   }
