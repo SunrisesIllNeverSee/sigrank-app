@@ -21,6 +21,7 @@ const h = vi.hoisted(() => {
     const predicates: ((r: Row) => boolean)[] = [];
     let order: { key: string; ascending: boolean }[] = [];
     let max = Infinity;
+    let offset = 0;
     let head = false;
     let done: Promise<any> | undefined;
     function execute(single: boolean) {
@@ -46,7 +47,7 @@ const h = vi.hoisted(() => {
           }
           return 0;
         });
-        result = result.slice(0,max);
+        result = result.slice(offset,offset+max);
         if (single && result.length > 1) return { data:null,count,error:{ message:"non-unique fixture query" } };
         return { data: head ? null : structuredClone(single ? result[0] ?? null : result),count,error:null };
       });
@@ -60,6 +61,7 @@ const h = vi.hoisted(() => {
       in: (k:string,v:unknown[])=>{predicates.push(r=>v.includes(r[k]));return q;},
       order: (key:string,opts?:{ascending?:boolean})=>{order.push({key,ascending:opts?.ascending!==false});return q;},
       limit: (v:number)=>{max=v;return q;},
+      range: (a:number,b:number)=>{offset=a;max=b-a+1;return q;},
       insert: (v:Row|Row[])=>{op="insert";payload=v;return q;},
       update: (v:Row)=>{op="update";payload=v;return q;},
       delete: ()=>{op="delete";return q;},

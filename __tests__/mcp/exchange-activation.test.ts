@@ -154,3 +154,29 @@ describe("measurement", () => {
     expect(JSON.stringify(res)).not.toContain("actor:");
   });
 });
+
+describe("public credit uses the latest run and is exact past one page", () => {
+  it("a later unclassified run makes the attempt count again (latest run decides)", async () => {
+    const sid = "sig_00BBBBBBBBBBBBBBBBBB";
+    memoryDb.rows("signal_attempts").push({ id: "b1", signal_id: sid, actor_id: "actor:x", status: "verified", signal_revision: 1, updated_at: "2026-12-01T00:00:00Z" });
+    memoryDb.rows("signal_verifications").push(
+      { id: "w1", attempt_id: "b1", status: "passed", traffic_class: "controlled", completed_at: "2026-12-01T00:00:00Z", run_number: 1 },
+      { id: "w2", attempt_id: "b1", status: "passed", traffic_class: "external", completed_at: "2026-12-02T00:00:00Z", run_number: 2 });
+    process.env.EXCHANGE_CONTROLLED_ACTOR_IDS = "";
+    const res = await getPublicVerifiedContributions(sid);
+    expect(res.count).toBe(1);
+    expect(res.attempts[0].verified_at).toBe("2026-12-02T00:00:00Z");
+  });
+  it("counts more than one page of attempts and excludes controlled ones from another Signal's scope correctly", async () => {
+    const sid = "sig_00CCCCCCCCCCCCCCCCCC";
+    for (let i = 0; i < 1205; i++) {
+      const id = `c${i}`;
+      memoryDb.rows("signal_attempts").push({ id, signal_id: sid, actor_id: "actor:y", status: "verified", signal_revision: 1, updated_at: "2026-12-01T00:00:00Z" });
+      memoryDb.rows("signal_verifications").push({ id: `cv${i}`, attempt_id: id, status: "passed", traffic_class: i < 5 ? "controlled" : "external", completed_at: "2026-12-01T00:00:00Z", run_number: 1 });
+    }
+    process.env.EXCHANGE_CONTROLLED_ACTOR_IDS = "";
+    const res = await getPublicVerifiedContributions(sid);
+    expect(res.count).toBe(1200);
+    expect(res.attempts.length).toBe(20);
+  });
+});

@@ -148,7 +148,7 @@ async function fetchAll(client, table, columns, fallbackColumns, orderBy) {
   for (let from = 0; ; from += pageSize) {
     let { data, error } = await client.from(table).select(columns).order(orderBy[0]).order(orderBy[1] ?? orderBy[0]).range(from, from + pageSize - 1);
     if (error && fallbackColumns && (error.code === "42703" || /traffic_class/.test(error.message ?? ""))) {
-      ({ data, error } = await client.from(table).select(fallbackColumns).range(from, from + pageSize - 1));
+      ({ data, error } = await client.from(table).select(fallbackColumns).order(orderBy[0]).order(orderBy[1] ?? orderBy[0]).range(from, from + pageSize - 1));
     }
     if (error) throw new Error(`${table}: ${error.message}`);
     rows.push(...(data ?? []));

@@ -193,64 +193,72 @@ export interface PublicVerifiedContributions {
   attempts: Array<{ attempt_id: string; verified_at: string | null; revision: number | null }>;
 }
 
-const quoteList = (values: string[]) => `(${values.map((v) => `"${v.replace(/["\\]/g, "")}"`).join(",")})`;
+const PAGE = 1000;
+const ID_CHUNK = 200;
+
+type VerifiedAttemptRow = { id: string; actor_id: string | null; signal_revision: number | null; updated_at: string };
+type RunRow = { attempt_id: string; status: string; run_number: number; completed_at: string | null; traffic_class?: string | null };
+
+const missingTrafficClass = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || /traffic_class/.test(e.message ?? ""));
 
 /**
  * Public record of passed attempts on a Signal. Attempt id, date and revision only.
- * Attempts classed `controlled` (our own test runs: the actor is on the configured
- * controlled list, or the Steward asserted it when verifying) are left out of both
- * the count and the list, so the public number is outside participation only.
- * The exclusion is done in the query, so the count is exact with no row cap.
+ * Attempts classed `controlled` (our own test runs) are left out of both the count
+ * and the list, so the public number is outside participation only. The rule is
+ * the activation readout's: an attempt is controlled when its actor is on the
+ * configured controlled list or its latest verification run carries a Steward
+ * traffic_class of "controlled". Everything is read for this Signal only, paged,
+ * so the count is exact with no row cap and no long filter URLs.
  * Throws when the data cannot be read, so callers can say "unavailable" rather than
  * showing a false zero.
  */
 export async function getPublicVerifiedContributions(signalId: string): Promise<PublicVerifiedContributions> {
   const db = getExchangeAdmin();
-  const controlledActors = [...controlledActorIds()];
+  const controlledActors = controlledActorIds();
 
-  // Attempts the Steward asserted controlled on a passed run. Few rows; the
-  // column may not exist before its migration, in which case there are none.
-  let steward: string[] = [];
-  const asserted = await db
-    .from("signal_verifications")
-    .select("attempt_id")
-    .eq("status", "passed")
-    .eq("traffic_class", "controlled")
-    .limit(1000);
-  if (asserted.error && !(asserted.error.code === "42703" || /traffic_class/.test(asserted.error.message ?? ""))) throw asserted.error;
-  if (!asserted.error) steward = [...new Set((asserted.data ?? []).map((v: { attempt_id: string }) => v.attempt_id))];
+  const attempts: VerifiedAttemptRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await db
+      .from("signal_attempts")
+      .select("id, actor_id, signal_revision, updated_at")
+      .eq("signal_id", signalId)
+      .eq("status", "verified")
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (page.error) throw page.error;
+    const data = (page.data ?? []) as VerifiedAttemptRow[];
+    attempts.push(...data);
+    if (data.length < PAGE) break;
+  }
+  if (attempts.length === 0) return { count: 0, attempts: [] };
 
-  const outside = <T,>(q: T): T => {
-    let query = q as any;
-    if (controlledActors.length > 0) query = query.not("actor_id", "in", quoteList(controlledActors));
-    if (steward.length > 0) query = query.not("id", "in", quoteList(steward));
-    return query as T;
-  };
+  // Latest run per attempt (highest run_number), read in id chunks.
+  const latest = new Map<string, RunRow>();
+  const latestPassedAt = new Map<string, string>();
+  for (let i = 0; i < attempts.length; i += ID_CHUNK) {
+    const ids = attempts.slice(i, i + ID_CHUNK).map((a) => a.id);
+    const read = (columns: string) =>
+      db.from("signal_verifications").select(columns).in("attempt_id", ids).order("run_number", { ascending: false });
+    let runs = await read("attempt_id, status, run_number, completed_at, traffic_class");
+    if (missingTrafficClass(runs.error)) runs = await read("attempt_id, status, run_number, completed_at");
+    if (runs.error) throw runs.error;
+    for (const v of (runs.data ?? []) as unknown as RunRow[]) {
+      if (!latest.has(v.attempt_id)) latest.set(v.attempt_id, v);
+      if (v.status === "passed" && v.completed_at && !latestPassedAt.has(v.attempt_id)) latestPassedAt.set(v.attempt_id, v.completed_at);
+    }
+  }
 
-  const counted = await outside(db.from("signal_attempts").select("id", { count: "exact", head: true }).eq("signal_id", signalId).eq("status", "verified"));
-  if (counted.error) throw counted.error;
-  const count = counted.count ?? 0;
-  if (count === 0) return { count: 0, attempts: [] };
-
-  const listed = await outside(
-    db.from("signal_attempts").select("id, signal_revision, updated_at").eq("signal_id", signalId).eq("status", "verified"),
-  ).order("updated_at", { ascending: false }).limit(MAX_PUBLIC_LIST);
-  if (listed.error) throw listed.error;
-  const rows = (listed.data ?? []) as Array<{ id: string; signal_revision: number | null }>;
-  if (rows.length === 0) return { count, attempts: [] };
-
-  const runs = await db
-    .from("signal_verifications")
-    .select("attempt_id, completed_at")
-    .in("attempt_id", rows.map((r) => r.id))
-    .eq("status", "passed")
-    .order("run_number", { ascending: false });
-  if (runs.error) throw runs.error;
-  const latest = new Map<string, string>();
-  for (const v of (runs.data ?? []) as Array<{ attempt_id: string; completed_at: string }>) if (!latest.has(v.attempt_id)) latest.set(v.attempt_id, v.completed_at);
-
+  const outside = attempts.filter(
+    (a) => !(a.actor_id && controlledActors.has(a.actor_id)) && latest.get(a.id)?.traffic_class !== "controlled",
+  );
   return {
-    count,
-    attempts: rows.map((a) => ({ attempt_id: a.id, verified_at: latest.get(a.id) ?? null, revision: a.signal_revision ?? null })),
+    count: outside.length,
+    attempts: outside.slice(0, MAX_PUBLIC_LIST).map((a) => ({
+      attempt_id: a.id,
+      verified_at: latestPassedAt.get(a.id) ?? null,
+      revision: a.signal_revision ?? null,
+    })),
   };
 }
