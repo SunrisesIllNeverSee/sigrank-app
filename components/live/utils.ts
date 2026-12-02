@@ -63,6 +63,21 @@ export function persistLbwTheme(t: ThemeName): void {
 }
 
 /**
+ * Serialize a value as a JS literal that is safe to embed inside an inline
+ * <script>: JSON plus escapes for <, >, & and the U+2028/U+2029 line
+ * separators, so no value can close the script element or break the literal.
+ * The escapes are valid JS string escapes, so the parsed value is unchanged.
+ */
+export function jsonForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
  * No-flash init — emitted as the FIRST child of .lbw-root so the HTML parser
  * runs it while the root element is open but before the subtree paints
  * (document.currentScript.parentElement === .lbw-root). Mirrors the site's
@@ -70,9 +85,9 @@ export function persistLbwTheme(t: ThemeName): void {
  * instead of documentElement. SSR always renders data-theme="green"; this
  * script corrects it pre-paint so a stored/param theme never flashes.
  */
-export const LBW_THEME_INIT = `(function(){try{var ok=${JSON.stringify(
+export const LBW_THEME_INIT = `(function(){try{var ok=${jsonForInlineScript(
   THEMES,
-)};var t=new URLSearchParams(location.search).get("theme");if(ok.indexOf(t)<0){t=localStorage.getItem(${JSON.stringify(
+)};var t=new URLSearchParams(location.search).get("theme");if(ok.indexOf(t)<0){t=localStorage.getItem(${jsonForInlineScript(
   LBW_THEME_KEY,
 )});}if(ok.indexOf(t)>=0){var el=document.currentScript&&document.currentScript.parentElement;if(el){el.setAttribute("data-theme",t);}}}catch(e){}})();`;
 
