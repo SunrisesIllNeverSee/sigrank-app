@@ -77,6 +77,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/docs/integrations/vercel": "SUPPORTED",
   "/exchange": "SUPPORTED",
   "/exchange/signals": "SUPPORTED",
+  "/contribution-exchange": "SUPPORTED",
 
   // ── Metric definitions (definitional intent; 3 are sentinel-backed) ─────
   "/metrics/yield-cascade": "SUPPORTED",
