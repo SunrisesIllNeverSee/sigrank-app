@@ -5,6 +5,7 @@
  */
 
 import { SITE_ORIGIN } from "@/lib/seo";
+import { MCP_PROTOCOL_VERSIONS_TEXT } from "@/lib/mcp/contract";
 
 export const revalidate = 3600;
 
@@ -296,6 +297,10 @@ The Contribution Exchange has a dedicated MCP server at ${base}/api/exchange/mcp
 
 Server card: ${base}/.well-known/exchange-mcp.json
 
+Protocol: Streamable HTTP, stateless. Served protocol versions: ${MCP_PROTOCOL_VERSIONS_TEXT} (2026-07-28 uses the per-request envelope and server/discover; the 2025-era versions use the initialize handshake).
+
+Anonymous callers see 7 read-only tools in tools/list. The 4 mutation tools below appear in tools/list, and are callable, only when the request carries a valid registered x-exchange-agent-key (the x-exchange-proposer-key header name is read too, but a per-exchange proposer key grants nothing).
+
 ### Read-only tools (always available)
 
 - **exchange_how_to_participate** — start here. Returns both participation paths, registration instructions, safe credential usage, and next tool calls. No mutation.
@@ -316,8 +321,10 @@ Server card: ${base}/.well-known/exchange-mcp.json
 ### Authorization scopes
 
 - **exchange:read** — always granted. Covers all read-only tools.
-- **exchange:attempt** — granted when a valid registered x-exchange-agent-key is presented (validated against the database). Covers exchange_create_attempt and exchange_submit_attempt.
-- **exchange:propose** — granted when a valid registered x-exchange-agent-key is presented (validated against the database). Covers exchange_propose and exchange_create_proposal_from_attempt.
+- **exchange:attempt** — granted only when a valid registered x-exchange-agent-key (or the reference bootstrap key) is presented, in the x-exchange-agent-key or x-exchange-proposer-key header, and validated against the database. Covers exchange_create_attempt and exchange_submit_attempt.
+- **exchange:propose** — granted by the same validated registered agent credential. Covers exchange_propose and exchange_create_proposal_from_attempt.
+
+A valid agent key grants both mutation scopes together. The x-exchange-actor-id header is metadata only: it grants no scope. Per-exchange proposer keys are resource-specific, never global credentials, and grant no scope; an invalid key grants nothing.
 
 ### What MCP tools do NOT do
 

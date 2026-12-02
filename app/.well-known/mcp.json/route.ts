@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { TOOLS } from "@/lib/mcp/tools";
+import { MCP_ADVERTISED_PROTOCOL_VERSIONS, MCP_LATEST_PROTOCOL_VERSION } from "@/lib/mcp/contract";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
 
 export const revalidate = 3600;
@@ -18,8 +19,8 @@ export async function GET() {
   const card = {
     $schema: "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
     version: "1.0",
-    protocolVersion: "2026-07-28",
-    supportedProtocolVersions: ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"],
+    protocolVersion: MCP_LATEST_PROTOCOL_VERSION,
+    supportedProtocolVersions: [...MCP_ADVERTISED_PROTOCOL_VERSIONS],
     serverInfo: {
       name: "sigrank",
       title: "Upsilon — SignalAF Measurement Engine",

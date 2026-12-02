@@ -47,8 +47,9 @@ test("protocol.ts exports PROTOCOL_VERSION = 2025-06-18", () => {
   assert.match(protocolSource, /PROTOCOL_VERSION\s*=\s*["']2025-06-18["']/);
 });
 
-test("protocol.ts exports SUPPORTED_VERSIONS with 2025-06-18 and 2025-03-26", () => {
-  assert.match(protocolSource, /SUPPORTED_VERSIONS.*2025-06-18.*2025-03-26/s);
+test("protocol.ts has no route-side version allowlist or negotiation helper (the SDK owns negotiation)", () => {
+  assert.doesNotMatch(protocolSource, /export\s+const\s+SUPPORTED_VERSIONS/);
+  assert.doesNotMatch(protocolSource, /export\s+function\s+negotiateProtocolVersion/);
 });
 
 test("route.ts does NOT import SUPPORTED_VERSIONS (delegates to SDK)", () => {
@@ -78,10 +79,6 @@ test("protocol.ts re-exports allowedOrigin from security.ts", () => {
 
 test("security.ts exports allowedOrigin helper", () => {
   assert.match(securitySource, /export\s+function\s+allowedOrigin/);
-});
-
-test("protocol.ts exports negotiateProtocolVersion helper", () => {
-  assert.match(protocolSource, /export\s+function\s+negotiateProtocolVersion/);
 });
 
 test("protocol.ts sets Cache-Control: no-store on responses", () => {

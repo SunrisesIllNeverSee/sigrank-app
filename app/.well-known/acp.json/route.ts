@@ -13,10 +13,8 @@ import { SITE_ORIGIN } from "@/lib/seo";
 export const revalidate = 3600;
 
 export async function GET() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const mcpEndpoint = supabaseUrl
-    ? `${supabaseUrl}/functions/v1/sigrank-mcp`
-    : `${SITE_ORIGIN}/mcp`;
+  // The remote MCP transport is the Streamable HTTP route; /mcp is the docs page.
+  const mcpEndpoint = `${SITE_ORIGIN}/api/mcp`;
 
   const doc = {
     protocol: {
