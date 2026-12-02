@@ -36,7 +36,7 @@ declare
   v_was_public boolean;
   v_new text;
   v_changed boolean;
-  v_hold_since timestamptz := now() - make_interval(days => p_hold_days);
+  v_hold_since timestamptz := now() - make_interval(days => coalesce(p_hold_days, 30));
 begin
   -- Lock the agent row: requests for the same agent run one after another.
   select handle, portfolio_public is true
@@ -74,7 +74,7 @@ begin
     end if;
     if exists (
       select 1 from public.exchange_released_handles
-       where handle = v_new and released_by <> p_agent_id and released_at > v_hold_since
+       where handle = v_new and released_by is distinct from p_agent_id and released_at > v_hold_since
     ) then
       return jsonb_build_object('status', 'handle_unavailable');
     end if;

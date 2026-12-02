@@ -258,6 +258,32 @@ describe("exchange_set_agent_visibility under concurrency", { skip }, () => {
     }
   });
 
+  test("many successful moves at once, with others claiming the handles being left", async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      reset();
+      const movers = Array.from({ length: 6 }, (_, i) => newAgent(`leaving-${i}`));
+      const claimers = Array.from({ length: 6 }, () => newAgent());
+      const calls = [
+        ...movers.map((agent, i) => ({ agent, handle: `arrived-${i}`, pub: false })),
+        ...claimers.map((agent, i) => ({ agent, handle: `leaving-${i}`, pub: false })),
+      ];
+      const results = await runTogether(calls);
+      const label = `success round ${round}`;
+      assertConsistent(label);
+      // Every move to a free handle succeeds; every claim on a handle being left is refused,
+      // whether it ran before the move (owned) or after it (held).
+      assert.deepEqual(results.slice(0, 6).map((r) => r.status), Array(6).fill("ok"), label);
+      assert.deepEqual(results.slice(6).map((r) => r.status), Array(6).fill("handle_unavailable"), label);
+      const held = holds();
+      assert.equal(held.length, 6, `${label}: ${JSON.stringify(held)}`);
+      movers.forEach((id, i) => {
+        assert.ok(held.some((h) => h.handle === `leaving-${i}` && h.by === id), `${label}: no hold on leaving-${i}`);
+        assert.equal(agents().find((a) => a.id === id).handle, `arrived-${i}`, label);
+      });
+      assert.ok(!agents().some((a) => claimers.includes(a.id) && a.handle), `${label}: a claimer owns a handle`);
+    }
+  });
+
   test("two requests for one agent are applied one after the other", async () => {
     for (let round = 0; round < ROUNDS; round++) {
       reset();

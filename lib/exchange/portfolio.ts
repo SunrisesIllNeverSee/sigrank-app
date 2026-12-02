@@ -419,6 +419,7 @@ export async function setPortfolioVisibility(input: {
   // The function ships in a migration. Until it is applied (or when the hold table is
   // missing), fall back to separate calls, so deploying before the migration is safe.
   if (!isMissingFunction(atomic.error)) throw atomic.error;
+  console.warn("[exchange] handle change running without the atomic function", atomic.error.code ?? atomic.error.message);
 
   if (handle && handle !== agent.handle) {
     const taken = await db.from("exchange_agents").select("id").eq("handle", handle).neq("id", agent.id).maybeSingle();
@@ -448,6 +449,9 @@ function mapAtomicResult(data: Row | null): VisibilityResult {
       return { ok: false, status: 409, code: "unlist_first", error: "Unlist your portfolio before changing the handle." };
     case "handle_required":
       return { ok: false, status: 400, code: "handle_required", error: "A public portfolio needs a handle." };
+    case "not_found":
+      // The agent row went away between key check and update (deleted or rotated).
+      return { ok: false, status: 404, code: "agent_not_found", error: "No registered agent for this key" };
     default:
       throw new Error(`exchange_set_agent_visibility returned ${String(data?.status ?? "nothing")}`);
   }

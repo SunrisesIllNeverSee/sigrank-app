@@ -948,6 +948,12 @@ describe("handle changes and races", () => {
       provide({ status: "handle_required" });
       expect(await put(a.key, { portfolio_public: false, handle: "some-name" })).toMatchObject({ status: 400, body: { code: "handle_required" } });
     });
+    it("maps not_found (the agent went away mid-request) to 404, not a server error", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ status: "not_found" });
+      expect(await put(a.key, { portfolio_public: false, handle: "some-name" })).toMatchObject({ status: 404, body: { code: "agent_not_found" } });
+    });
     it("does not call it for an invalid handle, a missing handle on opt-in, or a disabled flag", async () => {
       const a = await registerAgent("Agent A");
       provide({ status: "ok", handle: "x", portfolio_public: true });
