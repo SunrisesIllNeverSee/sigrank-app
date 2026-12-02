@@ -122,6 +122,22 @@ describe("/api/mcp JSON-RPC batch", () => {
     expect(failed).toBe(true);
   });
 
+  it("rejects a modern stateless batch without recording discovery success", async () => {
+    const modern = "2026-07-28";
+    const meta = {
+      "io.modelcontextprotocol/protocolVersion": modern,
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+    const res = await send([
+      { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: meta } },
+      { jsonrpc: "2.0", id: 2, method: "ping", params: { _meta: meta } },
+    ], { "mcp-protocol-version": modern });
+    expect(res.status).toBe(400);
+    const out = await replies(res);
+    expect(out.some((m) => m.error !== undefined)).toBe(true);
+    expect(h.recordMcpCall.mock.calls.filter(([r]) => r.operation === "tools_list" && r.result === "success")).toEqual([]);
+  });
+
   it("a single message still goes through the existing checks", async () => {
     const res = await send({ jsonrpc: "1.0", id: 1, method: "ping" });
     expect(res.status).toBe(400);

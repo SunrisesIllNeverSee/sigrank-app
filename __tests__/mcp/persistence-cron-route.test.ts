@@ -155,6 +155,33 @@ describe("cron route", () => {
     expect(body.ok).toBe(true);
   });
 
+  it("reports payload-free operational health only for authenticated runs", async () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      io.fetchPostHogCounts.mockResolvedValue(phFn(day6));
+      supaFn(day6);
+      await GET(req());
+      expect(log).not.toHaveBeenCalled();
+      await GET(req("Bearer s3cret"));
+      expect(log).toHaveBeenCalledTimes(1);
+      const [label, value] = log.mock.calls[0];
+      expect(label).toBe("[mcp-persistence-check] health");
+      expect(JSON.parse(String(value))).toMatchObject({
+        ok: true,
+        posthogReader: true,
+        supabaseConfigured: true,
+        degraded: [],
+        servers: {
+          sigrank: { unavailableHours: 0, stateAvailable: true, action: "none" },
+          "contribution-exchange": { unavailableHours: 0, stateAvailable: true, action: "none" },
+        },
+      });
+      expect(String(value)).not.toMatch(/s3cret|Bearer|incidentKey|request_id/i);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("healthy monitor sends no degraded notice", async () => {
     io.fetchPostHogCounts.mockResolvedValue(phFn(day6));
     supaFn(day6);
