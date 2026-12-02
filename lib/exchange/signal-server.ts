@@ -11,6 +11,7 @@ import { getExchangeAdmin, normalizeDomain, safeEqual } from "./server";
 import { computeRevisionHash, generateSignalId, generateAttemptId, generateVerificationId, generateQualificationId } from "@/lib/exchange-gateway/src/signal-revision";
 import { type ExchangeSignalInput } from "@/lib/exchange-gateway/src/signal-schema";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
+import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
 
 const admin = () => getExchangeAdmin();
 
@@ -158,6 +159,13 @@ export async function publishSignal(input: {
     signal_revision_hash: revisionHash,
     event_type: "signal_published",
     payload: { revision, publisher: normalizedDomain },
+  });
+
+  await recordSignalLifecycle("signal_published", {
+    signal_id: input.signalId,
+    signal_revision: revision,
+    publisher_domain: normalizedDomain,
+    traffic_class: "unclassified",
   });
 
   return { signal_id: input.signalId, revision, revision_hash: revisionHash, canonical_url: canonicalUrl };
@@ -677,6 +685,13 @@ export async function createAttempt(input: {
     payload: { actor_id: input.actorId },
   });
 
+  await recordSignalLifecycle("attempt_started", {
+    signal_id: input.signalId,
+    signal_revision: revision.revision,
+    attempt_id: attemptId,
+    traffic_class: signalTrafficClass(input.actorId),
+  });
+
   return {
     attempt_id: attemptId,
     signal_revision: revision.revision,
@@ -726,6 +741,13 @@ export async function submitAttempt(input: {
     submission_digest: input.bodyHash,
     event_type: "signal_attempt_submitted",
     payload: { media_type: input.mediaType },
+  });
+
+  await recordSignalLifecycle("attempt_submitted", {
+    signal_id: input.signalId,
+    signal_revision: typeof attempt.signal_revision === "number" ? attempt.signal_revision : null,
+    attempt_id: input.attemptId,
+    traffic_class: signalTrafficClass(input.actorId),
   });
 
   return { attempt_id: input.attemptId, status: "submitted" };
@@ -793,6 +815,8 @@ export async function recordVerification(input: {
   issuerSignature: string;
   startedAt: string;
   completedAt: string;
+  /** Steward classification for analytics only: "controlled" (our own run) or "external". */
+  trafficClass?: "controlled" | "external";
 }): Promise<{ verification_id: string; status: string }> {
   const db = admin();
   const verificationId = generateVerificationId();
@@ -802,7 +826,7 @@ export async function recordVerification(input: {
   // should not have a verification recorded against it — the Steward is
   // trusted, but this prevents stale worker jobs from corrupting state.
   const { data: attempt } = await db.from("signal_attempts")
-    .select("status, signal_revision_hash, submission_body_hash")
+    .select("status, signal_id, signal_revision, signal_revision_hash, submission_body_hash, actor_id")
     .eq("id", input.attemptId)
     .maybeSingle();
   if (!attempt) throw new Error("Attempt not found");
@@ -856,6 +880,15 @@ export async function recordVerification(input: {
     verification_id: verificationId,
     event_type: "signal_verification_recorded",
     payload: { status: input.status, run_number: runNumber },
+  });
+
+  await recordSignalLifecycle("verification_recorded", {
+    signal_id: attempt.signal_id ?? null,
+    signal_revision: attempt.signal_revision ?? null,
+    attempt_id: input.attemptId,
+    verification_id: verificationId,
+    outcome: input.status,
+    traffic_class: signalTrafficClass(attempt.actor_id, input.trafficClass),
   });
 
   return { verification_id: verificationId, status: input.status };
@@ -1020,4 +1053,15 @@ export async function recordProposalOrigin(input: {
     event_type: "proposal_origin_recorded",
     payload: { origin_kind: input.originKind },
   });
+
+  if (input.originKind === "exchange_signal") {
+    await recordSignalLifecycle("proposal_linked", {
+      signal_id: input.signalId ?? null,
+      signal_revision: input.signalRevision ?? null,
+      attempt_id: input.attemptId ?? null,
+      verification_id: input.verificationId ?? null,
+      proposal_id: input.proposalId,
+      traffic_class: "unclassified",
+    });
+  }
 }

@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
       issuerSignature: body.signature ?? "",
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
+      trafficClass: body.traffic_class === "controlled" || body.traffic_class === "external" ? body.traffic_class : undefined,
     });
 
     return NextResponse.json(
