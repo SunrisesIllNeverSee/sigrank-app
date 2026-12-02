@@ -2,21 +2,25 @@ import { getPublicPortfolio } from "@/lib/exchange/portfolio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
-export const revalidate = 60;
+// Rendered per request: an opt-out, a flag change or an exclusion takes effect at once.
+export const dynamic = "force-dynamic";
+
+const loadPortfolio = cache((handle: string) => getPublicPortfolio(handle).catch(() => null));
 
 // Opt-in pages are never offered to search engines.
 const NOINDEX: Metadata["robots"] = { index: false, follow: false };
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;
-  const portfolio = await getPublicPortfolio(handle).catch(() => null);
+  const portfolio = await loadPortfolio(handle);
   return { title: portfolio ? `${portfolio.handle} — Exchange contributor` : "Not found", robots: NOINDEX };
 }
 
 export default async function ContributorPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const portfolio = await getPublicPortfolio(handle).catch(() => null);
+  const portfolio = await loadPortfolio(handle);
   if (!portfolio) notFound();
   const day = (value: string | null) => {
     const t = value ? Date.parse(value) : NaN;

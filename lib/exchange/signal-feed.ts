@@ -10,6 +10,7 @@ import "server-only";
  * attempts. Read-only. Nothing here creates an obligation.
  */
 
+import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { CAPABILITY_PATTERN } from "@/lib/exchange-gateway/src/signal-schema";
@@ -176,6 +177,11 @@ export async function feedResponse(
   base: string,
   format: "json" | "atom",
 ): Promise<Response> {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = await checkDistributedRateLimit(["signal-feed", ip], { windowMs: 60_000, max: 60 }, false);
+  if (!rl.ok) {
+    return Response.json({ error: "Too many requests" }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfter) } });
+  }
   const parsed = parseFeedParams(new URL(req.url).searchParams);
   if (!parsed.success) {
     return Response.json({ error: "Invalid feed parameters", details: parsed.error.flatten() }, { status: 400, headers: { "Cache-Control": "no-store" } });

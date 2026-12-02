@@ -248,9 +248,9 @@ export interface PublicPortfolio {
  * from the agent row.
  */
 export async function getPublicPortfolio(handleInput: string): Promise<PublicPortfolio | null> {
-  if (!(await exchangePublicPortfoliosEnabled())) return null;
   const check = validateHandle(handleInput);
   if (!check.ok) return null;
+  if (!(await exchangePublicPortfoliosEnabled())) return null;
 
   const res = await getExchangeAdmin()
     .from("exchange_agents")
