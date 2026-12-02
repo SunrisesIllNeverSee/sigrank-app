@@ -60,7 +60,7 @@ describe("shared contract constants equal runtime", () => {
     expect([...EXCHANGE_ANONYMOUS_TOOLS]).toEqual(exchangeAnonymous);
     expect([...EXCHANGE_KEY_GATED_TOOLS].sort()).toEqual([...exchangeKeyGated].sort());
     expect(exchangeAnonymous.length + exchangeKeyGated.length).toBe(exchangeAll.length);
-    expect(exchangeAnonymous).toHaveLength(7);
+    expect(exchangeAnonymous).toHaveLength(8);
     expect(exchangeAnonymous).toContain("exchange_how_to_participate");
   });
 
@@ -255,10 +255,10 @@ describe("well-known cards", () => {
 });
 
 describe("prose surfaces", () => {
-  it("agents.md states the served versions, the 7/4 split and the real auth requirement", async () => {
+  it("agents.md states the served versions, the 8/4 split and the real auth requirement", async () => {
     const md = await (await agentsMd.GET()).text();
     for (const v of MCP_ADVERTISED_PROTOCOL_VERSIONS) expect(md).toContain(v);
-    expect(md).toMatch(/7 read-only tools/);
+    expect(md).toMatch(/8 read-only tools/);
     expect(md).toMatch(/x-exchange-actor-id header is metadata only/);
     expect(md).not.toMatch(/granted when x-exchange-actor-id/i);
     for (const n of exchangeAll) expect(md).toContain(n);
@@ -273,7 +273,7 @@ describe("prose surfaces", () => {
     // Source check: the route needs Next's cache + live board data to render.
     const txt = readFile("app/llms.txt/route.ts");
     expect(txt).not.toMatch(/with 11 Exchange tools/);
-    expect(txt).toMatch(/7 read-only tools for anonymous callers/);
+    expect(txt).toMatch(/8 read-only tools for anonymous callers/);
   });
 
   it("/mcp page derives the protocol versions from the shared contract (no hard-coded single version)", () => {

@@ -143,9 +143,9 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(h.rows("exchange_agents")[0].agent_key_hash).toBe(hashSecret(key));
     const anon=await rpc(version,"tools/list",{});
     expect(anon.tools.map((t:any)=>t.name)).toContain("exchange_how_to_participate");
-    expect(anon.tools).toHaveLength(7);
+    expect(anon.tools).toHaveLength(8);
     const keyed=await rpc(version,"tools/list",{},key);
-    expect(keyed.tools).toHaveLength(11);
+    expect(keyed.tools).toHaveLength(12);
     const guide=await tool(version,"exchange_how_to_participate");
     expect(guide.outcome).toBe("participation_guidance");
     expect((await tool(version,"exchange_list_signals")).outcome).toBe("signals_empty");

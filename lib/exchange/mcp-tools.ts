@@ -56,6 +56,10 @@ import { buildVerificationReceipt } from "./contribution-return";
 import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
+import { validateSubmissionFormat } from "./submission-validation";
+import { applyMatchMine, type MatchSummary } from "./signal-matching";
+import type { EffortBand } from "./signal-requirements";
+import { checkValidateRateLimit, validateForSignal } from "./submission-validate-server";
 import { isProhibitedHostSync, isProhibitedHostResolved, pinnedExchangeFetch } from "./ssrf";
 
 // ─── Authorization scopes ────────────────────────────────────────────────────
@@ -989,9 +993,13 @@ export async function handleListSignals(args: {
   accepting_attempts?: boolean;
   published_after?: string;
   expires_before?: string;
+  capability?: string;
+  difficulty?: "starter" | "standard" | "advanced";
+  max_effort?: EffortBand;
+  match?: "mine";
   cursor?: string;
   limit?: number;
-}): Promise<Record<string, unknown>> {
+}, req?: NextRequest): Promise<Record<string, unknown>> {
   const result = await listSignals({
     domain: args.domain,
     type: args.type as never,
@@ -1002,13 +1010,27 @@ export async function handleListSignals(args: {
     accepting_attempts: args.accepting_attempts,
     published_after: args.published_after,
     expires_before: args.expires_before,
+    capability: args.capability,
+    difficulty: args.difficulty,
+    max_effort: args.max_effort,
     cursor: args.cursor,
     limit: args.limit,
   });
 
+  // match=mine only reorders the page by overlap with the capabilities the
+  // calling agent registered. It never removes a Signal.
+  let signals = result.signals;
+  let match: MatchSummary | undefined;
+  if (args.match === "mine") {
+    const actorKey = req ? (req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key")) : null;
+    const valid = actorKey ? await validateAgentKey(actorKey).catch(() => false) : false;
+    ({ signals, match } = await applyMatchMine(signals, valid ? actorKey : null));
+  }
+
   return {
-    outcome: result.signals.length > 0 ? "signals_found" : "signals_empty",
-    signals: result.signals.map((s) => ({
+    outcome: signals.length > 0 ? "signals_found" : "signals_empty",
+    ...(match ? { match } : {}),
+    signals: signals.map((s) => ({
       signal_id: s.signal_id,
       revision: s.revision,
       revision_hash: s.revision_hash,
@@ -1026,6 +1048,8 @@ export async function handleListSignals(args: {
       accepting_attempts: s.status === "published",
       expires_at: s.timestamps.expires_at ?? null,
       labels: s.labels ?? [],
+      schema_version: s.schema_version,
+      ...(s.requirements ? { requirements: s.requirements } : {}),
     })),
     next_cursor: result.next_cursor,
     note: "Signal status is distinct from exchange status. A signal does not create a Commitment or authorize execution.",
@@ -1083,6 +1107,50 @@ export async function handleGetAttempt(
     qualification: await getAttemptQualification(attempt, verification),
     authoritative_exchange_state_advanced: false,
     note: "Attempt visibility is enforced. An attempt status is not an exchange state.",
+  };
+}
+
+// ─── exchange_validate_submission (read-only) ────────────────────────────────
+
+/**
+ * Format-check a submission against a Signal's current revision without
+ * creating anything. Writes no row. Runs the same checks as submit through
+ * validateSubmissionFormat, and has its own rate bucket (60/hour per actor,
+ * fail-closed like the attempt limiter).
+ */
+export async function handleValidateSubmission(
+  req: NextRequest,
+  args: { signal_id: string; body: string; media_type?: string },
+): Promise<Record<string, unknown>> {
+  const ip = requestIdentity(req);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
+
+  const limit = await checkValidateRateLimit(actor.actorId);
+  if (limit.limited) {
+    return {
+      rate_limited: true,
+      error: "Rate limited — too many validation requests. Retry after the rate limit window resets.",
+      retry_after: limit.retry_after,
+      authoritative_exchange_state_advanced: false,
+    };
+  }
+
+  const validated = await validateForSignal(args.signal_id, {
+    mediaType: args.media_type ?? "application/json",
+    body: args.body,
+    actorId: actor.actorId,
+  });
+  if (!validated.found) return { outcome: "not_found", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+
+  return {
+    operation: "submission_validated",
+    outcome: validated.report.valid ? "validated" : validated.http_status === 415 ? "unsupported_media_type" : validated.http_status === 413 ? "payload_too_large" : "invalid",
+    ...validated.report,
+    authoritative_exchange_state_advanced: false,
+    commitment_created: false,
+    authorization_granted: false,
+    signal_state_advanced: false,
   };
 }
 
@@ -1248,67 +1316,25 @@ export async function handleSubmitAttempt(
   }
 
   const mediaType = args.media_type ?? "application/json";
-  if (!signal.submission.accepted_media_types.some((mt) => mediaType.includes(mt))) {
-    return {
-      outcome: "unsupported_media_type",
-      error: `Accepted: ${signal.submission.accepted_media_types.join(", ")}`,
-      authoritative_exchange_state_advanced: false,
-    };
-  }
-
   const body = args.body ?? "";
-  if (body.length > signal.submission.maximum_bytes) {
-    return {
-      outcome: "payload_too_large",
-      error: `Submission exceeds maximum size of ${signal.submission.maximum_bytes} bytes`,
-      authoritative_exchange_state_advanced: false,
-    };
-  }
 
-  // Validate required_fields (§10.2) — same as the HTTP submit route.
-  // The signal declares which fields must be present in the submission body.
-  // For JSON submissions, we parse the body and check that each required
-  // field is present. For non-JSON media types, required_fields validation
-  // is skipped (the verifier will check content semantics).
-  if (mediaType.includes("application/json") && signal.submission.required_fields.length > 0) {
-    let parsedBody: Record<string, unknown>;
-    try {
-      parsedBody = JSON.parse(body);
-    } catch {
+  // Same format checks as the HTTP submit route and the validate tool.
+  const validation = validateSubmissionFormat(signal.submission, { mediaType, body });
+  if (!validation.ok && validation.failure) {
+    const failure = validation.failure;
+    if (failure.outcome === "invalid") {
       return {
         operation: "attempt_submitted",
         outcome: "invalid",
         idempotent_replay: false,
-        error: "Submission body is not valid JSON despite application/json media type",
+        error: failure.error,
+        ...(failure.missing_fields ? { missing_fields: failure.missing_fields } : {}),
         authoritative_exchange_state_advanced: false,
         commitment_created: false,
         authorization_granted: false,
       };
     }
-    if (typeof parsedBody !== "object" || parsedBody === null || Array.isArray(parsedBody)) {
-      return {
-        operation: "attempt_submitted",
-        outcome: "invalid",
-        idempotent_replay: false,
-        error: "Submission body must be a JSON object",
-        authoritative_exchange_state_advanced: false,
-        commitment_created: false,
-        authorization_granted: false,
-      };
-    }
-    const missing = signal.submission.required_fields.filter((f) => !(f in parsedBody));
-    if (missing.length > 0) {
-      return {
-        operation: "attempt_submitted",
-        outcome: "invalid",
-        idempotent_replay: false,
-        error: `Submission missing required fields: ${missing.join(", ")}`,
-        missing_fields: missing,
-        authoritative_exchange_state_advanced: false,
-        commitment_created: false,
-        authorization_granted: false,
-      };
-    }
+    return { outcome: failure.outcome, error: failure.error, authoritative_exchange_state_advanced: false };
   }
 
   const bodyHash = `sha256:${createHash("sha256").update(body).digest("hex")}`;

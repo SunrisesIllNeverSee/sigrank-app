@@ -45,7 +45,7 @@ import {
   deriveAgentIdentity,
   deriveAuthTier,
 } from "@/lib/exchange/mcp-observability";
-import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
+import { classifyMcpToolResult, exchangeToolRefs } from "@/lib/mcp/tool-result";
 
 /**
  * Mutable per-request flag shared between the route and the handlers: set once
@@ -241,6 +241,7 @@ export function createExchangeServer(req: NextRequest, obs: ExchangeObservabilit
       scopes: [...granted],
       agent_identity: agentIdentity(),
       ...classifyMcpToolResult(result),
+      ...exchangeToolRefs(name, args, result),
       duration_ms: Date.now() - obs.start_time,
     });
     return result as never;

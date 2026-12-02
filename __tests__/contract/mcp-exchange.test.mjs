@@ -45,6 +45,7 @@ const EXPECTED_EXCHANGE_TOOLS = [
   "exchange_list_signals",
   "exchange_get_signal",
   "exchange_get_attempt",
+  "exchange_validate_submission",
   "exchange_create_attempt",
   "exchange_submit_attempt",
   "exchange_create_proposal_from_attempt",
@@ -86,7 +87,7 @@ test("Exchange tool schemas reject unknown properties (additionalProperties: fal
 
 test("Read-only Exchange tools have readOnlyHint: true", async () => {
   const mod = await source("lib/exchange/mcp-server.ts");
-  const readOnlyTools = ["exchange_how_to_participate", "exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt"];
+  const readOnlyTools = ["exchange_how_to_participate", "exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt", "exchange_validate_submission"];
   for (const tool of readOnlyTools) {
     const toolIdx = mod.indexOf(`name: "${tool}"`);
     assert.ok(toolIdx > -1, `Tool ${tool} must exist`);
@@ -840,18 +841,20 @@ test("R2-Fix 4: handleSubmitAttempt validates required_fields for JSON submissio
     mod.indexOf("export async function handleSubmitAttempt"),
     mod.indexOf("const bodyHash"),
   );
-  assert.match(submitSection, /required_fields/,
-    "handleSubmitAttempt must reference required_fields");
-  assert.match(submitSection, /signal\.submission\.required_fields\.length > 0/,
-    "Must check required_fields length");
-  assert.match(submitSection, /JSON\.parse\(body\)/,
-    "Must parse JSON body for validation");
-  assert.match(submitSection, /missing\.length > 0/,
-    "Must check for missing fields");
-  assert.match(submitSection, /missing_fields: missing/,
+  assert.match(submitSection, /validateSubmissionFormat\(signal\.submission/,
+    "handleSubmitAttempt must use the shared format validation");
+  assert.match(submitSection, /missing_fields/,
     "Must return missing_fields in the error response");
+  // The shared function owns the checks.
+  const shared = await source("lib/exchange/submission-validation.ts");
+  assert.match(shared, /required_fields\.length === 0/,
+    "Must check required_fields length");
+  assert.match(shared, /JSON\.parse\(input\.body\)/,
+    "Must parse JSON body for validation");
+  assert.match(shared, /missing\.length > 0/,
+    "Must check for missing fields");
   // Must skip validation for non-JSON media types
-  assert.match(submitSection, /mediaType\.includes\("application\/json"\)/,
+  assert.match(shared, /mediaType\.includes\("application\/json"\)/,
     "Must only validate required_fields for application/json media type");
 });
 

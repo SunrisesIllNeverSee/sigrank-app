@@ -150,9 +150,12 @@ test("Attempt routes exist with idempotency enforcement", async () => {
 
 test("Submit route enforces media type and size limits", async () => {
   const submitRoute = await source("app/api/exchange/signals/[signal_id]/attempts/[attempt_id]/submit/route.ts");
-  assert.match(submitRoute, /accepted_media_types/);
-  assert.match(submitRoute, /maximum_bytes/);
+  // The checks live in one shared function used by submit (HTTP and MCP) and validate.
+  assert.match(submitRoute, /validateSubmissionFormat/);
   assert.match(submitRoute, /bodyHash/);
+  const shared = await source("lib/exchange/submission-validation.ts");
+  assert.match(shared, /accepted_media_types/);
+  assert.match(shared, /maximum_bytes/);
 });
 
 test("Verification route is read-only for agents", async () => {
@@ -427,8 +430,10 @@ test("Fix 6: verification_mode and consideration_mode filters are applied", asyn
 
 test("Fix 7: submit route validates required_fields for JSON submissions", async () => {
   const submitRoute = await source("app/api/exchange/signals/[signal_id]/attempts/[attempt_id]/submit/route.ts");
-  assert.match(submitRoute, /required_fields/);
-  assert.match(submitRoute, /missing required fields/);
+  assert.match(submitRoute, /validateSubmissionFormat/);
+  const shared = await source("lib/exchange/submission-validation.ts");
+  assert.match(shared, /required_fields/);
+  assert.match(shared, /missing required fields/);
 });
 
 test("Fix 8: migration has no check(true) placeholder", async () => {

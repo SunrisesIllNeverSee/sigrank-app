@@ -73,6 +73,7 @@ export const EXCHANGE_ANONYMOUS_TOOLS = [
   "exchange_list_signals",
   "exchange_get_signal",
   "exchange_get_attempt",
+  "exchange_validate_submission",
 ] as const;
 
 /** Listed by tools/list only when the request carries a valid key. */
