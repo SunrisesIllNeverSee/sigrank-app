@@ -16,7 +16,7 @@ import "server-only";
  */
 
 import { getExchangeAdmin } from "./server";
-import { countActorAttempts, getAttemptSignal, getSignal, isAcceptingAttempts } from "./signal-server";
+import { countActorAttempts, countConcurrentAttempts, getAttemptSignal, getSignal, isAcceptingAttempts } from "./signal-server";
 import { summarizeVerificationResult } from "./verification-summary";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
@@ -27,6 +27,13 @@ const CHECK_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
 
 /** Statuses an attempt can be in when it is followed up: a verdict that is not passing. */
 export const RESUBMITTABLE_STATUSES = ["rejected", "inconclusive", "verifier_error"] as const;
+
+/**
+ * Verification verdicts that get a resubmission block. These are the verdicts
+ * behind RESUBMITTABLE_STATUSES: failed leaves the attempt rejected, the other
+ * two keep their name. Keep the two lists in step.
+ */
+export const RESUBMISSION_VERDICTS = ["failed", "inconclusive", "verifier_error"] as const;
 
 // ─── previous_attempt_id ─────────────────────────────────────────────────────
 
@@ -156,16 +163,25 @@ export function computeResubmission(input: {
   attemptsAllowed: number;
   accepting: boolean;
   open: boolean;
+  /** Attempts of yours still in flight, and the Signal's limit on that. Same check the create paths apply. */
+  concurrentUsed?: number;
+  concurrentAllowed?: number;
 }): ResubmissionBlock {
   const remaining = Math.max(0, input.attemptsAllowed - input.attemptsUsed);
-  const allowed = input.open && input.accepting && remaining > 0;
+  const concurrentFull =
+    typeof input.concurrentUsed === "number" &&
+    typeof input.concurrentAllowed === "number" &&
+    input.concurrentUsed >= input.concurrentAllowed;
+  const allowed = input.open && input.accepting && remaining > 0 && !concurrentFull;
   const reason = !input.open
     ? "This Signal is not open to new attempts from you."
     : !input.accepting
       ? "This Signal is no longer accepting attempts."
       : remaining === 0
         ? `You have used all ${input.attemptsAllowed} attempts this Signal allows per agent.`
-        : `${remaining} of ${input.attemptsAllowed} attempts remain under the limit this Signal publishes.`;
+        : concurrentFull
+          ? `You have ${input.concurrentUsed} attempt(s) still in progress on this Signal, which is the most it allows at once (${input.concurrentAllowed}). Finish or withdraw one before starting another.`
+          : `${remaining} of ${input.attemptsAllowed} attempts remain under the limit this Signal publishes.`;
   const id = encodeURIComponent(input.signalId);
   return {
     applies: true,
@@ -203,13 +219,15 @@ export async function buildResubmissionBlock(input: {
   resultJson: unknown;
   guidance: unknown;
 }): Promise<ResubmissionBlock | null> {
-  if (input.status !== "failed" && input.status !== "inconclusive" && input.status !== "verifier_error") return null;
+  if (!(RESUBMISSION_VERDICTS as readonly unknown[]).includes(input.status)) return null;
   try {
     const signalId = String(input.attempt.signal_id);
     const signal = (await getSignal(signalId, { publicOnly: true })) ?? (await getAttemptSignal(input.attempt));
     if (!signal) return null;
-    const [used, accepting] = await Promise.all([
-      countActorAttempts(signalId, String(input.attempt.actor_id)),
+    const actorId = String(input.attempt.actor_id);
+    const [used, concurrent, accepting] = await Promise.all([
+      countActorAttempts(signalId, actorId),
+      countConcurrentAttempts(signalId, actorId),
       isAcceptingAttempts(signalId),
     ]);
     return computeResubmission({
@@ -222,6 +240,8 @@ export async function buildResubmissionBlock(input: {
       attemptsAllowed: signal.participation.maximum_attempts_per_actor,
       accepting,
       open: signal.participation.eligibility === "open",
+      concurrentUsed: concurrent,
+      concurrentAllowed: signal.participation.concurrent_attempts_per_actor,
     });
   } catch {
     return null;

@@ -9,6 +9,8 @@ export const memoryDb = (() => {
   const tables = new Map<string, Row[]>();
   const writes: Array<{ table: string; op: string }> = [];
   let n = 0;
+  // Errors a test injects for a table (and optionally one operation). Each one fires once unless sticky.
+  const faults: Array<{ table: string; op?: string; error: Row; sticky: boolean; columns?: RegExp }> = [];
   const rows = (table: string) => {
     if (!tables.has(table)) tables.set(table, []);
     return tables.get(table)!;
@@ -21,11 +23,28 @@ export const memoryDb = (() => {
     let max = Infinity;
     let offset = 0;
     let head = false;
+    let onConflict: string | undefined;
+    let selected = "";
     function execute(single: boolean) {
       return Promise.resolve().then(() => {
+        const fi = faults.findIndex((f) => f.table === table && (!f.op || f.op === op) && (!f.columns || f.columns.test(selected)));
+        if (fi >= 0) {
+          const f = faults[fi];
+          if (!f.sticky) faults.splice(fi, 1);
+          return { data: null, count: null, error: f.error };
+        }
         let result = rows(table).filter((r) => predicates.every((p) => p(r)));
         if (op !== "select") writes.push({ table, op });
-        if (op === "insert") {
+        if (op === "upsert") {
+          const key = onConflict ?? "id";
+          const incoming = Array.isArray(payload) ? payload : [payload];
+          for (const r of incoming) {
+            const existing = rows(table).find((x) => x[key] === (r as Row)[key]);
+            if (existing) Object.assign(existing, structuredClone(r));
+            else rows(table).push({ id: "00000000-0000-4000-8000-" + String(++n).padStart(12, "0"), created_at: new Date().toISOString(), ...structuredClone(r) });
+          }
+          result = [];
+        } else if (op === "insert") {
           result = (Array.isArray(payload) ? payload : [payload]).map((r) => ({
             id: "00000000-0000-4000-8000-" + String(++n).padStart(12, "0"),
             created_at: new Date().toISOString(),
@@ -53,11 +72,12 @@ export const memoryDb = (() => {
       });
     }
     const q: any = {
-      select: (_c?: string, o?: { head?: boolean }) => { head = !!o?.head; return q; },
+      select: (c?: string, o?: { head?: boolean }) => { head = !!o?.head; selected = c ?? "*"; return q; },
       eq: (k: string, v: unknown) => { predicates.push((r) => r[k] === v); return q; },
       neq: (k: string, v: unknown) => { predicates.push((r) => r[k] !== v); return q; },
       in: (k: string, v: unknown[]) => { predicates.push((r) => v.includes(r[k])); return q; },
       contains: (k: string, v: unknown[]) => { predicates.push((r) => Array.isArray(r[k]) && v.every((x) => r[k].includes(x))); return q; },
+      gt: (k: string, v: any) => { predicates.push((r) => r[k] > v); return q; },
       gte: (k: string, v: any) => { predicates.push((r) => r[k] >= v); return q; },
       lte: (k: string, v: any) => { predicates.push((r) => r[k] <= v); return q; },
       lt: (k: string, v: any) => { predicates.push((r) => r[k] < v); return q; },
@@ -89,6 +109,7 @@ export const memoryDb = (() => {
       limit: (v: number) => { max = v; return q; },
       range: (a: number, b: number) => { offset = a; max = b - a + 1; return q; },
       insert: (v: Row | Row[]) => { op = "insert"; payload = v; return q; },
+      upsert: (v: Row | Row[], o?: { onConflict?: string }) => { op = "upsert"; payload = v; onConflict = o?.onConflict; return q; },
       update: (v: Row) => { op = "update"; payload = v; return q; },
       delete: () => { op = "delete"; return q; },
       maybeSingle: () => execute(true),
@@ -102,6 +123,8 @@ export const memoryDb = (() => {
     rows,
     from,
     writes,
-    reset() { tables.clear(); writes.length = 0; n = 0; },
+    /** Make the next matching call on `table` (optionally one operation) answer with this error. */
+    fail(table: string, error: Row, opts: { op?: string; sticky?: boolean; columns?: RegExp } = {}) { faults.push({ table, op: opts.op, error, sticky: !!opts.sticky, columns: opts.columns }); },
+    reset() { tables.clear(); writes.length = 0; faults.length = 0; n = 0; },
   };
 })();

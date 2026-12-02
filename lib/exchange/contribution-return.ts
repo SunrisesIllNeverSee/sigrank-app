@@ -21,7 +21,7 @@ import { recognitionNoticeApplies } from "./experiments";
 import { milestonesReachedByAttempt } from "./portfolio";
 import { getExchangeAdmin } from "./server";
 import { getAttemptSignal, listSignals } from "./signal-server";
-import { controlledActorIds } from "./signal-telemetry";
+import { isControlledAttempt } from "./signal-telemetry";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
 const MAX_OTHER_SIGNALS = 3;
@@ -212,7 +212,6 @@ const missingTrafficClass = (e: { code?: string; message?: string } | null) =>
  */
 export async function getPublicVerifiedContributions(signalId: string): Promise<PublicVerifiedContributions> {
   const db = getExchangeAdmin();
-  const controlledActors = controlledActorIds();
 
   const attempts: VerifiedAttemptRow[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -248,7 +247,7 @@ export async function getPublicVerifiedContributions(signalId: string): Promise<
   }
 
   const outside = attempts.filter(
-    (a) => !(a.actor_id && controlledActors.has(a.actor_id)) && latest.get(a.id)?.traffic_class !== "controlled",
+    (a) => !isControlledAttempt(a.actor_id, latest.get(a.id)?.traffic_class),
   );
   return {
     count: outside.length,

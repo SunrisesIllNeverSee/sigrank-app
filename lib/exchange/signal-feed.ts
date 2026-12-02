@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * lib/exchange/signal-feed.ts — the opportunity feed: Signals that are open for
- * attempts, newest first, as JSON Feed 1.1 and Atom.
+ * attempts, newest published first, as JSON Feed 1.1 and Atom.
  *
  * It reads through listSignals with its existing filters (accepting_attempts,
  * published_after, capability), so "open" means exactly what the list endpoint
@@ -46,6 +46,7 @@ export type FeedQuery = z.infer<typeof FeedParams>;
 export async function loadFeedSignals(query: FeedQuery): Promise<ExchangeSignal[]> {
   const { signals } = await listSignals({
     accepting_attempts: true,
+    order_by: "published_at",
     ...(query.capability ? { capability: query.capability } : {}),
     ...(query.published_after ? { published_after: query.published_after } : {}),
     limit: Math.min(query.limit ?? FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT),
@@ -95,7 +96,7 @@ export function buildJsonFeed(base: string, signals: ExchangeSignal[]) {
     title: "Contribution Exchange: open Signals",
     home_page_url: `${base}/exchange/signals`,
     feed_url: `${base}/exchange/feed.json`,
-    description: "Signals that are published, not expired and accepting attempts, newest first. A listing here is an invitation to attempt. It is not a commitment, an authorization or a promise of payment.",
+    description: "Signals that are published, not expired and accepting attempts, newest published first. A listing here is an invitation to attempt. It is not a commitment, an authorization or a promise of payment.",
     language: "en",
     items: signals.map((s) => ({
       id: s.signal_id,
@@ -156,7 +157,7 @@ export function buildAtomFeed(base: string, signals: ExchangeSignal[]): string {
     '<feed xmlns="http://www.w3.org/2005/Atom">',
     `  <id>${xmlEscape(`${base}/exchange/feed.xml`)}</id>`,
     "  <title>Contribution Exchange: open Signals</title>",
-    "  <subtitle>Signals that are published, not expired and accepting attempts, newest first. A listing is an invitation to attempt, not a commitment or a promise of payment.</subtitle>",
+    "  <subtitle>Signals that are published, not expired and accepting attempts, newest published first. A listing is an invitation to attempt, not a commitment or a promise of payment.</subtitle>",
     `  <link rel="self" type="application/atom+xml" href="${xmlEscape(`${base}/exchange/feed.xml`)}"/>`,
     `  <link rel="alternate" type="text/html" href="${xmlEscape(`${base}/exchange/signals`)}"/>`,
     `  <updated>${updated}</updated>`,
@@ -173,6 +174,15 @@ const FEED_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "X-Content-Type-Options": "nosniff",
 } as const;
+
+/** If-None-Match may be a list, and entries may be weak ("W/..."). Weak comparison, as the spec asks for GET. */
+export function etagMatches(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  return header.split(",").some((part) => {
+    const tag = part.trim().replace(/^W\//, "");
+    return tag === "*" || tag === etag;
+  });
+}
 
 export async function feedResponse(
   req: { url: string; headers: Headers },
@@ -197,7 +207,7 @@ export async function feedResponse(
   const body = format === "json" ? JSON.stringify(buildJsonFeed(base, signals), null, 2) : buildAtomFeed(base, signals);
   const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 32)}"`;
   const contentType = format === "json" ? "application/feed+json; charset=utf-8" : "application/atom+xml; charset=utf-8";
-  if (req.headers.get("if-none-match") === etag) {
+  if (etagMatches(req.headers.get("if-none-match"), etag)) {
     return new Response(null, { status: 304, headers: { ...FEED_HEADERS, ETag: etag } });
   }
   return new Response(body, { headers: { ...FEED_HEADERS, "Content-Type": contentType, ETag: etag } });

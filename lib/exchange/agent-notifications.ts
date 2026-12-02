@@ -82,7 +82,7 @@ function esc(value: unknown): string {
   return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
-function buildNotification(ctx: NotificationContext): {
+export function buildNotification(ctx: NotificationContext): {
   subject: string;
   text: string;
   html: string;
@@ -156,7 +156,9 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
       const followOn = outcome.word === "verified"
         ? `You may create a proposal from this attempt if the Signal allows follow-on. A proposal is non-binding.`
         : outcome.word === "inconclusive"
-          ? `An inconclusive result does not count against your attempt limit. You may try again.`
+          ? resub
+            ? `An inconclusive result does not count against your attempt limit.`
+            : `An inconclusive result does not count against your attempt limit. You may try again if the Signal is still accepting attempts.`
           : "";
       return {
         subject: `[SigRank] ${outcome.subject} — ${resourceLabel}`,
