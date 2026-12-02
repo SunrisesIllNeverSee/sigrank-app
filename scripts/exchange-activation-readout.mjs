@@ -31,7 +31,9 @@
  *   how many have a follow-up attempt, and `follow_up_passed` how many of those
  *   follow-ups have a latest verdict of "passed". Each rate is null when its
  *   denominator is zero. Before the retention migration the column does not
- *   exist; the section then reports available: false.
+ *   exist; the section then reports available: false. With no attempts at all
+ *   the section reports available: null (unknown), not a missing migration. The
+ *   follow-up figures count failed verdicts only, and say so in `basis`.
  *
  * Usage
  *   node scripts/exchange-activation-readout.mjs [--json] [--detail]
@@ -147,9 +149,13 @@ export function computeReadout({ attempts, verifications, signals, controlledAct
   const followedUp = failedExternal.filter(({ attempt }) => followUps.has(attempt.id));
   const followUpPassed = followedUp.filter(({ attempt }) => followUps.get(attempt.id).some((id) => externalById.get(id)?.verdict?.status === "passed"));
   const rate = (n, d) => (d === 0 ? null : Math.round((n / d) * 1000) / 1000);
-  const resubmission = linkAvailable
+  const FOLLOW_UP_BASIS = "failed verdicts only; inconclusive and verifier_error results are not counted";
+  const resubmission = attempts.length === 0
+    ? { available: null, note: "No attempts yet, so whether the follow-up link exists cannot be told from the data." }
+    : linkAvailable
     ? {
         available: true,
+        basis: FOLLOW_UP_BASIS,
         failed_attempts: failedExternal.length,
         followed_up: followedUp.length,
         follow_up_rate: rate(followedUp.length, failedExternal.length),

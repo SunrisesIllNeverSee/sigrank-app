@@ -117,6 +117,7 @@ test("resubmission: follow-up rate and success are computed from previous_attemp
   });
   assert.deepEqual(r.resubmission, {
     available: true,
+    basis: "failed verdicts only; inconclusive and verifier_error results are not counted",
     failed_attempts: 4, // f1, f2, f3 and f2b: every external attempt whose latest verdict is failed
     followed_up: 2,
     follow_up_rate: 0.5,
@@ -128,10 +129,14 @@ test("resubmission: follow-up rate and success are computed from previous_attemp
 test("resubmission reports unavailable before the column exists, and null rates on empty denominators", () => {
   const plain = computeReadout({ signals, attempts: [attempt("p1", "sig_a", "actor:1")], verifications: [run("p1", "passed", 1, { traffic_class: "external" })] });
   assert.equal(plain.resubmission.available, false);
+  // No attempts at all: unknown, not "migration not applied".
+  const empty = computeReadout({ signals, attempts: [], verifications: [] });
+  assert.equal(empty.resubmission.available, null);
+  assert.doesNotMatch(empty.resubmission.note, /migration not applied/);
   const none = computeReadout({
     signals,
     attempts: [{ ...attempt("p1", "sig_a", "actor:1"), previous_attempt_id: null }],
     verifications: [run("p1", "passed", 1, { traffic_class: "external" })],
   });
-  assert.deepEqual(none.resubmission, { available: true, failed_attempts: 0, followed_up: 0, follow_up_rate: null, follow_up_passed: 0, follow_up_success_rate: null });
+  assert.deepEqual(none.resubmission, { available: true, basis: "failed verdicts only; inconclusive and verifier_error results are not counted", failed_attempts: 0, followed_up: 0, follow_up_rate: null, follow_up_passed: 0, follow_up_success_rate: null });
 });

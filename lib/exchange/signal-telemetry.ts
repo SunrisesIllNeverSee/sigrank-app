@@ -49,6 +49,25 @@ export function controlledActorIds(): Set<string> {
   );
 }
 
+/**
+ * One rule for "is this attempt our own test run", shared by the Signal page's
+ * public credit and the contributor portfolio: the actor is on the configured
+ * controlled list, or the attempt's latest verification run (highest run_number,
+ * whatever its status) was classed controlled by the Steward. Using the latest run
+ * of any status means a later reclassification always wins, so the two public
+ * surfaces cannot show the same contribution differently.
+ */
+export function isControlledAttempt(actorId: string | null | undefined, latestRunTrafficClass: unknown): boolean {
+  return !!(actorId && controlledActorIds().has(actorId)) || latestRunTrafficClass === "controlled";
+}
+
+/** The run with the highest run_number, or null. */
+export function latestRun<T extends { run_number?: number | null }>(runs: Iterable<T>): T | null {
+  let best: T | null = null;
+  for (const r of runs) if (!best || (r.run_number ?? 0) > (best.run_number ?? 0)) best = r;
+  return best;
+}
+
 /** The configured controlled-actor list wins; otherwise a Steward's explicit classification applies. */
 export function signalTrafficClass(actorId?: string | null, stewardAssertion?: unknown): SignalTrafficClass {
   if (actorId && controlledActorIds().has(actorId)) return "controlled";

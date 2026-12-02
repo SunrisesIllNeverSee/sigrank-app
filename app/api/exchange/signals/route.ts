@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
   }
 
-  const { createSignal } = await import("@/lib/exchange/signal-server");
+  const { createSignal, SignalIdTakenError } = await import("@/lib/exchange/signal-server");
   try {
     const result = await createSignal({
       publisherDomain: domain,
@@ -157,6 +157,12 @@ export async function POST(req: NextRequest) {
       { status: 201, headers: distributedRateLimitHeaders(rl, "signal-admin") },
     );
   } catch (error) {
+    if (error instanceof SignalIdTakenError) {
+      return NextResponse.json(
+        { error: "A Signal with this id already exists" },
+        { status: 409, headers: distributedRateLimitHeaders(rl, "signal-admin") },
+      );
+    }
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to create signal" },
       { status: 500, headers: distributedRateLimitHeaders(rl, "signal-admin") },

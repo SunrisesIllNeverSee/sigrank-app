@@ -55,9 +55,10 @@ import { handleCreateAttempt, handleGetAttempt } from "@/lib/exchange/mcp-tools"
 import { createAttempt, getSignal, recordVerification, submitAttempt } from "@/lib/exchange/signal-server";
 import { firstContributionSection } from "@/lib/exchange/first-contribution-guide";
 import { buildSkillMarkdown, buildSkillZip, crc32 } from "@/lib/exchange/skill-package";
-import { computeResubmission, buildPendingReview, parseGuidance } from "@/lib/exchange/resubmission";
+import { computeResubmission, buildPendingReview, buildResubmissionBlock, parseGuidance, RESUBMISSION_VERDICTS, RESUBMITTABLE_STATUSES } from "@/lib/exchange/resubmission";
 import { getPublicPortfolio, validateHandle, computeMilestones } from "@/lib/exchange/portfolio";
-import { buildAtomFeed, xmlEscape } from "@/lib/exchange/signal-feed";
+import { buildAtomFeed, xmlEscape, etagMatches } from "@/lib/exchange/signal-feed";
+import { buildNotification } from "@/lib/exchange/agent-notifications";
 
 const base = "https://signalaf.com";
 const STEWARD = { domain: "signalaf.com", key: "steward-fixture-key" };
@@ -568,6 +569,8 @@ describe("contributor portfolio", () => {
     it.each([
       ["ab", false], ["a".repeat(33), false], ["UPPER", false], ["has space", false], ["under_score", false], ["adm!n", false],
       ["abc", true], ["a".repeat(32), true], ["with-hyphen-1", true], ["admin", false], ["signalaf", false], ["steward", false], ["me", false],
+      ["steward-team", false], ["signalaf-official", false], ["mysignalaf", false], ["aquarium-bot", true], ["systems-thinker", true], ["staffan", true], ["my-steward", false], ["st-eward", false], ["a-p-i", false],
+      ["---", false], ["-----", false], ["123", true], ["a--b", true], ["agent-smith", true], ["ello", false],
     ])("%s -> %s", (handle, ok) => {
       expect(validateHandle(handle).ok).toBe(ok);
     });
@@ -596,7 +599,7 @@ describe("contributor portfolio", () => {
       expect(ok.status).toBe(200);
       expect(ok.body).toMatchObject({ handle: "first-agent", portfolio_public: true, url: `${SITE_ORIGIN}/exchange/contributors/first-agent` });
       expect(agentRow(a.key)).toMatchObject({ handle: "first-agent", portfolio_public: true });
-      expect((await put(b.key, { portfolio_public: true, handle: "first-agent" })).body.code).toBe("handle_taken");
+      expect((await put(b.key, { portfolio_public: true, handle: "first-agent" })).body.code).toBe("handle_unavailable");
       expect((await put(a.key, { portfolio_public: true, handle: "other-name" })).body.code).toBe("unlist_first");
     });
     it("always lets an agent unlist, even with the flag off", async () => {
@@ -691,5 +694,252 @@ describe("contributor portfolio", () => {
     const spread = [1, 2, 3].map((n) => ({ verified_at: `2026-12-0${n}T00:00:00Z`, organisation: `o${n}.example.com` }));
     expect(computeMilestones(spread, true).find((m) => m.id === "three_organisations")).toMatchObject({ reached: true, reached_at: "2026-12-03T00:00:00Z" });
     expect(computeMilestones(spread, false).find((m) => m.id === "three_organisations")).not.toHaveProperty("reached_at");
+  });
+});
+
+// ─── follow-up fixes ─────────────────────────────────────────────────
+
+describe("duplicate Signal id", () => {
+  const create = (body: unknown) => createRoute(req("POST", "/api/exchange/signals", body, auth(ORGS[0])));
+
+  it("answers 409 with a plain message when the id is taken, and says nothing more", async () => {
+    memoryDb.fail("exchange_signals", { code: "23505", message: 'duplicate key value violates unique constraint "exchange_signals_pkey"', details: "Key (id)=(sig_taken) already exists." }, { op: "insert" });
+    const res = await create(doc({ signal_id: "sig_taken" }));
+    expect(res.status).toBe(409);
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("already exists");
+    expect(text).not.toMatch(/duplicate key|pkey|Key \(id\)|publisher|draft/i);
+  });
+  it("keeps a real database error as 500", async () => {
+    memoryDb.fail("exchange_signals", { code: "XX000", message: "internal failure" }, { op: "insert" });
+    expect((await create(doc())).status).toBe(500);
+  });
+  it("still creates a Signal normally", async () => {
+    expect((await create(doc())).status).toBe(201);
+  });
+});
+
+describe("resubmission and the concurrent-attempt limit", () => {
+  const rowOf = (id: string) => memoryDb.rows("signal_attempts").find((r) => r.id === id)!;
+  const failed = { checks: [{ check_id: "fixture", outcome: "failed" }] };
+
+  it("is not allowed while the agent already has as many attempts in flight as the Signal permits", async () => {
+    const a = await registerAgent("Agent A");
+    const sig = await publishAs(ORGS[0], doc({}, { maximum_attempts_per_actor: 5, concurrent_attempts_per_actor: 1 }));
+    const first = await attemptAt(sig, a.actorId, "failed");
+    const inFlight = await attemptAt(sig, a.actorId, "submitted");
+    const blocked = await buildResubmissionBlock({ attempt: rowOf(first), status: "failed", resultJson: failed, guidance: null });
+    expect(blocked).toMatchObject({ allowed: false, next_call: null });
+    expect(blocked!.reason).toContain("in progress");
+    // The create route agrees: it answers 429 for the same state.
+    const next = await attemptRoute(req("POST", `/api/exchange/signals/${sig}/attempts`, { idempotency_key: "again-1", declarations: { constraints_observed: true, unauthorized_actions_taken: false } }, keyHeader(a.key)), sid(sig));
+    expect(next.status).toBe(429);
+    memoryDb.rows("signal_attempts").find((r) => r.id === inFlight)!.status = "withdrawn";
+    expect(await buildResubmissionBlock({ attempt: rowOf(first), status: "failed", resultJson: failed, guidance: null })).toMatchObject({ allowed: true });
+  });
+  it("computeResubmission folds the concurrent figures into allowed", () => {
+    const base = { signalId: "s", attemptId: "a", status: "failed", resultJson: {}, guidance: null, attemptsUsed: 1, attemptsAllowed: 3, accepting: true, open: true };
+    expect(computeResubmission({ ...base, concurrentUsed: 1, concurrentAllowed: 1 }).allowed).toBe(false);
+    expect(computeResubmission({ ...base, concurrentUsed: 0, concurrentAllowed: 1 }).allowed).toBe(true);
+    expect(computeResubmission(base).allowed).toBe(true);
+  });
+  it("gives every followable verdict a block: the two status lists agree", async () => {
+    const verdictToAttempt: Record<string, string> = { failed: "rejected", inconclusive: "inconclusive", verifier_error: "verifier_error" };
+    expect([...RESUBMISSION_VERDICTS].map((v) => verdictToAttempt[v]).sort()).toEqual([...RESUBMITTABLE_STATUSES].sort());
+    const a = await registerAgent("Agent A");
+    const sig = await publishAs(ORGS[0], doc({}, { maximum_attempts_per_actor: 5, concurrent_attempts_per_actor: 5 }));
+    const id = await attemptAt(sig, a.actorId, "failed");
+    for (const verdict of RESUBMISSION_VERDICTS) {
+      expect(await buildResubmissionBlock({ attempt: rowOf(id), status: verdict, resultJson: failed, guidance: null }), verdict).toMatchObject({ applies: true });
+    }
+    expect(await buildResubmissionBlock({ attempt: rowOf(id), status: "passed", resultJson: failed, guidance: null })).toBeNull();
+  });
+});
+
+describe("inconclusive verdict email", () => {
+  const notify = (resubmission: Record<string, unknown> | undefined) =>
+    buildNotification({ eventType: "attempt_inconclusive", resourceType: "signal", resourceId: "sig_x", details: { attempt_id: "att_x", ...(resubmission ? { resubmission } : {}) } } as never).text;
+
+  it("does not say both 'try again' and 'no longer accepting attempts'", () => {
+    const closed = notify({ allowed: false, reason: "This Signal is no longer accepting attempts." });
+    expect(closed).toContain("no longer accepting attempts");
+    expect(closed).not.toMatch(/may try again/i);
+    const open = notify({ allowed: true, attempts_remaining: 2 });
+    expect(open).toContain("You can try again");
+    expect(open).not.toMatch(/no longer accepting/);
+    expect(open.match(/try again/gi)).toHaveLength(1);
+  });
+  it("hedges the retry line when there is no block to go on", () => {
+    expect(notify(undefined)).toContain("if the Signal is still accepting attempts");
+  });
+});
+
+describe("skill text", () => {
+  it("gives the MCP endpoint, the HTTP routes, and scopes the state line to MCP tool responses", () => {
+    const md = buildSkillMarkdown(base);
+    expect(md).toContain(`${base}/api/exchange/mcp`);
+    expect(md).toContain(`POST ${base}/api/exchange/signals/{signal_id}/attempts`);
+    expect(md).toContain("/submit");
+    expect(md).toContain("/verification");
+    expect(md).toContain("Every MCP tool response says `authoritative_exchange_state_advanced: false`");
+    expect(md).not.toContain("Every mutation response");
+    expect(md).toContain("receipt.resubmission");
+    expect(firstContributionSection(base)).toContain(`${base}/api/exchange/mcp`);
+  });
+  it("stays deterministic", () => {
+    expect(buildSkillZip(base).equals(buildSkillZip(base))).toBe(true);
+  });
+});
+
+describe("feed ordering and ETags", () => {
+  it("accepts weak and list forms of If-None-Match", () => {
+    const tag = '"abc123"';
+    expect(etagMatches(tag, tag)).toBe(true);
+    expect(etagMatches(`W/${tag}`, tag)).toBe(true);
+    expect(etagMatches(`"other", W/${tag}`, tag)).toBe(true);
+    expect(etagMatches("*", tag)).toBe(true);
+    expect(etagMatches('"other"', tag)).toBe(false);
+    expect(etagMatches(null, tag)).toBe(false);
+  });
+  it("orders by publication time, not draft creation time", async () => {
+    const early = await publishAs(ORGS[0], doc({ title: "Drafted early, published late" }));
+    const late = await publishAs(ORGS[1], doc({ title: "Drafted late, published early" }));
+    Object.assign(signalRow(early), { created_at: "2026-11-01T00:00:00Z", published_at: "2026-12-02T10:00:00Z" });
+    Object.assign(signalRow(late), { created_at: "2026-11-20T00:00:00Z", published_at: "2026-12-01T10:00:00Z" });
+    const res = await feedJson(req("GET", "/exchange/feed.json"));
+    const order = ((await res.json()) as { items: Array<{ id: string }> }).items.map((i) => i.id);
+    expect(order.indexOf(early)).toBeLessThan(order.indexOf(late));
+  });
+  it("answers 304 to a weak validator", async () => {
+    await publishAs(ORGS[0], doc());
+    const first = await feedJson(req("GET", "/exchange/feed.json"));
+    const etag = first.headers.get("etag")!;
+    const again = await feedJson(req("GET", "/exchange/feed.json", undefined, { "if-none-match": `W/${etag}` }));
+    expect(again.status).toBe(304);
+  });
+});
+
+describe("before the retention migration", () => {
+  const missing = (column: string) => ({ code: "42703", message: `column "${column}" does not exist` });
+
+  it("answers 503 for an attempt that names a previous attempt", async () => {
+    const a = await registerAgent("Agent A");
+    const sig = await publishAs(ORGS[0], doc({}, { maximum_attempts_per_actor: 5, concurrent_attempts_per_actor: 5 }));
+    const prior = await attemptAt(sig, a.actorId, "failed");
+    memoryDb.fail("signal_attempts", missing("previous_attempt_id"), { op: "insert" });
+    const res = await attemptRoute(req("POST", `/api/exchange/signals/${sig}/attempts`, { idempotency_key: "k-503", previous_attempt_id: prior, declarations: { constraints_observed: true, unauthorized_actions_taken: false } }, keyHeader(a.key)), sid(sig));
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toContain("not available yet");
+  });
+  it("answers 503 for a verification that carries guidance", async () => {
+    const a = await registerAgent("Agent A");
+    const sig = await publishAs(ORGS[0], doc());
+    const att = await attemptAt(sig, a.actorId, "submitted");
+    memoryDb.fail("signal_verifications", missing("guidance"), { op: "insert" });
+    const res = await stewardVerify(sig, att, { guidance: [{ check_id: "scope", guidance: "Keep to the fixture." }] });
+    expect(res.status).toBe(503);
+  });
+  it("answers 503 for the portfolio opt-in, while reading the keyed portfolio still works", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    memoryDb.fail("exchange_agents", missing("handle"), { op: "select", columns: /handle/ });
+    const put = await portfolioPut(req("PUT", "/api/exchange/agents/me/portfolio", { portfolio_public: true, handle: "agent-a" }, keyHeader(a.key)));
+    expect(put.status).toBe(503);
+    expect(((await put.json()) as { code: string }).code).toBe("not_available");
+    expect(agentRowOf(a.key).handle ?? null).toBeNull();
+    memoryDb.fail("exchange_agents", missing("portfolio_public"), { op: "select", columns: /portfolio_public/ });
+    expect((await portfolioGet(req("GET", "/api/exchange/agents/me/portfolio", undefined, keyHeader(a.key)))).status).toBe(200);
+  });
+});
+const agentRowOf = (key: string) => memoryDb.rows("exchange_agents").find((r) => r.agent_key_hash === hashSecret(key))!;
+
+describe("handle changes and races", () => {
+  const put = async (key: string, body: unknown) => {
+    const res = await portfolioPut(req("PUT", "/api/exchange/agents/me/portfolio", body, keyHeader(key)));
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+
+  it("answers 409 handle_unavailable when the unique index rejects a handle at write time", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    memoryDb.fail("exchange_agents", { code: "23505", message: "duplicate key value violates unique constraint" }, { op: "update" });
+    const res = await put(a.key, { portfolio_public: true, handle: "raced-name" });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("handle_unavailable");
+  });
+  it("gives the same answer for a private handle, a public one and a held one, so none can be probed", async () => {
+    state.portfolios = true;
+    const holder = await registerAgent("Holder");
+    const other = await registerAgent("Other");
+    const prober = await registerAgent("Prober");
+    await put(holder.key, { portfolio_public: false, handle: "private-name" });          // held, never public
+    await put(other.key, { portfolio_public: true, handle: "public-name" });             // public
+    const answers = [];
+    for (const handle of ["private-name", "public-name"]) answers.push(await put(prober.key, { portfolio_public: true, handle }));
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]).toMatchObject({ status: 409, body: { code: "handle_unavailable" } });
+  });
+  it("holds a released handle for the agent that gave it up", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    const b = await registerAgent("Agent B");
+    await put(a.key, { portfolio_public: false, handle: "old-handle" });
+    await put(a.key, { portfolio_public: false, handle: "new-handle" });
+    expect(memoryDb.rows("exchange_released_handles")).toMatchObject([{ handle: "old-handle" }]);
+    expect((await put(b.key, { portfolio_public: true, handle: "old-handle" })).body.code).toBe("handle_unavailable");
+    // The agent that released it may take it back, which clears its hold and holds the handle it left.
+    expect((await put(a.key, { portfolio_public: false, handle: "old-handle" })).status).toBe(200);
+    expect(memoryDb.rows("exchange_released_handles").map((r) => r.handle)).toEqual(["new-handle"]);
+    // After the hold period anyone may.
+    await put(a.key, { portfolio_public: false, handle: "third-handle" });
+    memoryDb.rows("exchange_released_handles").find((r) => r.handle === "old-handle")!.released_at = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    expect((await put(b.key, { portfolio_public: true, handle: "old-handle" })).status).toBe(200);
+  });
+  it("does not record a release when the handle change fails", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    const b = await registerAgent("Agent B");
+    await put(a.key, { portfolio_public: false, handle: "first-handle" });
+    await put(b.key, { portfolio_public: false, handle: "taken-handle" });
+    expect((await put(a.key, { portfolio_public: false, handle: "taken-handle" })).status).toBe(409);
+    expect(memoryDb.rows("exchange_released_handles")).toEqual([]);
+  });
+  it("works before the released-handles table exists", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    await put(a.key, { portfolio_public: false, handle: "first-name" });
+    memoryDb.fail("exchange_released_handles", { code: "42P01", message: 'relation "exchange_released_handles" does not exist' }, { sticky: true });
+    expect((await put(a.key, { portfolio_public: false, handle: "second-name" })).status).toBe(200);
+  });
+  it("tells the agent the display name is shown", async () => {
+    const a = await registerAgent("Agent A");
+    const res = await portfolioGet(req("GET", "/api/exchange/agents/me/portfolio", undefined, keyHeader(a.key)));
+    expect(JSON.stringify(await res.json())).toContain("display name");
+  });
+});
+
+describe("portfolio scan cap and the controlled rule", () => {
+  it("reports counts_capped and withholds milestone dates past 200 verified attempts", async () => {
+    const a = await registerAgent("Agent A");
+    for (let i = 0; i < 201; i++) {
+      memoryDb.rows("signal_attempts").push({ id: `att_cap_${i}`, signal_id: "sig_cap", actor_id: a.actorId, status: "verified", updated_at: new Date(Date.UTC(2026, 11, 1, 0, 0, i)).toISOString(), signal_revision: 1 });
+    }
+    const res = await portfolioGet(req("GET", "/api/exchange/agents/me/portfolio", undefined, keyHeader(a.key)));
+    const body = (await res.json()) as Record<string, any>;
+    expect(body.counts_capped).toBe(true);
+    expect(body.verified_count).toBe(200);
+    for (const m of body.milestones) expect(m).not.toHaveProperty("reached_at");
+  });
+  it("uses the same controlled rule as the Signal page: the latest run of any status decides", async () => {
+    const a = await registerAgent("Agent A");
+    const sig = await publishAs(ORGS[0], doc({}, { maximum_attempts_per_actor: 5 }));
+    const att = await attemptAt(sig, a.actorId, "passed", { trafficClass: "external" });
+    // A later run, classed controlled by the Steward, though not a passing one.
+    memoryDb.rows("signal_verifications").push({ id: "v_late", attempt_id: att, status: "failed", run_number: 2, completed_at: new Date().toISOString(), traffic_class: "controlled" });
+    const { getPublicVerifiedContributions } = await import("@/lib/exchange/contribution-return");
+    expect((await getPublicVerifiedContributions(sig)).count).toBe(0);
+    state.portfolios = true;
+    await portfolioPut(req("PUT", "/api/exchange/agents/me/portfolio", { portfolio_public: true, handle: "agent-a" }, keyHeader(a.key)));
+    expect((await getPublicPortfolio("agent-a"))!.verified_count).toBe(0);
   });
 });

@@ -20,7 +20,7 @@ import "server-only";
 
 import { exchangePublicPortfoliosEnabled } from "@/lib/flags";
 import { getExchangeAdmin } from "./server";
-import { controlledActorIds } from "./signal-telemetry";
+import { controlledActorIds, isControlledAttempt, latestRun } from "./signal-telemetry";
 import { summarizeVerificationResult } from "./verification-summary";
 
 export const MAX_SCAN = 200;
@@ -31,7 +31,10 @@ const CHUNK = 50;
 
 export const HANDLE_PATTERN = /^[a-z0-9-]{3,32}$/;
 
-/** Words that name the site, its parts or roles, or could be taken for them. */
+/** How long a handle an agent gave up stays held for that agent. */
+export const HANDLE_HOLD_DAYS = 30;
+
+/** Words that name the site, its parts or roles, or could be taken for them. Blocked as a whole handle. */
 export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "admin", "administrator", "agent", "agents", "anonymous", "api", "app", "attempt", "attempts", "company", "contributor",
   "contributors", "ello", "exchange", "feed", "help", "info", "me", "mod", "moderator", "null", "official", "portfolio",
@@ -39,13 +42,31 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "undefined", "verified", "verifier", "www", "aqua", "signomy", "mos2es", "moses",
 ]);
 
+/** Names and roles that must not appear as a whole hyphen-separated part of a handle. */
+const PROTECTED_WORDS: readonly string[] = [
+  "admin", "administrator", "moderator", "official", "security", "signalaf", "sigrank", "staff", "steward", "support",
+  "system", "tokenpull", "verified", "verifier", "signomy", "mos2es", "moses", "aqua",
+];
+
+/** Distinctive brand names, blocked anywhere in a handle (they don't occur in ordinary words). */
+const BRAND_WORDS: readonly string[] = ["signalaf", "sigrank", "tokenpull", "signomy", "mos2es"];
+
 export type HandleCheck = { ok: true; handle: string } | { ok: false; error: string };
 
 export function validateHandle(value: unknown): HandleCheck {
   if (typeof value !== "string") return { ok: false, error: "handle must be a string" };
   const handle = value.trim();
   if (!HANDLE_PATTERN.test(handle)) return { ok: false, error: "handle must be 3 to 32 characters: lowercase letters, digits and hyphens" };
-  if (RESERVED_HANDLES.has(handle)) return { ok: false, error: "That handle is reserved. Choose another." };
+  if (!/[a-z0-9]/.test(handle)) return { ok: false, error: "handle must contain at least one letter or digit" };
+  // Compare with the hyphens removed too, so "st-eward" and "steward-team" do not slip past a whole-word check.
+  const flat = handle.replace(/-/g, "");
+  const parts = handle.split("-");
+  const reserved =
+    RESERVED_HANDLES.has(handle) ||
+    RESERVED_HANDLES.has(flat) ||
+    PROTECTED_WORDS.some((word) => parts.includes(word)) ||
+    BRAND_WORDS.some((word) => flat.includes(word));
+  if (reserved) return { ok: false, error: "That handle is reserved. Choose another." };
   return { ok: true, handle };
 }
 
@@ -112,17 +133,21 @@ async function loadVerified(actorId: string, withResult: boolean): Promise<{ ite
   const capped = all.length > MAX_SCAN;
   const rows = all.slice(0, MAX_SCAN);
 
-  const verdicts = new Map<string, Row>();
+  // Every run of each attempt: the latest run of any status decides whether the
+  // attempt is controlled (the same rule as the Signal page); the latest passed
+  // run supplies the verdict shown.
+  const runsByAttempt = new Map<string, Row[]>();
   for (const group of chunks(rows.map((r) => r.id as string))) {
     const columns = `id, attempt_id, status, run_number, completed_at, traffic_class${withResult ? ", result_json" : ""}`;
-    let res = await db.from("signal_verifications").select(columns).in("attempt_id", group).eq("status", "passed");
+    let res = await db.from("signal_verifications").select(columns).in("attempt_id", group);
     if (res.error && isMissingColumn(res.error, "traffic_class")) {
-      res = await db.from("signal_verifications").select(columns.replace(", traffic_class", "")).in("attempt_id", group).eq("status", "passed");
+      res = await db.from("signal_verifications").select(columns.replace(", traffic_class", "")).in("attempt_id", group);
     }
     if (res.error) throw res.error;
     for (const v of (res.data ?? []) as Row[]) {
-      const current = verdicts.get(v.attempt_id);
-      if (!current || (v.run_number ?? 0) > (current.run_number ?? 0)) verdicts.set(v.attempt_id, v);
+      const list = runsByAttempt.get(v.attempt_id) ?? [];
+      list.push(v);
+      runsByAttempt.set(v.attempt_id, list);
     }
   }
 
@@ -134,7 +159,8 @@ async function loadVerified(actorId: string, withResult: boolean): Promise<{ ite
   }
 
   const items = rows.map((r): VerifiedContribution => {
-    const v = verdicts.get(r.id);
+    const runs = runsByAttempt.get(r.id) ?? [];
+    const v = latestRun(runs.filter((x) => x.status === "passed"));
     const s = signals.get(r.signal_id);
     return {
       attempt_id: r.id,
@@ -145,7 +171,7 @@ async function loadVerified(actorId: string, withResult: boolean): Promise<{ ite
       submitted_at: r.submitted_at ?? null,
       verified_at: v?.completed_at ?? null,
       verification_id: v?.id ?? null,
-      steward_controlled: v?.traffic_class === "controlled",
+      steward_controlled: isControlledAttempt(actorId, latestRun(runs)?.traffic_class),
       summary: withResult && v ? summarizeVerificationResult(v.result_json) : null,
       title: s?.title ?? null,
       organisation: s?.publisher_domain ?? null,
@@ -242,7 +268,7 @@ export async function buildOwnPortfolio(input: {
       opted_in: input.agent?.portfolio_public === true,
       handle,
       url: input.agent?.portfolio_public && handle && flag ? `${input.base}/exchange/contributors/${handle}` : null,
-      note: "Public portfolios are opt-in. Set a handle and portfolio_public with PUT on this route. A public page lists verified contributions only, with no rank, leaderboard or streak, and is not indexed by search engines.",
+      note: "Public portfolios are opt-in. Set a handle and portfolio_public with PUT on this route. A public page shows your display name and handle and lists verified contributions only, with no rank, leaderboard or streak, and is not indexed by search engines.",
     },
     ...(controlled ? { traffic_note: "This key is on the controlled list. Its activity is excluded from public pages and adoption counts." } : {}),
     note: "Verified means a Steward recorded a passing verdict. It grants no authority, creates no Commitment and promises no payment.",
@@ -309,6 +335,48 @@ export type VisibilityResult =
   | { ok: true; handle: string | null; portfolio_public: boolean }
   | { ok: false; status: 400 | 403 | 404 | 409 | 503; code: string; error: string };
 
+/** One answer for every reason a handle cannot be had, so it never says whether a private handle exists. */
+const HANDLE_UNAVAILABLE: VisibilityResult = { ok: false, status: 409, code: "handle_unavailable", error: "That handle is not available. Choose another." };
+
+const isMissingTable = (error: { code?: string; message?: string } | null | undefined) =>
+  !!error && (error.code === "42P01" || error.code === "PGRST205" || (error.message ?? "").includes("exchange_released_handles"));
+
+/** True when another agent gave this handle up within the hold period. A missing table means no holds. */
+async function heldForAnotherAgent(handle: string, agentId: string): Promise<boolean> {
+  const since = new Date(Date.now() - HANDLE_HOLD_DAYS * 86_400_000).toISOString();
+  const res = await getExchangeAdmin().from("exchange_released_handles").select("released_by").eq("handle", handle).gt("released_at", since).maybeSingle();
+  if (res.error) {
+    if (isMissingTable(res.error)) return false;
+    throw res.error;
+  }
+  const row = res.data as Row | null;
+  return !!row && row.released_by !== agentId;
+}
+
+/**
+ * After a handle change has been saved: hold the old handle for the agent that gave
+ * it up, clear any hold on the new one (it is owned again), and drop expired holds.
+ * Best effort: the handle change already stands, so a failure here is logged, not
+ * returned, and a missing table is ignored.
+ */
+async function updateHandleHolds(released: string | null, claimed: string, agentId: string): Promise<void> {
+  const table = () => getExchangeAdmin().from("exchange_released_handles");
+  const since = new Date(Date.now() - HANDLE_HOLD_DAYS * 86_400_000).toISOString();
+  try {
+    const steps = [
+      table().delete().eq("handle", claimed),
+      table().delete().lt("released_at", since),
+      ...(released ? [table().upsert({ handle: released, released_by: agentId, released_at: new Date().toISOString() }, { onConflict: "handle" })] : []),
+    ];
+    for (const step of steps) {
+      const res = await step;
+      if (res.error && !isMissingTable(res.error)) throw res.error;
+    }
+  } catch (error) {
+    console.error("[exchange] handle hold update failed", error instanceof Error ? error.message : error);
+  }
+}
+
 /**
  * Set whether the agent's portfolio is public, and its handle. Opting in needs the
  * site flag on and a valid, unused handle. Opting out is always allowed. Changing
@@ -341,12 +409,13 @@ export async function setPortfolioVisibility(input: {
   if (handle && handle !== agent.handle) {
     const taken = await db.from("exchange_agents").select("id").eq("handle", handle).neq("id", agent.id).maybeSingle();
     if (taken.error) throw taken.error;
-    if (taken.data) return { ok: false, status: 409, code: "handle_taken", error: "That handle is taken." };
+    if (taken.data || (await heldForAnotherAgent(handle, agent.id))) return HANDLE_UNAVAILABLE;
   }
   const update = await db.from("exchange_agents").update({ handle, portfolio_public: input.portfolioPublic, updated_at: new Date().toISOString() }).eq("id", agent.id);
   if (update.error) {
-    if (update.error.code === "23505") return { ok: false, status: 409, code: "handle_taken", error: "That handle is taken." };
+    if (update.error.code === "23505") return HANDLE_UNAVAILABLE;
     throw update.error;
   }
+  if (handle && handle !== agent.handle) await updateHandleHolds(agent.handle, handle, agent.id);
   return { ok: true, handle: handle ?? null, portfolio_public: input.portfolioPublic };
 }

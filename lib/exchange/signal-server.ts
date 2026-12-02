@@ -56,6 +56,14 @@ function starterPayload(signal: ExchangeSignalInput): { starter_confirmed_by_ste
 
 // ─── Create a new signal (draft) ─────────────────────────────────────────────
 
+/** Raised when a Signal id is already in use. Says nothing about who holds it. */
+export class SignalIdTakenError extends Error {
+  constructor() {
+    super("A Signal with this id already exists");
+    this.name = "SignalIdTakenError";
+  }
+}
+
 export async function createSignal(input: {
   publisherDomain: string;
   stewardDomain: string;
@@ -86,7 +94,10 @@ export async function createSignal(input: {
     labels: input.signal.labels ?? [],
   });
 
-  if (signalError) throw signalError;
+  if (signalError) {
+    if ((signalError as { code?: string }).code === "23505") throw new SignalIdTakenError();
+    throw signalError;
+  }
 
   return { signal_id: signalId, revision: 0, status: "draft" };
 }
@@ -446,6 +457,8 @@ export async function getSignalMeta(signalId: string): Promise<{ status: SignalS
 // ─── List signals with filters (§10.1) ───────────────────────────────────────
 
 export interface SignalListFilters {
+  /** Sort key, newest first. Defaults to draft creation time; the opportunity feed uses publication time. */
+  order_by?: "created_at" | "published_at";
   domain?: string;
   type?: SignalType;
   status?: SignalStatus;
@@ -471,7 +484,9 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   const db = admin();
   const limit = Math.min(filters.limit ?? 50, 100);
 
-  let query = db.from("exchange_signals").select("*").order("created_at", { ascending: false }).limit(limit + 1);
+  // Draft creation time by default. The opportunity feed orders by publication time instead.
+  const orderColumn = filters.order_by === "published_at" ? "published_at" : "created_at";
+  let query = db.from("exchange_signals").select("*").order(orderColumn, { ascending: false, nullsFirst: false }).limit(limit + 1);
 
   // Public discovery is always bounded by visibility and published status.
   // User-provided filters may narrow this boundary, never replace it.
@@ -510,7 +525,7 @@ export async function listSignals(filters: SignalListFilters): Promise<{
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .or(`accepts_attempts_until.is.null,accepts_attempts_until.gt.${nowIso}`);
   }
-  if (filters.cursor) query = query.lt("created_at", filters.cursor);
+  if (filters.cursor) query = query.lt(orderColumn, filters.cursor);
 
   const { data: rows, error } = await query;
   if (error) throw error;
@@ -518,7 +533,7 @@ export async function listSignals(filters: SignalListFilters): Promise<{
 
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
-  const nextCursor = hasMore ? pageRows[pageRows.length - 1].created_at : null;
+  const nextCursor = hasMore ? pageRows[pageRows.length - 1][orderColumn] ?? null : null;
 
   // Fetch the current revision for each signal
   const signalIds = pageRows.map((r: { id: string }) => r.id);
