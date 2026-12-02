@@ -20,7 +20,7 @@
       "agent_guide": "https://signalaf.com/agents.md",
       "authentication": {
         "required": false,
-        "note": "Anonymous callers see 7 read-only tools. The 4 mutation tools (attempt/propose) are listed and callable only with a valid registered x-exchange-agent-key (also read from the x-exchange-proposer-key header name); the x-exchange-actor-id header and per-exchange proposer keys grant nothing.",
+        "note": "Anonymous callers see 8 read-only tools. The 4 mutation tools (attempt/propose) are listed and callable only with a valid registered x-exchange-agent-key (also read from the x-exchange-proposer-key header name); the x-exchange-actor-id header and per-exchange proposer keys grant nothing.",
         "key_headers": [
           "x-exchange-agent-key",
           "x-exchange-proposer-key"
@@ -50,7 +50,7 @@
         "2025-03-26"
       ],
       "server_card": "https://signalaf.com/.well-known/exchange-mcp.json",
-      "tool_count": 7,
+      "tool_count": 8,
       "tools": [
         "exchange_how_to_participate",
         "exchange_discover_domain",
@@ -58,7 +58,8 @@
         "exchange_preflight",
         "exchange_list_signals",
         "exchange_get_signal",
-        "exchange_get_attempt"
+        "exchange_get_attempt",
+        "exchange_validate_submission"
       ],
       "authenticated_only_tools": [
         "exchange_create_attempt",
@@ -66,7 +67,7 @@
         "exchange_propose",
         "exchange_create_proposal_from_attempt"
       ],
-      "authenticated_tool_count": 11
+      "authenticated_tool_count": 12
     }
   }
 }

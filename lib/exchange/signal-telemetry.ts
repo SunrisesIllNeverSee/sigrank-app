@@ -32,6 +32,7 @@ export type SignalLifecycleStage =
   | "signal_published"
   | "attempt_started"
   | "attempt_submitted"
+  | "submission_validated"
   | "verification_recorded"
   | "proposal_linked";
 

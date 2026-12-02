@@ -53,7 +53,7 @@ import {
   hashIp,
   deriveAuthTier,
 } from "@/lib/exchange/mcp-observability";
-import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
+import { classifyMcpToolResult, exchangeToolRefs } from "@/lib/mcp/tool-result";
 import { requestHost } from "@/lib/infra/request-host";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { posthogMcp } from "@/lib/mcp/server";
@@ -286,6 +286,7 @@ export async function POST(req: NextRequest) {
         auth_tier: deriveAuthTier(scopes),
         scopes: [...scopes],
         ...classifyMcpToolResult(result),
+        ...exchangeToolRefs(name, toolArgs, result),
         duration_ms: Date.now() - startTime,
         ip_hash: ipHash,
         client_name: clientName,

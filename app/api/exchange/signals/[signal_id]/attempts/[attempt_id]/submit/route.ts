@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 import { notifyAgent } from "@/lib/exchange/agent-notifications";
+import { validateSubmissionFormat } from "@/lib/exchange/submission-validation";
 
 /**
  * POST /api/exchange/signals/{signal_id}/attempts/{attempt_id}/submit — submit work (§10.2).
@@ -33,52 +34,20 @@ export async function POST(
   if (!signal) return NextResponse.json({ error: "Signal not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-submit") });
 
   const contentType = req.headers.get("content-type") ?? "";
-  if (!signal.submission.accepted_media_types.some(mt => contentType.includes(mt))) {
-    return NextResponse.json(
-      { error: `Unsupported media type. Accepted: ${signal.submission.accepted_media_types.join(", ")}` },
-      { status: 415, headers: distributedRateLimitHeaders(rl, "signal-submit") },
-    );
-  }
-
   const body = await req.text();
-  if (body.length > signal.submission.maximum_bytes) {
+
+  // Format checks are shared with the validate route and the MCP tools
+  // (lib/exchange/submission-validation.ts): media type, size, and for JSON the
+  // signal's required fields. The Steward's verifier reads the content itself.
+  const validation = validateSubmissionFormat(signal.submission, { mediaType: contentType, body });
+  if (!validation.ok && validation.failure) {
     return NextResponse.json(
-      { error: `Submission exceeds maximum size of ${signal.submission.maximum_bytes} bytes` },
-      { status: 413, headers: distributedRateLimitHeaders(rl, "signal-submit") },
+      { error: validation.failure.error },
+      { status: validation.failure.http_status, headers: distributedRateLimitHeaders(rl, "signal-submit") },
     );
   }
 
   const bodyHash = `sha256:${createHash("sha256").update(body).digest("hex")}`;
-
-  // Validate required_fields (§10.2). The signal declares which fields must
-  // be present in the submission body. For JSON submissions, we parse the
-  // body and check that each required field is present. For non-JSON media
-  // types, required_fields validation is skipped (the verifier will check
-  // content semantics).
-  if (contentType.includes("application/json") && signal.submission.required_fields.length > 0) {
-    let parsedBody: Record<string, unknown>;
-    try {
-      parsedBody = JSON.parse(body);
-    } catch {
-      return NextResponse.json(
-        { error: "Submission body is not valid JSON despite application/json content type" },
-        { status: 400, headers: distributedRateLimitHeaders(rl, "signal-submit") },
-      );
-    }
-    if (typeof parsedBody !== "object" || parsedBody === null || Array.isArray(parsedBody)) {
-      return NextResponse.json(
-        { error: "Submission body must be a JSON object" },
-        { status: 400, headers: distributedRateLimitHeaders(rl, "signal-submit") },
-      );
-    }
-    const missing = signal.submission.required_fields.filter(f => !(f in parsedBody));
-    if (missing.length > 0) {
-      return NextResponse.json(
-        { error: `Submission missing required fields: ${missing.join(", ")}` },
-        { status: 400, headers: distributedRateLimitHeaders(rl, "signal-submit") },
-      );
-    }
-  }
 
   // Parse artifact references from headers if present.
   // Wrapped in try/catch to return 400 on malformed input instead of 500.

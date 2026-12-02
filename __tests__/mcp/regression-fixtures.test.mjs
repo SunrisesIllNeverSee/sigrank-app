@@ -141,6 +141,7 @@ test("MCP tool catalog does NOT include Exchange tools", () => {
     "exchange_list_signals",
     "exchange_get_signal",
     "exchange_get_attempt",
+    "exchange_validate_submission",
     "exchange_create_attempt",
     "exchange_submit_attempt",
     "exchange_create_proposal_from_attempt",

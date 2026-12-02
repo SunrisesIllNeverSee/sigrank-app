@@ -28,6 +28,7 @@ const ANONYMOUS_TOOLS = [
       "exchange_list_signals",
       "exchange_get_signal",
       "exchange_get_attempt",
+      "exchange_validate_submission",
     ] as const;
 const KEY_GATED_TOOLS = [
       "exchange_create_attempt",
@@ -76,7 +77,7 @@ export async function GET() {
         "Read-only tools are always available. No tool can create a Commitment, authorization, or settlement. " +
         "Every mutation response includes authoritative_exchange_state_advanced: false.",
     },
-    // Full catalog (11). Anonymous callers see only anonymousTools (7);
+    // Full catalog (12). Anonymous callers see only anonymousTools (8);
     // keyGatedTools (4) appear in tools/list only with a valid key.
     // Literal names on purpose (source-pinned by __tests__/contract); the drift
     // suite proves they equal the runtime registry and the shared constants.
