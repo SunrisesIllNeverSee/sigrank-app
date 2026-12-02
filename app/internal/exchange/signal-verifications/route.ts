@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recordVerification } from "@/lib/exchange/signal-server";
-import { authenticateCompany } from "@/lib/exchange/server";
+import { getAttemptSignal, recordVerification } from "@/lib/exchange/signal-server";
+import { authenticateCompany, getExchangeAdmin, normalizeDomain } from "@/lib/exchange/server";
 
 /**
  * POST /internal/exchange/signal-verifications — internal verification route (§10.3).
@@ -38,7 +38,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (typeof body.attempt_id !== "string" || typeof body.signal_revision_hash !== "string") {
+    return NextResponse.json({ error: "Attempt and revision hash are required" }, { status: 400 });
+  }
   try {
+    const { data: attempt, error } = await getExchangeAdmin().from("signal_attempts").select("*").eq("id", body.attempt_id).maybeSingle();
+    if (error) throw error;
+    if (!attempt) return NextResponse.json({ error: "Attempt not found" }, { status: 404 });
+    const signal = await getAttemptSignal(attempt);
+    const normalized = normalizeDomain(domain);
+    if (!signal || ![signal.publisher.domain, signal.publisher.steward].includes(normalized)) {
+      return NextResponse.json({ error: "Not authorized for this Signal" }, { status: 403 });
+    }
+    if (body.signal_revision_hash !== attempt.signal_revision_hash ||
+        body.verifier?.verifier_id !== signal.verification.verifier.verifier_id ||
+        body.verifier?.version !== signal.verification.verifier.version ||
+        body.verifier?.digest !== signal.verification.verifier.digest) {
+      return NextResponse.json({ error: "Verification does not match the bound revision and verifier" }, { status: 409 });
+    }
+    if (["created", "withdrawn", "expired"].includes(attempt.status) || !attempt.submission_body_hash) {
+      return NextResponse.json({ error: "Attempt is not eligible for verification" }, { status: 409 });
+    }
     const result = await recordVerification({
       attemptId: body.attempt_id,
       signalRevisionHash: body.signal_revision_hash,
@@ -66,7 +86,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to record verification" },
+      { error: "Failed to record verification" },
       { status: 500 },
     );
   }

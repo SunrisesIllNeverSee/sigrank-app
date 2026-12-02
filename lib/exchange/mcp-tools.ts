@@ -41,6 +41,8 @@ import {
   listSignals,
   getSignal,
   getAttempt,
+  getAttemptSignal,
+  qualificationMatchesAttempt,
   getVerification,
   isAcceptingAttempts,
   countActorAttempts,
@@ -1222,7 +1224,9 @@ export async function handleSubmitAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const ownedAttempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  if (!ownedAttempt) return { outcome: "not_found", authoritative_exchange_state_advanced: false };
+  const signal = await getAttemptSignal(ownedAttempt);
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
@@ -1297,7 +1301,7 @@ export async function handleSubmitAttempt(
   // the body hash matches. Same body = idempotent replay. Different body =
   // conflict. This handles the common retry case without requiring a
   // separate idempotency table — the attempt_id is the natural boundary.
-  const existingAttempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  const existingAttempt = ownedAttempt;
   if (existingAttempt && (existingAttempt.status === "submitted" ||
       existingAttempt.status === "verification_pending" ||
       existingAttempt.status === "verified" ||
@@ -1411,7 +1415,11 @@ export async function handleCreateProposalFromAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  if (!attempt) {
+    return { outcome: "not_found", attempt_id: args.attempt_id };
+  }
+  const signal = await getAttemptSignal(attempt);
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
@@ -1424,10 +1432,6 @@ export async function handleCreateProposalFromAttempt(
     };
   }
 
-  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
-  if (!attempt) {
-    return { outcome: "not_found", attempt_id: args.attempt_id };
-  }
 
   if (attempt.status !== "verified") {
     return {
@@ -1439,7 +1443,7 @@ export async function handleCreateProposalFromAttempt(
   }
 
   const verification = await getVerification(args.attempt_id);
-  if (!verification) {
+  if (!verification || verification.status !== "passed" || verification.signal_revision_hash !== attempt.signal_revision_hash) {
     return {
       outcome: "no_verification",
       error: "No verification found for attempt",
@@ -1507,8 +1511,16 @@ export async function handleCreateProposalFromAttempt(
     if (qual.status !== "qualified") {
       return { outcome: "conflict", error: `Qualification is ${qual.status}` };
     }
+    if (!qualificationMatchesAttempt(qual, attempt, verification, signal)) return { outcome: "conflict", error: "Qualification is not valid for this verified attempt and revision" };
     qualificationId = qualId;
   }
+
+  const publisher = await findCompany(signal.publisher.domain);
+  if (!publisher || publisher.verification_status !== "verified") {
+    return { outcome: "forbidden", error: "Publisher domain is not verified", authoritative_exchange_state_advanced: false };
+  }
+  const { data: registeredActor } = actorKey ? await admin.from("exchange_agents").select("id")
+    .eq("agent_key_hash", hashSecret(actorKey)).maybeSingle() : { data: null };
 
   // Create the proposal (same logic as the HTTP proposal route)
   const proposerKey = newSecret("proposal");
@@ -1519,6 +1531,9 @@ export async function handleCreateProposalFromAttempt(
     kind: "contribution_proposal",
     state: "proposed",
     target_domain: signal.publisher.domain,
+    company_id: publisher.id,
+    initiator_agent_id: registeredActor?.id ?? null,
+    initiator_identity: { type: "agent", id: actorId },
     title: args.title ?? signal.title,
     observation: signal.summary,
     proposed_contribution: args.proposed_contribution ?? signal.description,

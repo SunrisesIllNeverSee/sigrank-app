@@ -45,7 +45,7 @@ vi.mock("@/lib/infra/distributed-rate-limit", () => ({
 }));
 
 const sig = vi.hoisted(() => ({
-  getSignal: vi.fn(), isAcceptingAttempts: vi.fn(), countActorAttempts: vi.fn(), countConcurrentAttempts: vi.fn(),
+  getSignal: vi.fn(), getAttemptSignal: vi.fn(), qualificationMatchesAttempt: vi.fn(), isAcceptingAttempts: vi.fn(), countActorAttempts: vi.fn(), countConcurrentAttempts: vi.fn(),
   createAttempt: vi.fn(), getAttempt: vi.fn(), getVerification: vi.fn(), getQualification: vi.fn(),
   consumeQualification: vi.fn(), recordProposalOrigin: vi.fn(), publishSignal: vi.fn(),
 }));
@@ -291,8 +291,9 @@ describe("E4 attempt proposal", () => {
   };
   beforeEach(() => {
     sig.getSignal.mockResolvedValue(signal(false));
-    sig.getAttempt.mockResolvedValue({ status: "verified" });
-    sig.getVerification.mockResolvedValue({ id: "v1" });
+    sig.getAttemptSignal.mockResolvedValue(signal(false));
+    sig.getAttempt.mockResolvedValue({ status: "verified", signal_revision_hash: "h" });
+    sig.getVerification.mockResolvedValue({ id: "v1", status: "passed", signal_revision_hash: "h" });
   });
   const db = (origins: unknown[], verified = true) => (c: Call) => {
     if (c.table === "exchange_agents") return { data: { id: "a" } };

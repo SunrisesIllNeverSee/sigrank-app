@@ -336,7 +336,7 @@ export async function transitionSignalStatus(input: {
 
 // ─── Get a single signal (current published revision) ────────────────────────
 
-export async function getSignal(signalId: string, options: { publicOnly?: boolean } = {}): Promise<ExchangeSignal | null> {
+export async function getSignal(signalId: string, options: { publicOnly?: boolean; revision?: number; revisionHash?: string } = {}): Promise<ExchangeSignal | null> {
   const db = admin();
   let query = db.from("exchange_signals").select("*").eq("id", signalId);
   if (options.publicOnly) {
@@ -345,17 +345,41 @@ export async function getSignal(signalId: string, options: { publicOnly?: boolea
   const { data: signal, error } = await query.maybeSingle();
   if (error || !signal) return null;
 
-  // Get the current published revision
+  const selectedRevision = options.revision ?? signal.current_revision;
+  if (options.revision !== undefined && (options.publicOnly || !Number.isInteger(selectedRevision) ||
+      selectedRevision < 1 || selectedRevision > signal.current_revision || !options.revisionHash)) return null;
+
+  // Get the committed revision, never a newer document for an existing attempt
   const { data: revision, error: revError } = await db.from("exchange_signal_revisions")
     .select("*")
     .eq("signal_id", signalId)
-    .eq("revision", signal.current_revision)
+    .eq("revision", selectedRevision)
     .maybeSingle();
-  if (revError || !revision) return null;
+  if (revError || !revision || (options.revisionHash && revision.revision_hash !== options.revisionHash)) return null;
 
-  const document = revision.canonical_document as ExchangeSignal;
+  const document = { ...revision.canonical_document, revision_hash: revision.revision_hash } as ExchangeSignal;
   if (options.publicOnly && document.participation?.visibility !== "public") return null;
   return document;
+}
+
+/** Only call after authenticating the attempt owner or Steward. */
+export async function getAttemptSignal(attempt: Record<string, unknown>): Promise<ExchangeSignal | null> {
+  if (typeof attempt.signal_id !== "string" || typeof attempt.signal_revision !== "number" ||
+      typeof attempt.signal_revision_hash !== "string") return null;
+  return getSignal(attempt.signal_id, { revision: attempt.signal_revision, revisionHash: attempt.signal_revision_hash });
+}
+
+export function qualificationMatchesAttempt(
+  qual: Record<string, unknown>, attempt: Record<string, unknown>, verification: Record<string, unknown>, signal: ExchangeSignal,
+): boolean {
+  const scope = qual.scope_json as { kind?: unknown; value?: unknown; permitted_follow_on?: unknown } | null;
+  return qual.subject_actor_id === attempt.actor_id &&
+    qual.signal_id === attempt.signal_id && qual.signal_revision === attempt.signal_revision &&
+    qual.attempt_id === attempt.id && qual.verification_id === verification.id &&
+    qual.status === "qualified" && typeof qual.expires_at === "string" &&
+    Date.parse(qual.expires_at) > Date.now() && typeof qual.uses_remaining === "number" && qual.uses_remaining > 0 &&
+    scope?.kind === "signal" && scope.value === attempt.signal_id &&
+    Array.isArray(scope.permitted_follow_on) && scope.permitted_follow_on.includes(signal.follow_on.mode);
 }
 
 // ─── Get signal metadata row (works for drafts) ──────────────────────────────
@@ -449,7 +473,7 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   if (signalIds.length === 0) return { signals: [], next_cursor: null };
 
   const { data: revisions, error: revError } = await db.from("exchange_signal_revisions")
-    .select("signal_id, revision, canonical_document")
+    .select("signal_id, revision, revision_hash, canonical_document")
     .in("signal_id", signalIds)
     .order("revision", { ascending: false });
 
@@ -461,7 +485,7 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   const currentBySignal = new Map(pageRows.map((r: { id: string; current_revision: number }) => [r.id, r.current_revision]));
   const visibleBySignal = new Map<string, ExchangeSignal>();
   for (const rev of revisions ?? []) {
-    const document = rev.canonical_document as ExchangeSignal;
+    const document = { ...rev.canonical_document, revision_hash: rev.revision_hash } as ExchangeSignal;
     if (rev.revision === currentBySignal.get(rev.signal_id) && document.participation?.visibility === "public") {
       visibleBySignal.set(rev.signal_id, document);
     }
@@ -778,13 +802,15 @@ export async function recordVerification(input: {
   // should not have a verification recorded against it — the Steward is
   // trusted, but this prevents stale worker jobs from corrupting state.
   const { data: attempt } = await db.from("signal_attempts")
-    .select("status")
+    .select("status, signal_revision_hash, submission_body_hash")
     .eq("id", input.attemptId)
     .maybeSingle();
   if (!attempt) throw new Error("Attempt not found");
-  if (["withdrawn", "expired"].includes(attempt.status)) {
+  if (["created", "withdrawn", "expired"].includes(attempt.status) || !attempt.submission_body_hash) {
     throw new Error(`Cannot record verification for attempt in status ${attempt.status}`);
   }
+
+  if (attempt.signal_revision_hash !== input.signalRevisionHash) throw new Error("Verification revision does not match the submitted attempt");
 
   // Count existing verifications for this attempt to determine run_number
   const { count } = await db.from("signal_verifications")

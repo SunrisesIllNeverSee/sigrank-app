@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { submitAttempt, getSignal } from "@/lib/exchange/signal-server";
+import { submitAttempt, getAttempt, getAttemptSignal } from "@/lib/exchange/signal-server";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
@@ -23,7 +23,13 @@ export async function POST(
   const rl = await checkDistributedRateLimit(["signal-submit", ip], { windowMs: 60 * 60 * 1000, max: 30 }, true);
   if (!rl.ok) return NextResponse.json({ error: "Rate limited" }, { status: 429, headers: { "Retry-After": String(rl.retryAfter), ...distributedRateLimitHeaders(rl, "signal-submit") } });
 
-  const signal = await getSignal(signal_id);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-submit") });
+  const { actorKey, actorId } = actor;
+
+  const attempt = await getAttempt(signal_id, attempt_id, actorId);
+  if (!attempt) return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-submit") });
+  const signal = await getAttemptSignal(attempt);
   if (!signal) return NextResponse.json({ error: "Signal not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-submit") });
 
   const contentType = req.headers.get("content-type") ?? "";
@@ -43,9 +49,6 @@ export async function POST(
   }
 
   const bodyHash = `sha256:${createHash("sha256").update(body).digest("hex")}`;
-  const actor = await resolveValidatedActor(req, ip);
-  if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-submit") });
-  const { actorKey, actorId } = actor;
 
   // Validate required_fields (§10.2). The signal declares which fields must
   // be present in the submission body. For JSON submissions, we parse the
