@@ -299,6 +299,27 @@ Server card: ${base}/.well-known/exchange-mcp.json
 
 Protocol: Streamable HTTP, stateless. Served protocol versions: ${MCP_PROTOCOL_VERSIONS_TEXT} (2026-07-28 uses the per-request envelope and server/discover; the 2025-era versions use the initialize handshake).
 
+With 2026-07-28, every request needs:
+- the header \`MCP-Protocol-Version: 2026-07-28\`;
+- the header \`Mcp-Method\`, equal to the JSON-RPC method (for example \`tools/list\`);
+- for \`tools/call\`, the header \`Mcp-Name\`, equal to \`params.name\`;
+- a \`params._meta\` envelope with two keys: \`io.modelcontextprotocol/protocolVersion\` and \`io.modelcontextprotocol/clientCapabilities\`.
+
+A minimal tools/call request:
+
+\`\`\`
+POST ${base}/api/exchange/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: exchange_list_signals
+
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"exchange_list_signals","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+\`\`\`
+
+Clients that send 2025-11-25 or earlier need none of this.
+
 Anonymous callers see 7 read-only tools in tools/list. The 4 mutation tools below appear in tools/list, and are callable, only when the request carries a valid registered x-exchange-agent-key (the x-exchange-proposer-key header name is read too, but a per-exchange proposer key grants nothing).
 
 ### Read-only tools (always available)
@@ -309,7 +330,7 @@ Anonymous callers see 7 read-only tools in tools/list. The 4 mutation tools belo
 - **exchange_preflight** — evaluate a proposed contribution against the same policy logic used by the real proposal flow. READ-ONLY: no proposal insertion, no state transition. Advisory and time-bound.
 - **exchange_list_signals** — list domain-published signals with filters and pagination.
 - **exchange_get_signal** — get full signal detail by ID.
-- **exchange_get_attempt** — get attempt detail (enforces actor visibility).
+- **exchange_get_attempt** — get detail for your own attempt, including the Steward's verdict and receipt once verified. Send the same x-exchange-agent-key you used to create the attempt; without it the tool returns \`auth_required\` and does not say whether a key-owned attempt exists. Attempts made without a key are tied to the network address they were made from.
 
 ### Mutation tools (require authentication)
 

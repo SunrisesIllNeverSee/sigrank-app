@@ -170,7 +170,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
     name: "exchange_get_attempt",
     title: "Exchange Get Attempt — Signal Attempt Detail",
     description:
-      "Get detail for a signal attempt. Read-only. Enforces attempt visibility — actors may only read their own private attempts. Returns attempt status and verification result if available. Attempt status is NOT an exchange state. Verification is Steward-controlled and cannot be self-asserted.",
+      "Get detail for a signal attempt. Read-only. Enforces attempt visibility — actors may only read their own private attempts. Attempts made with an agent key can only be read with that key (x-exchange-agent-key); a keyless read that finds nothing returns auth_required. Keyless attempts are tied to the caller's network address. Returns attempt status and verification result if available. Attempt status is NOT an exchange state. Verification is Steward-controlled and cannot be self-asserted.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",

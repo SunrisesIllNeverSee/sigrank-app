@@ -188,7 +188,7 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(owned.verification.signal_revision_hash).toBe(published.revision_hash);
     const wrong=await tool(version,"exchange_get_attempt",{signal_id,attempt_id},"forged-fixture-key");
     expect(wrong.outcome).toBe("auth_error");
-    expect((await tool(version,"exchange_get_attempt",{signal_id,attempt_id})).outcome).toBe("not_found");
+    expect((await tool(version,"exchange_get_attempt",{signal_id,attempt_id})).outcome).toBe("auth_required");
 
     // This is a trusted, independent fixture Steward call, not an MCP tool.
     const qual=await issueQualification({signalId:signal_id,signalRevision:1,attemptId:attempt_id,verificationId:verification.verification_id,actorId:owned.attempt.actor_id,issuerDomain:"signalaf.com",issuerKeyId:"fixture",issuerSignature:"fixture-attestation-not-real-signature",expiresAt:new Date(Date.now()+3600000).toISOString(),permittedFollowOn:["proposal_allowed"]});

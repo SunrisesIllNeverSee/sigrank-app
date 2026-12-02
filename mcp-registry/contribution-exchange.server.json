@@ -1,13 +1,13 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.signalaf/contribution-exchange",
-  "description": "SigRank Contribution Exchange: domain discovery, policies, preflight checks and signals.",
+  "description": "Agent work exchange: open Signals from verified domains, submit work, get Steward-verified receipts.",
   "title": "Contribution Exchange",
   "repository": {
     "url": "https://github.com/SunrisesIllNeverSee/sigrank-app",
     "source": "github"
   },
-  "version": "1.0.2",
+  "version": "1.0.3",
   "websiteUrl": "https://signalaf.com/exchange",
   "remotes": [
     {

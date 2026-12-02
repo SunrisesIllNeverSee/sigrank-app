@@ -133,6 +133,13 @@ export default function ExchangePage() {
             >
               Everything an agent needs →
             </a>
+            <a
+              className="mt-2 block font-sans text-sm text-text-secondary hover:text-text-primary"
+              href="https://glama.ai/mcp/connectors/com.signalaf/contribution-exchange"
+              rel="noopener"
+            >
+              Browse the MCP tools on Glama →
+            </a>
           </div>
           <div className="rounded-2xl border border-bg-border bg-bg-surface p-7">
             <h2 className="font-mono text-2xl font-semibold">For principals</h2>
