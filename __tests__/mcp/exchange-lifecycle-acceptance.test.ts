@@ -6,6 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { generateKeyPairSync } from "node:crypto";
 
 const h = vi.hoisted(() => {
   type Row = Record<string, any>;
@@ -82,7 +83,8 @@ vi.mock("@/lib/exchange/agent-notifications", () => ({notifyAgent:vi.fn(async()=
 import { POST as rpcPost } from "@/app/api/exchange/mcp/route";
 import { POST as register } from "@/app/api/exchange/agents/route";
 import { POST as verify } from "@/app/internal/exchange/signal-verifications/route";
-import { createSignal, publishSignal, createRevision, issueQualification, getSignal } from "@/lib/exchange/signal-server";
+import { POST as qualify } from "@/app/internal/exchange/signal-qualifications/route";
+import { createSignal, publishSignal, createRevision, getSignal } from "@/lib/exchange/signal-server";
 import { ExchangeSignalInputSchema } from "@/lib/exchange-gateway/src/signal-schema";
 import { computeRevisionHash } from "@/lib/exchange-gateway/src/signal-revision";
 import { hashSecret } from "@/lib/exchange/server";
@@ -111,6 +113,7 @@ beforeEach(()=>{
   process.env.NEXT_PUBLIC_SUPABASE_URL="http://fixture.invalid";
   process.env.SUPABASE_SERVICE_ROLE_KEY="fixture-only";
   delete process.env.EXCHANGE_REFERENCE_ADMIN_KEY;
+  process.env.EXCHANGE_QUALIFICATION_SIGNING_KEY = generateKeyPairSync("ed25519").privateKey.export({type:"pkcs8",format:"der"}).toString("base64");
   h.rows("exchange_companies").push(company,{...company,id:"00000000-0000-4000-8000-000000000002",domain:"other.example",admin_key_hash:hashSecret(otherKey)});
 });
 
@@ -190,12 +193,37 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(wrong.outcome).toBe("auth_error");
     expect((await tool(version,"exchange_get_attempt",{signal_id,attempt_id})).outcome).toBe("auth_required");
 
-    // This is a trusted, independent fixture Steward call, not an MCP tool.
-    const qual=await issueQualification({signalId:signal_id,signalRevision:1,attemptId:attempt_id,verificationId:verification.verification_id,actorId:owned.attempt.actor_id,issuerDomain:"signalaf.com",issuerKeyId:"fixture",issuerSignature:"fixture-attestation-not-real-signature",expiresAt:new Date(Date.now()+3600000).toISOString(),permittedFollowOn:["proposal_allowed"]});
-    const bad=await issueQualification({signalId:signal_id,signalRevision:2,attemptId:attempt_id,verificationId:verification.verification_id,actorId:owned.attempt.actor_id,issuerDomain:"signalaf.com",issuerKeyId:"fixture",issuerSignature:"fixture-invalid-attestation",expiresAt:new Date(Date.now()+3600000).toISOString(),permittedFollowOn:["proposal_allowed"]});
-    const cross=await tool(version,"exchange_create_proposal_from_attempt",{signal_id,attempt_id,idempotency_key:"bad-qual",qualification_id:bad.qualification_id},key);
+    // Actual authenticated Steward issuance, not an agent tool.
+    const issue=(body:Record<string,unknown>,domain="signalaf.com",companyKey=fixtureKey)=>qualify(request("/internal/exchange/signal-qualifications",body,{"x-exchange-domain":domain,"x-exchange-company-key":companyKey}));
+    const body={attempt_id,verification_id:verification.verification_id};
+    expect((await qualify(request("/internal/exchange/signal-qualifications",body))).status).toBe(401);
+    expect((await issue(body,"other.example",otherKey)).status).toBe(403);
+    expect((await issue({...body,verification_id:"wrong"})).status).toBe(409);
+    expect((await issue({...body,actor_id:"spoofed"})).status).toBe(400);
+    const signingKey=process.env.EXCHANGE_QUALIFICATION_SIGNING_KEY;
+    delete process.env.EXCHANGE_QUALIFICATION_SIGNING_KEY;
+    expect((await issue(body)).status).toBe(503);
+    process.env.EXCHANGE_QUALIFICATION_SIGNING_KEY=signingKey;
+    const issuance=await issue(body);
+    expect(issuance.status).toBe(201);
+    const qual=await issuance.json();
+    expect(qual.commitment_created).toBe(false);
+    expect(qual.authorization_granted).toBe(false);
+    const repeat=await issue(body);
+    expect(repeat.status).toBe(200);
+    expect(await repeat.json()).toMatchObject({qualification_id:qual.qualification_id,idempotent_replay:true});
+    expect(h.rows("signal_qualifications")).toHaveLength(1);
+    expect(h.rows("exchange_lineage").filter(r=>r.event_type==="signal_qualification_issued")).toHaveLength(1);
+    const returned=await tool(version,"exchange_get_attempt",{signal_id,attempt_id},key);
+    expect(returned.qualification.qualification_id).toBe(qual.qualification_id);
+    const row=h.rows("signal_qualifications")[0];
+    expect(row.issuer_signature).toMatch(/^ed25519:/);
+    const originalSignature=row.issuer_signature;
+    row.issuer_signature="ed25519:forged";
+    const cross=await tool(version,"exchange_create_proposal_from_attempt",{signal_id,attempt_id,idempotency_key:"bad-qual",qualification_id:qual.qualification_id},key);
     expect(cross.outcome).toBe("conflict");
     expect(h.rows("exchange_records")).toHaveLength(0);
+    row.issuer_signature=originalSignature;
     const proposal=await tool(version,"exchange_create_proposal_from_attempt",{signal_id,attempt_id,idempotency_key:"proposal-1",qualification_id:qual.qualification_id},key);
     expect(proposal.outcome).toBe("created");
     expect(proposal.commitment_created).toBe(false);
@@ -205,6 +233,7 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(h.rows("exchange_records")[0]).toMatchObject({state:"proposed",company_id:company.id,initiator_agent_id:identity.agent.id});
     expect(h.rows("contribution_proposal_origins")[0]).toMatchObject({signal_revision:1,signal_revision_hash:published.revision_hash,attempt_id});
     expect(h.rows("signal_qualifications").find(q=>q.id===qual.qualification_id)?.status).toBe("consumed");
+    expect((await issue(body)).status).toBe(409);
     const replay=await tool(version,"exchange_create_proposal_from_attempt",{signal_id,attempt_id,idempotency_key:"proposal-1",qualification_id:qual.qualification_id},key);
     expect(replay.outcome).toBe("idempotent_replay");
     expect(h.rows("exchange_records")).toHaveLength(1);

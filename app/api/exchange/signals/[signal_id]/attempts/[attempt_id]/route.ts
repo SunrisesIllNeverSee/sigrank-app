@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAttempt } from "@/lib/exchange/signal-server";
+import { getAttempt, getVerification, getAttemptQualification } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
 import { ATTEMPT_AUTH_REQUIRED, resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
@@ -29,5 +29,7 @@ export async function GET(
     return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-attempt-read") });
   }
 
-  return NextResponse.json(attempt, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
+  const verification = await getVerification(attempt_id);
+  const qualification = await getAttemptQualification(attempt, verification);
+  return NextResponse.json({ ...attempt, verification, qualification }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
 }

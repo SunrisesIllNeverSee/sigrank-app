@@ -8,10 +8,11 @@ import "server-only";
  */
 
 import { getExchangeAdmin, normalizeDomain, safeEqual } from "./server";
-import { computeRevisionHash, generateSignalId, generateAttemptId, generateVerificationId, generateQualificationId } from "@/lib/exchange-gateway/src/signal-revision";
+import { computeRevisionHash, generateSignalId, generateAttemptId, generateVerificationId } from "@/lib/exchange-gateway/src/signal-revision";
 import { type ExchangeSignalInput } from "@/lib/exchange-gateway/src/signal-schema";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
 import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
+import { qualificationIdForAttempt, signQualification, verifyQualificationSignature } from "./qualification-signing";
 
 const admin = () => getExchangeAdmin();
 
@@ -385,9 +386,14 @@ export function qualificationMatchesAttempt(
     qual.signal_id === attempt.signal_id && qual.signal_revision === attempt.signal_revision &&
     qual.attempt_id === attempt.id && qual.verification_id === verification.id &&
     qual.status === "qualified" && typeof qual.expires_at === "string" &&
-    Date.parse(qual.expires_at) > Date.now() && typeof qual.uses_remaining === "number" && qual.uses_remaining > 0 &&
+    Date.parse(qual.expires_at) > Date.now() && qual.uses_remaining === 1 &&
     scope?.kind === "signal" && scope.value === attempt.signal_id &&
-    Array.isArray(scope.permitted_follow_on) && scope.permitted_follow_on.includes(signal.follow_on.mode);
+    Array.isArray(scope.permitted_follow_on) && scope.permitted_follow_on.length === 1 &&
+    scope.permitted_follow_on[0] === "proposal_allowed" && signal.follow_on.mode === "proposal_allowed" &&
+    qual.issuer_domain === signal.publisher.steward && qual.maximum_uses === 1 &&
+    qual.id === qualificationIdForAttempt(String(attempt.id)) &&
+    typeof attempt.signal_revision_hash === "string" &&
+    verifyQualificationSignature(qual, verification, attempt.signal_revision_hash);
 }
 
 // ─── Get signal metadata row (works for drafts) ──────────────────────────────
@@ -898,54 +904,105 @@ export async function recordVerification(input: {
 
 // ─── Issue a qualification (§9) ──────────────────────────────────────────────
 
+export class QualificationIssuanceError extends Error {
+  constructor(message: string, public readonly status: number) { super(message); }
+}
+
+/** Explicitly invoked by the authenticated Steward route. All authority-bearing
+ * fields are derived from canonical records, never from the submitted request. */
 export async function issueQualification(input: {
-  signalId: string;
-  signalRevision: number;
   attemptId: string;
   verificationId: string;
-  actorId: string;
   issuerDomain: string;
-  issuerKeyId: string;
-  issuerSignature: string;
-  expiresAt: string;
-  maximumUses?: number;
-  permittedFollowOn: string[];
-}): Promise<{ qualification_id: string; status: string }> {
+}): Promise<{ qualification_id: string; status: string; expires_at: string; idempotent_replay: boolean }> {
   const db = admin();
-  const qualificationId = generateQualificationId();
-
-  const { error } = await db.from("signal_qualifications").insert({
-    id: qualificationId,
-    signal_id: input.signalId,
-    signal_revision: input.signalRevision,
-    attempt_id: input.attemptId,
-    verification_id: input.verificationId,
-    subject_actor_id: input.actorId,
-    status: "qualified",
-    scope_json: {
-      kind: "signal",
-      value: input.signalId,
-      permitted_follow_on: input.permittedFollowOn,
-    },
-    expires_at: input.expiresAt,
-    maximum_uses: input.maximumUses ?? 1,
-    uses_remaining: input.maximumUses ?? 1,
-    issuer_domain: input.issuerDomain,
-    issuer_key_id: input.issuerKeyId,
-    issuer_signature: input.issuerSignature,
-  });
+  const { data: attempt, error } = await db.from("signal_attempts").select("*").eq("id", input.attemptId).maybeSingle();
   if (error) throw error;
+  if (!attempt) throw new QualificationIssuanceError("Attempt not found", 404);
+  const signal = await getAttemptSignal(attempt);
+  if (!signal || signal.publisher.steward !== normalizeDomain(input.issuerDomain)) {
+    throw new QualificationIssuanceError("Not the designated Steward for this Signal", 403);
+  }
+  if (attempt.status !== "verified" || !attempt.submission_body_hash ||
+      !signal.follow_on.qualification_required || signal.follow_on.mode !== "proposal_allowed") {
+    throw new QualificationIssuanceError("Attempt is not eligible for qualification", 409);
+  }
+  const verification = await getVerification(input.attemptId);
+  if (!verification || verification.id !== input.verificationId || verification.status !== "passed" ||
+      verification.signal_revision_hash !== attempt.signal_revision_hash ||
+      verification.verifier_id !== signal.verification.verifier.verifier_id ||
+      verification.verifier_version !== signal.verification.verifier.version ||
+      verification.verifier_digest !== signal.verification.verifier.digest ||
+      typeof verification.result_digest !== "string" || !verification.result_digest) {
+    throw new QualificationIssuanceError("Latest passed verification does not match the attempt", 409);
+  }
+  const current = await getSignalMeta(signal.signal_id);
+  if (!current || !["published", "paused"].includes(current.status)) {
+    throw new QualificationIssuanceError("Signal is not open for qualification issuance", 409);
+  }
+  const id = qualificationIdForAttempt(input.attemptId);
+  const existingResult = (row: Record<string, unknown>) => {
+    // Never renew, replace, or resurrect a consumed, revoked, or expired credential.
+    if (!qualificationMatchesAttempt(row, attempt, verification, signal)) {
+      throw new QualificationIssuanceError("Existing qualification cannot be reissued", 409);
+    }
+    return { qualification_id: id, status: "qualified", expires_at: String(row.expires_at), idempotent_replay: true };
+  };
+  const existing = await getQualification(id);
+  if (existing) return existingResult(existing);
+  const now = Date.now();
+  const signalExpiry = signal.timestamps.expires_at ? Date.parse(signal.timestamps.expires_at) : Infinity;
+  const expires = Math.min(now + 24 * 60 * 60 * 1000, signalExpiry);
+  if (!Number.isFinite(expires) || expires <= now) throw new QualificationIssuanceError("Signal has expired", 409);
+  const expires_at = new Date(expires).toISOString();
+  const row = signQualification({
+    id, signal_id: attempt.signal_id, signal_revision: attempt.signal_revision,
+    attempt_id: attempt.id, verification_id: verification.id,
+    subject_actor_id: attempt.actor_id, status: "review_required",
+    scope_json: { kind: "signal", value: attempt.signal_id, permitted_follow_on: ["proposal_allowed"] },
+    expires_at, maximum_uses: 1, uses_remaining: 1, issuer_domain: signal.publisher.steward,
+  }, verification, attempt.signal_revision_hash);
 
-  await db.from("exchange_lineage").insert({
-    signal_id: input.signalId,
-    attempt_id: input.attemptId,
-    verification_id: input.verificationId,
-    qualification_id: qualificationId,
+  // Deterministic primary key is the concurrency guard. On duplicate, inspect
+  // the winning record, not a new signature or renewed validity.
+  const { error: insertError } = await db.from("signal_qualifications").insert(row);
+  if (insertError) {
+    if (insertError.code === "23505") {
+      const winner = await getQualification(id);
+      if (winner) return existingResult(winner);
+    }
+    throw insertError;
+  }
+  const { error: lineageError } = await db.from("exchange_lineage").insert({
+    signal_id: attempt.signal_id, signal_revision_hash: attempt.signal_revision_hash,
+    attempt_id: attempt.id, verification_id: verification.id, qualification_id: id,
     event_type: "signal_qualification_issued",
-    payload: { actor_id: input.actorId, expires_at: input.expiresAt },
+    payload: { actor_id: attempt.actor_id, expires_at, issuer_domain: signal.publisher.steward },
   });
+  if (lineageError) {
+    // Do not expose a credential without its lineage. Fail closed on a
+    // failed audit write. A revoked record cannot be automatically reissued.
+    await db.from("signal_qualifications").update({ status: "revoked", uses_remaining: 0, revocation_reason: "lineage_write_failed", revoked_at: new Date().toISOString() }).eq("id", id);
+    throw lineageError;
+  }
+  // The pending row is never usable, even if a concurrent request reads it
+  // before lineage is persisted. A crash leaves it fail-closed for review.
+  const { data: activated, error: activationError } = await db.from("signal_qualifications")
+    .update({ status: "qualified" }).eq("id", id).eq("status", "review_required").select("id").maybeSingle();
+  if (activationError || !activated) throw activationError ?? new Error("Qualification activation failed");
+  return { qualification_id: id, status: "qualified", expires_at, idempotent_replay: false };
+}
 
-  return { qualification_id: qualificationId, status: "qualified" };
+/** For an already authorized attempt read. No credential is returned when
+ * the latest verification, current scope, signature, or expiry is invalid. */
+export async function getAttemptQualification(attempt: Record<string, unknown>, verification: Record<string, unknown> | null) {
+  if (!verification || verification.status !== "passed" || attempt.status !== "verified") return null;
+  const signal = await getAttemptSignal(attempt);
+  if (!signal || !signal.follow_on.qualification_required) return null;
+  const row = await getQualification(qualificationIdForAttempt(String(attempt.id)));
+  if (!row || !qualificationMatchesAttempt(row, attempt, verification, signal)) return null;
+  return { qualification_id: row.id, status: row.status, expires_at: row.expires_at, uses_remaining: row.uses_remaining,
+    permitted_follow_on: ["proposal_allowed"], issuer_domain: row.issuer_domain, issuer_key_id: row.issuer_key_id };
 }
 
 // ─── Consume a qualification (when creating a proposal) ──────────────────────
