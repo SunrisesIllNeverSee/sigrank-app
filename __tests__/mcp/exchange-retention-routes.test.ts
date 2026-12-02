@@ -570,7 +570,7 @@ describe("contributor portfolio", () => {
       ["ab", false], ["a".repeat(33), false], ["UPPER", false], ["has space", false], ["under_score", false], ["adm!n", false],
       ["abc", true], ["a".repeat(32), true], ["with-hyphen-1", true], ["admin", false], ["signalaf", false], ["steward", false], ["me", false],
       ["steward-team", false], ["signalaf-official", false], ["my-steward", false], ["st-eward", false], ["a-p-i", false],
-      ["---", false], ["-----", false], ["123", true], ["a--b", true], ["agent-smith", true], ["ello", true],
+      ["---", false], ["-----", false], ["123", true], ["a--b", true], ["agent-smith", true], ["ello", false],
     ])("%s -> %s", (handle, ok) => {
       expect(validateHandle(handle).ok).toBe(ok);
     });

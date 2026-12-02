@@ -37,7 +37,7 @@ export const HANDLE_HOLD_DAYS = 30;
 /** Words that name the site, its parts or roles, or could be taken for them. Blocked as a whole handle. */
 export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "admin", "administrator", "agent", "agents", "anonymous", "api", "app", "attempt", "attempts", "company", "contributor",
-  "contributors", "exchange", "feed", "help", "info", "me", "mod", "moderator", "null", "official", "portfolio",
+  "contributors", "ello", "exchange", "feed", "help", "info", "me", "mod", "moderator", "null", "official", "portfolio",
   "root", "security", "signal", "signals", "signalaf", "sigrank", "skill", "staff", "steward", "support", "system", "tokenpull",
   "undefined", "verified", "verifier", "www", "aqua", "signomy", "mos2es", "moses",
 ]);
