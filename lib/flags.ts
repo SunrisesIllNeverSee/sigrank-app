@@ -21,6 +21,7 @@ export const FLAG_EXCHANGE_SEARCH = "exchange_search";
 export const FLAG_VERCEL_MARKETPLACE_BADGE = "vercel_marketplace_badge";
 export const FLAG_AGENT_EMAIL_NOTIFICATIONS = "agent_email_notifications";
 export const FLAG_FIELDHUB_PAGE = "fieldhub-page";
+export const FLAG_EXCHANGE_PUBLIC_PORTFOLIOS = "exchange_public_portfolios";
 
 /**
  * Site-wide gates are not personalized: a fixed distinctId keeps every
@@ -62,4 +63,13 @@ export function agentEmailNotificationsEnabled(distinctId: string): Promise<bool
  */
 export function fieldhubPageEnabled(): Promise<boolean> {
   return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_FIELDHUB_PAGE, true);
+}
+
+/**
+ * exchange_public_portfolios — gates the opt-in public contributor pages
+ * (/exchange/contributors/{handle}) and the opt-in itself. Fails CLOSED: off
+ * unless the flag is explicitly on, and off when PostHog cannot decide.
+ */
+export function exchangePublicPortfoliosEnabled(): Promise<boolean> {
+  return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_EXCHANGE_PUBLIC_PORTFOLIOS, false);
 }

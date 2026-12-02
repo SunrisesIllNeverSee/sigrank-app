@@ -22,7 +22,16 @@
  *   different template, completed at least 24 hours after the first activation
  *   and within 30 days of it. "Template" is approximated by Signal type plus its
  *   sorted labels, because Signals carry no template id.
- * - Time to verdict: hours from submitted_at to the latest verification.
+ * - Time to verdict: hours from submitted_at to the latest verification, for
+ *   external attempts that have one. Attempts submitted and still waiting (not on
+ *   the controlled list, no verification yet) are counted separately, with the
+ *   age of the oldest.
+ * - Resubmission: an attempt carrying previous_attempt_id (the attempt it follows
+ *   up). Of external attempts whose latest verdict is "failed", `followed_up` is
+ *   how many have a follow-up attempt, and `follow_up_passed` how many of those
+ *   follow-ups have a latest verdict of "passed". Each rate is null when its
+ *   denominator is zero. Before the retention migration the column does not
+ *   exist; the section then reports available: false.
  *
  * Usage
  *   node scripts/exchange-activation-readout.mjs [--json] [--detail]
@@ -72,9 +81,9 @@ function percentile(sorted, p) {
 
 /**
  * Pure computation over already-fetched rows.
- * @param {{attempts: object[], verifications: object[], signals: object[], controlledActorIds?: Iterable<string>}} input
+ * @param {{attempts: object[], verifications: object[], signals: object[], controlledActorIds?: Iterable<string>, now?: number}} input
  */
-export function computeReadout({ attempts, verifications, signals, controlledActorIds = [] }) {
+export function computeReadout({ attempts, verifications, signals, controlledActorIds = [], now = Date.now() }) {
   const controlled = new Set(controlledActorIds);
   const signalById = new Map(signals.map((s) => [s.id, s]));
   const verdictByAttempt = latestVerdicts(verifications);
@@ -83,12 +92,22 @@ export function computeReadout({ attempts, verifications, signals, controlledAct
   const hoursToVerdict = [];
   const passedByActor = new Map(); // actor -> [{ at, signal_id, org, template }]
   const actors = { attempted: new Set(), submitted: new Set(), verdict: new Set(), passed_external: new Set() };
+  const awaitingAges = [];
+  const linkAvailable = attempts.some((a) => Object.prototype.hasOwnProperty.call(a, "previous_attempt_id"));
+  const externalById = new Map();
 
   for (const attempt of attempts) {
     const verdict = verdictByAttempt.get(attempt.id);
     const klass = classifyAttempt(attempt, verdict, controlled);
     byClass[klass] += 1;
+    // Waiting for a verdict: submitted, no verification yet. Such an attempt has no Steward class
+    // yet, so this counts every attempt that is not on the controlled list.
+    if (klass !== "controlled" && !verdict && attempt.submitted_at && ["submitted", "verification_pending"].includes(attempt.status)) {
+      const age = (now - time(attempt.submitted_at)) / HOUR_MS;
+      if (Number.isFinite(age) && age >= 0) awaitingAges.push(age);
+    }
     if (klass !== "external") continue; // everything below describes external participation only
+    externalById.set(attempt.id, { attempt, verdict });
     actors.attempted.add(attempt.actor_id);
     if (attempt.submitted_at) actors.submitted.add(attempt.actor_id);
     if (verdict) {
@@ -119,6 +138,26 @@ export function computeReadout({ attempts, verifications, signals, controlledAct
     if (second) repeat.push({ actor, first_at: first.at, second_at: second.at });
   }
 
+  // Resubmission: follow-up attempts by the attempt they follow up.
+  const followUps = new Map();
+  for (const { attempt } of externalById.values()) {
+    if (attempt.previous_attempt_id) followUps.set(attempt.previous_attempt_id, [...(followUps.get(attempt.previous_attempt_id) ?? []), attempt.id]);
+  }
+  const failedExternal = [...externalById.values()].filter(({ verdict }) => verdict?.status === "failed");
+  const followedUp = failedExternal.filter(({ attempt }) => followUps.has(attempt.id));
+  const followUpPassed = followedUp.filter(({ attempt }) => followUps.get(attempt.id).some((id) => externalById.get(id)?.verdict?.status === "passed"));
+  const rate = (n, d) => (d === 0 ? null : Math.round((n / d) * 1000) / 1000);
+  const resubmission = linkAvailable
+    ? {
+        available: true,
+        failed_attempts: failedExternal.length,
+        followed_up: followedUp.length,
+        follow_up_rate: rate(followedUp.length, failedExternal.length),
+        follow_up_passed: followUpPassed.length,
+        follow_up_success_rate: rate(followUpPassed.length, followedUp.length),
+      }
+    : { available: false, note: "signal_attempts.previous_attempt_id is not present yet (retention migration not applied)." };
+
   const hours = [...hoursToVerdict].sort((a, b) => a - b);
   const unclassifiedPassed = attempts.filter((a) =>
     verdictByAttempt.get(a.id)?.status === "passed" && classifyAttempt(a, verdictByAttempt.get(a.id), controlled) === "unclassified").length;
@@ -134,6 +173,8 @@ export function computeReadout({ attempts, verifications, signals, controlledAct
     activations_external: activated.length,
     repeat_contributors_external: repeat.length,
     time_to_verdict_hours: { n: hours.length, median: percentile(hours, 50), p90: percentile(hours, 90) },
+    awaiting_verdict: { n: awaitingAges.length, oldest_hours: awaitingAges.length ? Math.round(Math.max(...awaitingAges) * 10) / 10 : null },
+    resubmission,
     passed_attempts_not_counted_because_unclassified: unclassifiedPassed,
     note: unclassifiedPassed > 0
       ? "Some passed attempts have no Steward traffic_class, so they are not counted as external. The Steward asserts external or controlled when recording a verification."
@@ -147,7 +188,7 @@ async function fetchAll(client, table, columns, fallbackColumns, orderBy) {
   const rows = [];
   for (let from = 0; ; from += pageSize) {
     let { data, error } = await client.from(table).select(columns).order(orderBy[0]).order(orderBy[1] ?? orderBy[0]).range(from, from + pageSize - 1);
-    if (error && fallbackColumns && (error.code === "42703" || /traffic_class/.test(error.message ?? ""))) {
+    if (error && fallbackColumns && (error.code === "42703" || /traffic_class|previous_attempt_id/.test(error.message ?? ""))) {
       ({ data, error } = await client.from(table).select(fallbackColumns).order(orderBy[0]).order(orderBy[1] ?? orderBy[0]).range(from, from + pageSize - 1));
     }
     if (error) throw new Error(`${table}: ${error.message}`);
@@ -167,7 +208,7 @@ async function main() {
   const { createClient } = await import("@supabase/supabase-js");
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const [attempts, verifications, signals] = await Promise.all([
-    fetchAll(client, "signal_attempts", "id, signal_id, actor_id, status, created_at, submitted_at", undefined, ["id"]),
+    fetchAll(client, "signal_attempts", "id, signal_id, actor_id, status, created_at, submitted_at, previous_attempt_id", "id, signal_id, actor_id, status, created_at, submitted_at", ["id"]),
     fetchAll(client, "signal_verifications", "attempt_id, status, run_number, completed_at, traffic_class", "attempt_id, status, run_number, completed_at", ["attempt_id", "run_number"]),
     fetchAll(client, "exchange_signals", "id, publisher_domain, type, labels", undefined, ["id"]),
   ]);

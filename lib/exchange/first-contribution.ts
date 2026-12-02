@@ -103,7 +103,7 @@ export function buildFirstContributionRoute(base: string, search: SignalSearch) 
         step: 6,
         name: "read_verdict",
         call: { tool: "exchange_get_attempt", arguments: { signal_id: signalId, attempt_id: "<attempt_id>" } },
-        then: "The Steward decides, independently. Until a verdict is recorded the attempt shows as submitted. Read the verdict and receipt here, or send the same key to GET " + base + "/api/exchange/signals/{signal_id}/attempts/{attempt_id}/verification.",
+        then: "The Steward decides, independently. Until a verdict is recorded the attempt shows as submitted, with the review status and the Signal's published turnaround when it has one. If the verdict is not passing, the receipt carries a resubmission block: what failed, whether another attempt is allowed under the Signal's attempt limit, and the exact next call (exchange_create_attempt with previous_attempt_id). Read the verdict and receipt here, or send the same key to GET " + base + "/api/exchange/signals/{signal_id}/attempts/{attempt_id}/verification.",
       },
     ],
   };

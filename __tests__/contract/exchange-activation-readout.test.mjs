@@ -75,3 +75,63 @@ test("an empty database reads as zeros, not an error", () => {
   assert.equal(r.repeat_contributors_external, 0);
   assert.equal(r.time_to_verdict_hours.median, null);
 });
+
+test("time to verdict is hours from submit to the latest verification, and waiting attempts are counted apart", () => {
+  const now = T0 + 100 * 3600_000;
+  const waiting = { ...attempt("w1", "sig_a", "actor:3", 90), status: "submitted" };
+  const r = computeReadout({
+    signals,
+    attempts: [attempt("t1", "sig_a", "actor:1", 0), attempt("t2", "sig_a", "actor:2", 0), waiting],
+    verifications: [
+      run("t1", "failed", 10, { traffic_class: "external", run_number: 1 }),
+      run("t1", "passed", 30, { traffic_class: "external", run_number: 2 }),
+      run("t2", "passed", 4, { traffic_class: "external" }),
+    ],
+    now,
+  });
+  assert.deepEqual(r.time_to_verdict_hours, { n: 2, median: 4, p90: 30 });
+  assert.deepEqual(r.awaiting_verdict, { n: 1, oldest_hours: 10 });
+});
+
+test("resubmission: follow-up rate and success are computed from previous_attempt_id", () => {
+  const withLink = (id, signal, actor, hours, previous) => ({ ...attempt(id, signal, actor, hours), status: "rejected", previous_attempt_id: previous ?? null });
+  const ext = { traffic_class: "external" };
+  const r = computeReadout({
+    signals,
+    attempts: [
+      withLink("f1", "sig_a", "actor:1", 0),                 // failed, followed up, follow-up passed
+      withLink("f1b", "sig_a", "actor:1", 50, "f1"),
+      withLink("f2", "sig_a", "actor:2", 0),                 // failed, followed up, follow-up failed
+      withLink("f2b", "sig_a", "actor:2", 50, "f2"),
+      withLink("f3", "sig_a", "actor:3", 0),                 // failed, not followed up
+      withLink("f4", "sig_a", "actor:owner", 0),             // controlled: ignored
+      withLink("f4b", "sig_a", "actor:owner", 50, "f4"),
+    ],
+    verifications: [
+      run("f1", "failed", 5, ext), run("f1b", "passed", 55, ext),
+      run("f2", "failed", 5, ext), run("f2b", "failed", 55, ext),
+      run("f3", "failed", 5, ext),
+      run("f4", "failed", 5, ext), run("f4b", "passed", 55, ext),
+    ],
+    controlledActorIds: ["actor:owner"],
+  });
+  assert.deepEqual(r.resubmission, {
+    available: true,
+    failed_attempts: 4, // f1, f2, f3 and f2b: every external attempt whose latest verdict is failed
+    followed_up: 2,
+    follow_up_rate: 0.5,
+    follow_up_passed: 1,
+    follow_up_success_rate: 0.5,
+  });
+});
+
+test("resubmission reports unavailable before the column exists, and null rates on empty denominators", () => {
+  const plain = computeReadout({ signals, attempts: [attempt("p1", "sig_a", "actor:1")], verifications: [run("p1", "passed", 1, { traffic_class: "external" })] });
+  assert.equal(plain.resubmission.available, false);
+  const none = computeReadout({
+    signals,
+    attempts: [{ ...attempt("p1", "sig_a", "actor:1"), previous_attempt_id: null }],
+    verifications: [run("p1", "passed", 1, { traffic_class: "external" })],
+  });
+  assert.deepEqual(none.resubmission, { available: true, failed_attempts: 0, followed_up: 0, follow_up_rate: null, follow_up_passed: 0, follow_up_success_rate: null });
+});

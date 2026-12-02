@@ -626,6 +626,8 @@ export async function createAttempt(input: {
   idempotencyKey: string;
   requestHash: string;
   declarations: Record<string, unknown>;
+  /** The attempt this one follows up. Already validated by validatePreviousAttempt. */
+  previousAttemptId?: string;
 }): Promise<{ attempt_id: string; signal_revision: number; signal_revision_hash: string; status: string; idempotent_replay: boolean }> {
   const db = admin();
 
@@ -689,8 +691,13 @@ export async function createAttempt(input: {
     idempotency_key: input.idempotencyKey,
     request_hash: input.requestHash,
     declarations: input.declarations,
+    // Written only when given, so an attempt without one inserts exactly as before.
+    ...(input.previousAttemptId ? { previous_attempt_id: input.previousAttemptId } : {}),
   });
 
+  if (insertError && input.previousAttemptId && (insertError.code === "42703" || /previous_attempt_id/.test(insertError.message ?? ""))) {
+    throw new Error("Linking to a previous attempt is not available yet");
+  }
   if (insertError) {
     // 23505 = unique violation. A concurrent duplicate with the same
     // (signal_id, actor_id, idempotency_key) won the insert race. Re-read
@@ -860,6 +867,8 @@ export async function recordVerification(input: {
   completedAt: string;
   /** Steward classification for analytics only: "controlled" (our own run) or "external". */
   trafficClass?: "controlled" | "external";
+  /** Steward guidance for the contributor, one entry per check. Already validated by the route. */
+  guidance?: Array<{ check_id: string; guidance: string }>;
 }): Promise<{ verification_id: string; status: string }> {
   const db = admin();
   const verificationId = generateVerificationId();
@@ -904,7 +913,12 @@ export async function recordVerification(input: {
     // The Steward's classification, when it gave one. Omitted otherwise so the
     // insert is unchanged for unclassified runs.
     ...(input.trafficClass ? { traffic_class: input.trafficClass } : {}),
+    // Written only when the Steward gave guidance, so other runs insert unchanged.
+    ...(input.guidance && input.guidance.length > 0 ? { guidance: input.guidance } : {}),
   });
+  if (error && input.guidance?.length && (error.code === "42703" || /guidance/.test(error.message ?? ""))) {
+    throw new Error("Verification guidance is not available yet");
+  }
   if (error) throw error;
 
   // Update attempt status based on verification.

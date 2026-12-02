@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAttemptSignal, recordVerification } from "@/lib/exchange/signal-server";
 import { notifyAttemptVerdict } from "@/lib/exchange/contribution-return";
+import { parseGuidance } from "@/lib/exchange/resubmission";
 import { authenticateCompany, getExchangeAdmin, normalizeDomain, referenceDomain } from "@/lib/exchange/server";
 
 /**
@@ -63,6 +64,21 @@ export async function POST(req: NextRequest) {
     if (["created", "withdrawn", "expired"].includes(attempt.status) || !attempt.submission_body_hash) {
       return NextResponse.json({ error: "Attempt is not eligible for verification" }, { status: 409 });
     }
+    // The Steward is the reference domain acting as the Signal's Steward. Traffic class and guidance are its alone.
+    const isSteward = normalized === referenceDomain() && normalized === normalizeDomain(signal.publisher.steward ?? "");
+    // Per-check guidance is the Steward's alone, and only for a verdict that is not passing.
+    let guidance: Array<{ check_id: string; guidance: string }> = [];
+    if (body.guidance !== undefined && body.guidance !== null) {
+      if (!isSteward) {
+        return NextResponse.json({ error: "Only the Signal's Steward can send guidance" }, { status: 403 });
+      }
+      if (body.status !== "failed" && body.status !== "inconclusive") {
+        return NextResponse.json({ error: "guidance applies only to a failed or inconclusive verdict" }, { status: 400 });
+      }
+      const parsed = parseGuidance(body.guidance, signal);
+      if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      guidance = parsed.guidance;
+    }
     const result = await recordVerification({
       attemptId: body.attempt_id,
       signalRevisionHash: body.signal_revision_hash,
@@ -78,8 +94,8 @@ export async function POST(req: NextRequest) {
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
       // Only the Signal's Steward may classify traffic; a publisher's value is ignored.
-      trafficClass:
-        normalized === referenceDomain() && normalized === normalizeDomain(signal.publisher.steward ?? "") ? body.traffic_class : undefined,
+      trafficClass: isSteward ? body.traffic_class : undefined,
+      guidance,
     });
 
     // Tell the submitting agent the outcome. Best-effort: never fails this request.
@@ -88,6 +104,7 @@ export async function POST(req: NextRequest) {
       verificationId: result.verification_id,
       status: result.status,
       resultJson: body.result ?? {},
+      guidance,
     });
 
     return NextResponse.json(
@@ -100,6 +117,9 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof Error && error.message.includes("not available yet")) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     return NextResponse.json(
       { error: "Failed to record verification" },
       { status: 500 },
