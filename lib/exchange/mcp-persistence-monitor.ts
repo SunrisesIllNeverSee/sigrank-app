@@ -22,7 +22,7 @@
  * the hourly cron), well inside 12 hours, while a 0-traffic night (PostHog 0)
  * stays "inactive".
  *
- * TWO SEVERITIES (correction round 2026-12-02):
+ * TWO SEVERITIES:
  *   - SEVERE alert: posthog_divergence (Supabase holds < 50% of PostHog),
  *     insert_failures, supabase_unreachable or baseline_drop, sustained for
  *     consecutiveWindows rolling windows on either scale. Unchanged behaviour.
@@ -39,7 +39,6 @@
  *   partial-loss days of the Nov 12-16 incident were 7.6% and 9.6% short (9 and 10
  *   events) and never crossed 50%, so a 50%-only rule would have missed them;
  *   5% plus >= 3 missing events over 24h is well above the observed 0 noise.
- *   Full justification: remediation/corrections/THRESHOLDS.md.
  *
  * Alert only on evidence, never on a zero alone (inactivity and ingestion-lag
  * safeguards apply to both severities: volume floors, "inactive" windows, and

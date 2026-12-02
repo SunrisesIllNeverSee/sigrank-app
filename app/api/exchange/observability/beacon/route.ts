@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     transport: "webmcp",
     operation: "tools_call",
     tool_name: toolName,
-    // Unauthenticated beacon: only a tool we actually publish is stored by name (R01 M1).
+    // Unauthenticated beacon: only a tool we actually publish is stored by name.
     known_tool: isExchangeTool(toolName) || TOOLS.some((t: { name: string }) => t.name === toolName),
     target_domain: rawDomain,
     result: (["success", "error", "denied", "rate_limited", "invalid_request"].includes(result)

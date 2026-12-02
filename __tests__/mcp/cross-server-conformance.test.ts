@@ -628,7 +628,7 @@ describe("auth tiers: anonymous vs authenticated discovery and scope enforcement
   });
 });
 
-describe("correction item 1: discovery telemetry by era (SigRank and Exchange)", () => {
+describe("discovery telemetry by era (SigRank and Exchange)", () => {
   it("a successful 2026-07-28 server/discover is recorded as server_discover on both servers, never as initialize/tools_list", async () => {
     const { recordMcpCall } = await import("@/lib/exchange/mcp-observability");
     const rec = vi.mocked(recordMcpCall);

@@ -107,6 +107,9 @@ export async function GET(request: Request) {
         } else {
           stateSaved = await saveState(db, serverId, { open: false, incidentKey: null, openedAtMs: null, lastAlertAtMs: nowMs, severity: null });
         }
+        // Known limitation: if the email went out but the save fails, the next run sees no open
+        // incident and alerts again. The run reports deliveryFailed (fails loud, never silent), and
+        // the incident-scoped Resend idempotency key dedupes a repeat inside its window.
         // With no readable state there is nothing to save: Resend's incident-scoped idempotency key dedupes retries.
         if (state === "unavailable") stateSaved = null;
         else if (!stateSaved) deliveryFailed = true;

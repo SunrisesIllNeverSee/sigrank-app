@@ -23,7 +23,7 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
 });
 
-describe("M5: client-controlled strings are bounded before storage/export", () => {
+describe("client-controlled strings are bounded before storage/export", () => {
   it("boundClientField clips to 64 chars and restricts the charset", () => {
     expect(boundClientField("a".repeat(8000))).toHaveLength(64);
     expect(boundClientField("claude-code/2.0.5")).toBe("claude-code/2.0.5");
@@ -55,7 +55,7 @@ describe("M5: client-controlled strings are bounded before storage/export", () =
   });
 });
 
-describe("M6: rejection rows are not calls", () => {
+describe("rejection rows are not calls", () => {
   const rejection = { ...base, operation: "invalid_request", result: "rate_limited", error_code: "rate_limited", host: "signalaf.com" } as const;
 
   it("Supabase row is labelled sigrank_traffic 'rejected' (never 'client')", async () => {
@@ -83,7 +83,7 @@ describe("M6: rejection rows are not calls", () => {
 });
 
 
-describe("R01 M1/m1: every client-derived field is bounded at the single write point", () => {
+describe("every client-derived field is bounded at the single write point", () => {
   it("5 KB tool_name / domain / request_id / method produce a bounded row, not an insert failure", async () => {
     const big = "A".repeat(5000);
     await recordMcpCall({
@@ -104,7 +104,7 @@ describe("R01 M1/m1: every client-derived field is bounded at the single write p
     await recordMcpCall({ ...base, tool_name: "bad name\n" + "x".repeat(100), known_tool: true });
     expect(h.inserts[1].tool_name).toBe("unknown_tool");
   });
-  it("m1: spoofed x-exchange-actor-id never becomes agent_identity or the PostHog distinct id", async () => {
+  it("spoofed x-exchange-actor-id never becomes agent_identity or the PostHog distinct id", async () => {
     const { deriveAgentIdentity } = await import("@/lib/exchange/mcp-observability");
     expect(deriveAgentIdentity("actor:victim", undefined)).toBeUndefined();
     const keyed = deriveAgentIdentity("actor:victim", "secret-key");
@@ -122,7 +122,7 @@ describe("R01 M1/m1: every client-derived field is bounded at the single write p
   });
 });
 
-describe("R01 M4: no tool arguments or responses on PostHog $mcp_* events", () => {
+describe("no tool arguments or responses on PostHog $mcp_* events", () => {
   it("beforeSend deletes $mcp_parameters, $mcp_response and free-text error/intent fields", () => {
     const opts = mcpAnalyticsOptions(["t"]);
     const out = (opts.beforeSend!({

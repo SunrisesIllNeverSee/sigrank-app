@@ -1,15 +1,14 @@
 // @vitest-environment node
 /**
- * Correction round 2026-12-02 (GPT conditional acceptance), recorder-level and
- * SigRank-route checks:
- *   item 1  server/discover successes are their own operation (server_discover);
- *           legacy initialize / tools_list keep their meaning.
- *   item 2  the recorder writes the host bucket into Supabase metadata, so the
- *           monitor can select the same population on both sides; probe
- *           discovery (incl. server_discover) is excluded from PostHog exactly
- *           as the Supabase filter assumes.
- *   item 6  served-but-unadvertised versions get their own attribution bucket,
- *           from one version list (lib/mcp/contract.ts).
+ * Recorder-level and SigRank-route telemetry checks:
+ *   - server/discover successes are their own operation (server_discover);
+ *     legacy initialize / tools_list keep their meaning.
+ *   - the recorder writes the host bucket into Supabase metadata, so the
+ *     persistence monitor selects the same population on both sides; probe
+ *     discovery (incl. server_discover) is excluded from PostHog exactly as
+ *     the Supabase filter assumes.
+ *   - served-but-unadvertised versions get their own attribution bucket, from
+ *     one version list (lib/mcp/contract.ts).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -43,7 +42,7 @@ beforeEach(() => { h.inserts.length = 0; h.capture.mockClear(); });
 
 const base = { server_id: "sigrank" as const, transport: "remote_mcp" as const, result: "success" as const };
 
-describe("item 1: server_discover is a separate operation", () => {
+describe("server_discover is a separate operation", () => {
   it("is recorded under its own operation name, never initialize/tools_list", async () => {
     await recordMcpCall({ ...base, operation: "server_discover", protocol_version: "2026-07-28", host: "signalaf.com", user_agent: "MyAgent/1.0" });
     expect(h.inserts).toHaveLength(1);
@@ -63,7 +62,7 @@ describe("item 1: server_discover is a separate operation", () => {
   });
 });
 
-describe("item 2: host bucket is persisted for population matching", () => {
+describe("host bucket is persisted for population matching", () => {
   it("writes the same host to Supabase metadata and PostHog", async () => {
     await recordMcpCall({ ...base, operation: "tools_call", host: "www.signalaf.com", user_agent: "MyAgent/1.0" });
     expect((h.inserts[0].metadata as Record<string, unknown>).host).toBe("www.signalaf.com");
@@ -80,7 +79,7 @@ describe("item 2: host bucket is persisted for population matching", () => {
   });
 });
 
-describe("item 6: served-but-unadvertised versions are attributed; one version list", () => {
+describe("served-but-unadvertised versions are attributed; one version list", () => {
   it("2024-era versions the SDK serves get their own bucket, not 'other'", () => {
     for (const v of MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS) {
       expect(bucketProtocolRevision(v)).toBe(v);

@@ -51,8 +51,8 @@ export const POSTHOG_ROW_LIMIT = 1000;
  * 2026-12-01 17:08Z for is_probe; before this change for host) count as
  * included on the Supabase side; that only ever raises the Supabase count
  * (never a false alert) and ages out of the 24h window after deploy.
- * Validated against live read-only responses 2026-12-02: docs in
- * remediation/corrections/POPULATION_VALIDATION.md.
+ * Checked against live read-only Supabase and PostHog counts on 2026-12-02:
+ * the two sides matched hour for hour.
  */
 export const MONITOR_POPULATION = {
   servers: MCP_SERVERS,

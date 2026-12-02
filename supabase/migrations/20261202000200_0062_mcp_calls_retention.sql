@@ -1,4 +1,4 @@
--- 0062: bounded forensic retention for exchange_mcp_calls (FIX-06). NOT APPLIED.
+-- 0062: bounded forensic retention for exchange_mcp_calls. NOT APPLIED.
 -- Re-runnable (idempotent) and safe where pg_cron is absent (local reset, CI shadow DB).
 --
 --   1. server_id accepts 'analyst' (Analyst pre-handler rejection rows).
@@ -11,11 +11,11 @@
 --      in the same statement (additive, exactly once), so the 30-day trend
 --      promise survives a flood: ceiling deletes lose per-request detail but
 --      never the aggregate.
---   4. NOT SCHEDULED by this migration (correction round 2026-12-02). Run
+--   4. NOT SCHEDULED by this migration. Run
 --      public.mcp_calls_retention_dry_run() first; the owner then schedules
 --      the job explicitly (statement at the end of this file / RUNBOOK). An
 --      earlier draft's job, if present, is unscheduled here.
---   5. WEIGHTED ROLLUP (correction round): each daily row carries
+--   5. WEIGHTED ROLLUP: each daily row carries
 --      calls (detail rows) AND requests (rows weighted like the summary RPC,
 --      0063: an aggregate rejection row stands for metadata.suppressed_count
 --      requests), keyed by traffic class (metadata.sigrank_traffic: client /
@@ -23,7 +23,7 @@
 --      other total, are reconstructable after deletion:
 --        total(any slice) = live detail rows (weighted) + exchange_mcp_calls_daily.requests.
 --
--- CEILING SEMANTICS (explicit, R01 M5):
+-- CEILING SEMANTICS (explicit):
 --   * Rows written before the forensic floor are FROZEN: never counted toward the
 --     ceiling, never deleted. The ceiling counts ONLY post-floor rows.
 --   * Simple rule: if post-floor rows exceed p_max_rows (default 300000, about
@@ -37,11 +37,11 @@
 --   * The job runs once a day; a flood between two runs can exceed the ceiling
 --     (per-instance rejection budgets do not bound it globally, see
 --     lib/mcp/rejection-telemetry.ts).
--- BOUNDED ROLLUP KEYS (R01 M1): tool_name is kept only when the row was a known tool
+-- BOUNDED ROLLUP KEYS: tool_name is kept only when the row was a known tool
 -- (metadata.mcp_tool_known = 'true') and charset-safe, else 'unknown_tool';
 -- error_code is clipped to 64 chars. The daily table's primary key therefore has a
 -- bounded key space no matter what clients sent.
--- FORENSIC FLOOR (orchestrator, 2026-12-01): rows written before
+-- FORENSIC FLOOR (set 2026-12-01): rows written before
 -- 2026-12-02T00:00Z are the frozen evidence for the Nov 2026 MCP traffic
 -- investigation (REPORT.md) and are NEVER deleted by this function, by age or
 -- by the row ceiling. Retention applies only to rows written after that date.

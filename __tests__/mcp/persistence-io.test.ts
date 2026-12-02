@@ -74,7 +74,7 @@ describe("countSupabaseRows", () => {
   });
 });
 
-describe("monitor population: one definition, both stores (correction item 2)", () => {
+describe("monitor population: one definition, both stores", () => {
   const q = buildHogql(0, 3_600_000);
   const sql = populationSql();
   it("both sides use the same server list", () => {

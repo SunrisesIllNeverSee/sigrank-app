@@ -19,16 +19,16 @@ describe("migration 0062 (retention)", () => {
     expect(retentionFn).toContain("mcp_calls_rollup_delete('age', v_protect_before, v_cutoff, 20000)");
     expect(retentionFn).toContain("mcp_calls_rollup_delete('cap', v_protect_before, now() - v_min_age,");
   });
-  it("m1: the day cutoff is computed in UTC, not the session time zone", () => {
+  it("the day cutoff is computed in UTC, not the session time zone", () => {
     expect(sql).toMatch(/date_trunc\('day', \(now\(\) AT TIME ZONE 'UTC'\)/);
   });
-  it("M8: every delete (age and ceiling) is rolled up additively in the same statement, by one shared definition", () => {
+  it("every delete (age and ceiling) is rolled up additively in the same statement, by one shared definition", () => {
     expect(sql.match(/WITH del AS \(/g)!.length).toBe(1);
     expect(rollupFn).toContain("calls = d.calls + EXCLUDED.calls");
     expect(rollupFn).toContain("requests = d.requests + EXCLUDED.requests");
     expect(sql).not.toContain("GREATEST(d.calls");
   });
-  it("correction item 4: rollups keep weighted request counts and the traffic class (rejections stay separable)", () => {
+  it("rollups keep weighted request counts and the traffic class (rejections stay separable)", () => {
     expect(sql).toContain("PRIMARY KEY (day, server_id, operation, result, error_code, tool_name, traffic)");
     expect(rollupFn).toContain("sum(mcp_call_request_weight(metadata))");
     expect(rollupFn).toContain("WHEN metadata->>'rejection' = 'true' THEN 'rejected'");
@@ -39,7 +39,7 @@ describe("migration 0062 (retention)", () => {
     expect(s63).toContain("THEN (metadata->>'suppressed_count')::bigint ELSE 1 END");
     expect(sql).toContain("THEN (p_metadata->>'suppressed_count')::bigint ELSE 1 END");
   });
-  it("R01 M5: ceiling counts only post-floor rows (default 300000), no byte estimate, and never deletes rows newer than 7 days; cap firing is logged", () => {
+  it("ceiling counts only post-floor rows (default 300000), no byte estimate, and never deletes rows newer than 7 days; cap firing is logged", () => {
     expect(sql).toMatch(/CEILING SEMANTICS/);
     expect(sql).not.toMatch(/p_row_bytes|p_max_table_bytes|v_frozen \*/);
     expect(sql).toContain("p_max_rows bigint DEFAULT 300000");
@@ -49,7 +49,7 @@ describe("migration 0062 (retention)", () => {
     expect(sql).toContain("cap_fired");
     expect(sql).toContain("mcp_calls_retention_runs");
   });
-  it("correction item 7: a read-only dry run exists, and the migration does NOT schedule deletion", () => {
+  it("a read-only dry run exists, and the migration does NOT schedule deletion", () => {
     expect(dryRunFn).toContain("STABLE");
     expect(dryRunFn).not.toMatch(/\b(DELETE|INSERT|UPDATE)\b/);
     expect(dryRunFn).toContain("'reconstructable_total'");
@@ -57,14 +57,14 @@ describe("migration 0062 (retention)", () => {
     expect(executable).not.toContain("cron.schedule(");
     expect(executable).toContain("cron.unschedule('mcp-calls-retention')");
   });
-  it("m2: re-runnable and safe without pg_cron", () => {
+  it("re-runnable and safe without pg_cron", () => {
     expect(sql).toContain("DROP POLICY IF EXISTS mcp_calls_daily_service");
     expect(sql).toContain("DROP FUNCTION IF EXISTS public.mcp_calls_retention(int, bigint);");
     expect(sql).toMatch(/IF EXISTS \(SELECT 1 FROM pg_extension WHERE extname = 'pg_cron'\)/);
     // cron.* is only called through EXECUTE inside the guarded block
     expect(sql).not.toMatch(/^\s*PERFORM cron\./m);
   });
-  it("R01 M1: rollup keys are bounded (known+charset-safe tool_name else unknown_tool; error_code clipped), and delete returns metadata", () => {
+  it("rollup keys are bounded (known+charset-safe tool_name else unknown_tool; error_code clipped), and delete returns metadata", () => {
     expect(sql).toContain("metadata->>'mcp_tool_known' = 'true' AND tool_name ~ '^[A-Za-z0-9_.:-]{1,64}$'");
     expect(sql).toContain("ELSE 'unknown_tool' END");
     expect(sql).toContain("left(COALESCE(error_code, ''), 64)");
@@ -83,10 +83,17 @@ describe("migration 0063 (summary excludes rejections)", () => {
     expect(s63).toContain("suppressed_count");
     expect(s63).toContain("'rejections'");
   });
-  it("R01 m4: by_tool / by_domain aggregate bounded keys (unknown_tool / invalid, top 50)", () => {
+  it("by_tool / by_domain aggregate bounded keys (unknown_tool / invalid, top 50)", () => {
     expect(s63).toContain("ELSE 'unknown_tool' END AS k");
     expect(s63).toContain("ELSE 'invalid' END AS k");
     expect(s63.match(/LIMIT 50/g)!.length).toBe(2);
+  });
+  it("the rejections block honours the same domain / transport / tool / result filters as the totals", () => {
+    const rej = s63.slice(s63.indexOf("rejected AS ("), s63.indexOf("totals AS ("));
+    for (const f of ["p_domain    IS NULL OR target_domain = p_domain", "p_transport IS NULL OR transport      = p_transport",
+      "p_tool      IS NULL OR tool_name      = p_tool", "p_result    IS NULL OR result         = p_result"]) {
+      expect(rej).toContain(f);
+    }
   });
   it("keeps the 0043 signature (CREATE OR REPLACE, same arguments)", () => {
     expect(s63).toContain("CREATE OR REPLACE FUNCTION mcp_observability_summary(");

@@ -143,7 +143,7 @@ describe("cron route", () => {
     expect(io.saveState.mock.calls[0][2]).toMatchObject({ open: true, incidentKey: "sigrank:5", openedAtMs: NOW - 60 * H });
   });
 
-  it("M1: no PostHog reader -> response says degraded and a daily 'monitor degraded' email is sent", async () => {
+  it("no PostHog reader -> response says degraded and a daily 'monitor degraded' email is sent", async () => {
     io.fetchPostHogCounts.mockResolvedValue(null);
     supaFn(() => 0);
     const body = await (await GET(req("Bearer s3cret"))).json();
@@ -163,7 +163,7 @@ describe("cron route", () => {
     expect(io.deliverAlert.mock.calls.some((c) => c[0].kind === "degraded")).toBe(false);
   });
 
-  it("M8: reports a retention run whose row ceiling fired", async () => {
+  it("reports a retention run whose row ceiling fired", async () => {
     io.fetchPostHogCounts.mockResolvedValue(phFn(day6));
     supaFn(day6);
     io.recentRetentionCap.mockResolvedValue({ id: 7, ranAt: "2026-12-05T03:41:00Z", deletedByCap: 1234 } as never);

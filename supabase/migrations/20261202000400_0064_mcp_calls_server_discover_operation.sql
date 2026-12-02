@@ -1,5 +1,5 @@
 -- 0064: record stateless 2026-07-28 server/discover successes as their own
--- operation (correction round 2026-12-02). NOT APPLIED.
+-- operation. NOT APPLIED.
 --
 -- Historical semantics are preserved: 'initialize' and 'tools_list' keep
 -- meaning the legacy (2025-era) lifecycle steps, and existing rows are not

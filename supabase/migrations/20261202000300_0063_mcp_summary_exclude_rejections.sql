@@ -1,4 +1,4 @@
--- 0063: mcp_observability_summary excludes pre-handler rejection rows (FIX-05/06). NOT APPLIED.
+-- 0063: mcp_observability_summary excludes pre-handler rejection rows. NOT APPLIED.
 --
 -- Rejection rows (metadata.rejection = true; origin 403 / rate limit 429 /
 -- malformed body) were counted as calls, inflating total_calls, by_operation
@@ -41,6 +41,10 @@ AS $$
                              THEN (metadata->>'suppressed_count')::bigint ELSE 1 END), 0) AS request_count
     FROM public.exchange_mcp_calls
     WHERE occurred_at >= p_since AND metadata->>'rejection' = 'true'
+      AND (p_domain    IS NULL OR target_domain = p_domain)
+      AND (p_transport IS NULL OR transport      = p_transport)
+      AND (p_tool      IS NULL OR tool_name      = p_tool)
+      AND (p_result    IS NULL OR result         = p_result)
   ),
   totals AS (
     SELECT
@@ -62,7 +66,7 @@ AS $$
     FROM (SELECT operation, count(*) AS cnt FROM filtered GROUP BY operation) s
   ),
   by_tool AS (
-    -- Bounded keys (R01 m4): only known, charset-safe tool names; everything else is one 'unknown_tool' bucket.
+    -- Bounded keys: only known, charset-safe tool names; everything else is one 'unknown_tool' bucket.
     SELECT COALESCE(jsonb_object_agg(k, cnt), '{}'::jsonb) AS agg
     FROM (
       SELECT k, cnt FROM (
@@ -74,7 +78,7 @@ AS $$
     ) s
   ),
   by_domain AS (
-    -- Bounded keys (R01 m4): valid hostnames only (<= 253 chars), else one 'invalid' bucket; top 50 by count.
+    -- Bounded keys: valid hostnames only (<= 253 chars), else one 'invalid' bucket; top 50 by count.
     SELECT COALESCE(jsonb_object_agg(k, cnt), '{}'::jsonb) AS agg
     FROM (
       SELECT k, cnt FROM (

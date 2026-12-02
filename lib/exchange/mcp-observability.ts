@@ -122,7 +122,7 @@ export function deriveAgentIdentity(
   agentKey: string | null | undefined,
 ): string | undefined {
   // The x-exchange-actor-id header is an unverified claim and is never used as an identity
-  // (R01 m1). Only a hash of the presented key is derived here; recordMcpCall additionally
+  //. Only a hash of the presented key is derived here; recordMcpCall additionally
   // stores it only when the validated auth tier is not anonymous.
   if (agentKey) {
     return "key_" + createHash("sha256").update(agentKey).digest("hex").slice(0, 12);
@@ -130,7 +130,7 @@ export function deriveAgentIdentity(
   return undefined;
 }
 
-/** Bounds for client-derived strings before they reach Supabase or PostHog (R01 M1). */
+/** Bounds for client-derived strings before they reach Supabase or PostHog. */
 const HOSTNAME_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 export function boundTargetDomain(v: unknown): string | null {
   if (typeof v !== "string") return null;
@@ -190,17 +190,18 @@ export function classifyInsertError(err: unknown): string {
 export const PRODUCTION_HOSTS = ["signalaf.com", "www.signalaf.com", "analyst.signalaf.com"] as const;
 
 /**
- * Insert-failure events are sampled per serverless instance: at most one per
- * INSERT_FAILURE_SAMPLE_MS, carrying the number of failures suppressed since
- * the previous event. This bounds the extra outbound PostHog flush an outage
+ * Insert-failure events are sampled per serverless instance and per server:
+ * at most one per server per INSERT_FAILURE_SAMPLE_MS, carrying the number of
+ * that server's failures suppressed since its previous event, so one server's
+ * failures never hide another's from the monitor. This bounds the extra outbound PostHog flush an outage
  * adds to every failed request. The bound is per instance (module state is
  * not shared), so N warm instances emit up to N events per interval; the
  * monitor needs only a handful of events per window as evidence.
  */
 export const INSERT_FAILURE_SAMPLE_MS = 30_000;
-let failureSampler = { lastAt: 0, suppressed: 0 };
+const failureSamplers = new Map<string, { lastAt: number; suppressed: number }>();
 export function resetInsertFailureSampler(): void {
-  failureSampler = { lastAt: 0, suppressed: 0 };
+  failureSamplers.clear();
 }
 
 /**
@@ -213,12 +214,13 @@ export function resetInsertFailureSampler(): void {
 async function reportInsertFailure(record: McpCallRecord, errorClass: string): Promise<void> {
   if (errorClass === "client_unconfigured" && process.env.VERCEL_ENV !== "production") return;
   const now = Date.now();
-  if (now - failureSampler.lastAt < INSERT_FAILURE_SAMPLE_MS && failureSampler.lastAt !== 0) {
-    failureSampler.suppressed += 1;
+  const sampler = failureSamplers.get(record.server_id);
+  if (sampler && now - sampler.lastAt < INSERT_FAILURE_SAMPLE_MS) {
+    sampler.suppressed += 1;
     return;
   }
-  const suppressed = failureSampler.suppressed;
-  failureSampler = { lastAt: now, suppressed: 0 };
+  const suppressed = sampler?.suppressed ?? 0;
+  failureSamplers.set(record.server_id, { lastAt: now, suppressed: 0 });
   await captureServer("mcp-persistence", "mcp_persistence_insert_failed", {
     server_id: record.server_id,
     operation: record.operation,
@@ -265,12 +267,12 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       result: record.result,
     });
     const outcome = bucketToolOutcome(record.tool_outcome) ?? null;
-    // R01 M1: every remaining client-derived field is bounded here, at the single write point,
+    // Every remaining client-derived field is bounded here, at the single write point,
     // before it reaches Supabase (btree-indexed columns) or PostHog.
     const toolName = record.tool_name ? (record.known_tool === true && /^[A-Za-z0-9_.:-]{1,64}$/.test(record.tool_name) ? record.tool_name : "unknown_tool") : null;
     const targetDomain = boundTargetDomain(record.target_domain);
     const requestId = boundRequestId(record.request_id) ?? crypto.randomUUID();
-    // Identity only from the validated credential: anonymous callers never carry one (R01 m1).
+    // Identity only from the validated credential: anonymous callers never carry one.
     const agentIdentity = record.auth_tier && record.auth_tier !== "anonymous" ? boundAgentIdentity(record.agent_identity) : null;
     const safeMetadata: Record<string, unknown> = { ...record.metadata };
     if ("method" in safeMetadata) safeMetadata.method = boundMethod(safeMetadata.method);
@@ -343,7 +345,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         transport: record.transport,
         operation: record.operation,
         // Default-mask: only a tool confirmed as one of ours is sent to PostHog by name.
-        // (Supabase keeps the raw name in the durable log.)
+        // Supabase stores the same bounded name.
         tool_name: toolName,
         sigrank_traffic: traffic,
         sigrank_mcp_surface: surface,

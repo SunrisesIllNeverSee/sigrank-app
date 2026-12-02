@@ -96,7 +96,7 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       }));
       // Never keep the raw User-Agent: ua_family above replaces it.
       delete props.$mcp_client_user_agent;
-      // No tool arguments or results in telemetry (R01 M4): @posthog/mcp attaches the request
+      // No tool arguments or results in telemetry: @posthog/mcp attaches the request
       // parameters and the response, plus error text that can echo arguments and free-text
       // agent-written fields. Counts, tool names, durations and error types stay.
       for (const k of Object.keys(props)) {

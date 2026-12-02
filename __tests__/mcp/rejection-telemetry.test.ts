@@ -31,7 +31,7 @@ describe("recordMcpRejection", () => {
     expect(row).not.toHaveProperty("user_agent");
   });
 
-  it("m6: ip_hash uses the same platform-trusted client IP as the rate limiter (x-real-ip first)", async () => {
+  it("ip_hash uses the same platform-trusted client IP as the rate limiter (x-real-ip first)", async () => {
     const r = new Request("https://signalaf.com/api/mcp", { method: "POST", headers: { "x-real-ip": "198.51.100.77", "x-forwarded-for": "6.6.6.6, 198.51.100.77" } });
     await recordMcpRejection({ req: r, server: "sigrank", route: "/api/mcp", status: 429, reason: "rate_limited" });
     expect((recordMcpCall.mock.calls[0][0] as { ip_hash: string }).ip_hash).toBe("h_13"); // length of 198.51.100.77, not 6.6.6.6

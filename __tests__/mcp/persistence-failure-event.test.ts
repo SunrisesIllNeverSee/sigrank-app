@@ -63,7 +63,7 @@ describe("insert-failure observability", () => {
     expect(JSON.stringify(props)).not.toContain("secret-value");
   });
 
-  it("M7: failure events are sampled per instance and carry the suppressed count", async () => {
+  it("failure events are sampled per instance and carry the suppressed count", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
     h.result.error = { message: "x", code: "23514" };
@@ -78,7 +78,19 @@ describe("insert-failure observability", () => {
     expect(h.capture.mock.calls.filter((c) => c[1] === "exchange_mcp_call")).toHaveLength(51);
   });
 
-  it("M4: client_unconfigured is reported only on production deployments", async () => {
+  it("sampling is per server: a SigRank failure burst does not hide the first Exchange failure", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+    h.result.error = { message: "x", code: "23514" };
+    for (let i = 0; i < 5; i++) await recordMcpCall({ ...rec });
+    await recordMcpCall({ ...rec, server_id: "contribution-exchange" });
+    const servers = h.capture.mock.calls
+      .filter((c) => c[1] === "mcp_persistence_insert_failed")
+      .map((c) => (c[2] as Record<string, unknown>).server_id);
+    expect(servers).toEqual(["sigrank", "contribution-exchange"]);
+  });
+
+  it("client_unconfigured is reported only on production deployments", async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;

@@ -285,7 +285,7 @@ describe("configFromEnv", () => {
   });
 });
 
-describe("two-tier thresholds (correction item 3)", () => {
+describe("two-tier thresholds", () => {
   // Real Nov-Dec 2026 volume: ~6 comparable events/hour per server.
   const low = (i: number) => (i % 24 < 6 ? 2 : 7); // quieter nights
   it("observed healthy noise (0 missing) never warns or alerts", () => {

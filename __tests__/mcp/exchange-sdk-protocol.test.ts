@@ -103,7 +103,7 @@ describe("2026-07-28 stateless lifecycle (no legacy initialize)", () => {
     expect(JSON.stringify(body.result)).toContain("2026-07-28");
   });
 
-  it("correction item 1: a successful server/discover is recorded once as server_discover, never as initialize or tools_list", async () => {
+  it("a successful server/discover is recorded once as server_discover, never as initialize or tools_list", async () => {
     h.record.mockClear();
     const res = await POST(modern("server/discover"));
     expect(res.status).toBe(200);
