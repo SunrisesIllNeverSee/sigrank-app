@@ -14,7 +14,7 @@
 export const revalidate = 3600;
 
 export async function GET() {
-  const proof = "v=MCPv1; k=ed25519; p=alOrs6cp/ca2Z82YK6ApSY0wWS4n4xJFIMtcUePjsFE=";
+  const proof = "v=MCPv1; k=ed25519; p=w0Ty3XB+TWcwpkgA4ASNC1PJWY9cmf73LX9UdUlfgUk=\nv=MCPv1; k=ed25519; p=alOrs6cp/ca2Z82YK6ApSY0wWS4n4xJFIMtcUePjsFE=";;
 
   return new Response(proof, {
     headers: {
