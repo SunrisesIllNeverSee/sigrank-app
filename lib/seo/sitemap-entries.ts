@@ -178,6 +178,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
 
   // ── Contribution Exchange pages ──────────────────────────────────────────
   { path: "/exchange", priority: 0.7, changeFrequency: "weekly" },
+  { path: "/contribution-exchange", priority: 0.6, changeFrequency: "monthly" },
   { path: "/exchange/propose", priority: 0.6, changeFrequency: "weekly" },
   { path: "/agents.md", priority: 0.5, changeFrequency: "weekly" },
 
