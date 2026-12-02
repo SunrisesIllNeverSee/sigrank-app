@@ -2,7 +2,7 @@
 /**
  * __tests__/mcp/cross-server-conformance.test.ts
  *
- * Cross-server MCP protocol conformance matrix (FIX-02).
+ * Cross-server MCP protocol conformance matrix.
  *
  * Servers (all invoked in-process through their Next.js route handlers;
  * Supabase, PostHog, Radar, the rate limiter and the Analyst data service are
@@ -34,7 +34,7 @@
  *      counts and scope enforcement are asserted per server.
  *
  * ---------------------------------------------------------------------------
- * HOW TO FLIP AFTER THE EXCHANGE SDK MIGRATION (A01 merge):
+ * HOW TO FLIP AFTER THE EXCHANGE SDK MIGRATION:
  *   1. Set `EXCHANGE_SDK_MIGRATED = true` below.
  *      - the `KNOWN_FAILING_UNTIL_MIGRATED` Exchange modern cases switch from
  *        `it.fails` (must currently fail) to ordinary strict tests;
@@ -421,7 +421,7 @@ const SPEC: Record<string, Record<string, Spec>> = {
 const EXCHANGE_MODERN_BUG = new Set(["discover", "tools_list", "tools_call_anon"]);
 const KNOWN_FAILING_UNTIL_MIGRATED = (sid: Sid, era: string, check: string) =>
   (!EXCHANGE_SDK_MIGRATED && sid === "exchange" && era === "modern-2026-07-28" && EXCHANGE_MODERN_BUG.has(check)) ||
-  // Tracked defect (app/api/mcp/route.ts, outside the protocol fix round): /api/mcp rejects the 2025-03-26 batch the spec requires it to answer.
+  // Tracked defect (app/api/mcp/route.ts, not changed here): /api/mcp rejects the 2025-03-26 batch the spec requires it to answer.
   // it.fails: passes while the defect exists, fails (=> delete this line) once it is fixed.
   (sid === "sigrank" && era === "legacy-2025-03-26" && check === "batch");
 

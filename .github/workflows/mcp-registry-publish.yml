@@ -29,14 +29,11 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  # Validation and the live gate need no secret, so they run in an ungated job:
+  # a dry run from any branch works even after the publish environment is
+  # restricted to main with a required reviewer.
+  validate:
     runs-on: ubuntu-latest
-    # Owner action: create a GitHub Environment named mcp-registry-publish
-    # (Settings > Environments), restrict deployment branches to main, add a
-    # required reviewer, and move MCP_REGISTRY_PRIVATE_KEY there from the
-    # repository secrets. A modified copy of this workflow dispatched from
-    # another branch then cannot read the key.
-    environment: mcp-registry-publish
     steps:
       - uses: actions/checkout@v7
 
@@ -83,14 +80,39 @@ jobs:
             echo "Production does not yet serve what mcp-registry/*.server.json claims. A real publish is blocked until this passes."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Only a real publish from main, after validate passed, enters the environment.
+  publish:
+    needs: validate
+    if: ${{ !inputs.dry_run && inputs.production_verified && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # Owner action: create a GitHub Environment named mcp-registry-publish
+    # (Settings > Environments), restrict deployment branches to main, add a
+    # required reviewer, and move MCP_REGISTRY_PRIVATE_KEY there from the
+    # repository secrets. A modified copy of this workflow dispatched from
+    # another branch then cannot read the key.
+    environment: mcp-registry-publish
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install mcp-publisher (pinned v1.8.1 + checksum verified)
+        run: |
+          MCP_PUBLISHER_VERSION="v1.8.1"
+          MCP_PUBLISHER_SHA256="a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc"
+          MCP_PUBLISHER_URL="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          curl -fL "$MCP_PUBLISHER_URL" -o /tmp/mcp-publisher.tar.gz
+          echo "$MCP_PUBLISHER_SHA256  /tmp/mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf /tmp/mcp-publisher.tar.gz -C . mcp-publisher
+          chmod +x mcp-publisher
+
+      - name: Live production gate, strict (re-checked right before publishing)
+        run: node scripts/mcp-registry-live-gate.mjs --dir mcp-registry
+
       - name: Log in with the signalaf.com domain key
-        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
         env:
           MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
         run: ./mcp-publisher login http --domain signalaf.com --private-key "$MCP_REGISTRY_PRIVATE_KEY"
 
       - name: Publish
-        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
         run: |
           for f in mcp-registry/*.server.json; do
             echo "Publishing $f"

@@ -281,6 +281,9 @@ export async function POST(req: NextRequest) {
   if (!(accept.includes("application/json") && clientAcceptsSse)) {
     forwardedHeaders.set("accept", "application/json, text/event-stream");
   }
+  // The body may have been rewritten above (argument coercion), so the incoming
+  // content-length no longer matches it; let Request compute its own.
+  forwardedHeaders.delete("content-length");
   const sdkRequest = new Request(req.url, { method: "POST", headers: forwardedHeaders, body: rawBody });
 
   let response: Response;
@@ -329,10 +332,13 @@ export async function POST(req: NextRequest) {
     await sdkReject(response.status, classifyRejection(response.status, undefined, undefined));
   } else {
     const seen = new Set<string>();
+    // Handlers record their own internal_error rows; skip only that many -32603
+    // responses, so a separate SDK-level -32603 in the same batch is still recorded.
+    let handlerInternalErrors = state.internalErrorsRecorded ?? 0;
     for (const err of errors) {
       const code = codeOf(err);
-      if (code === -32603 && state.recorded) continue; // the handler already recorded internal_error
-      const key = `${code}`;
+      if (code === -32603 && handlerInternalErrors > 0) { handlerInternalErrors--; continue; }
+      const key = `${code}:${JSON.stringify(err.id ?? null)}`;
       if (seen.has(key) || seen.size >= MAX_REJECTIONS_RECORDED) continue;
       seen.add(key);
       if (code === -32601) {

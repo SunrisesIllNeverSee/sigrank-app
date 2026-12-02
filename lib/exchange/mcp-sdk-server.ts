@@ -54,6 +54,8 @@ import { classifyMcpToolResult } from "@/lib/mcp/tool-result";
  */
 export interface ExchangeRequestState {
   recorded: boolean;
+  /** How many -32603 responses a handler already recorded as internal_error. */
+  internalErrorsRecorded?: number;
 }
 
 /** Fixed, caller-safe message for any unexpected handler failure. */
@@ -139,6 +141,7 @@ export function createExchangeServer(req: NextRequest, obs: ExchangeObservabilit
     fields: Omit<CallFields, "result" | "error_code" | "duration_ms">,
   ): Promise<never> => {
     markRecorded();
+    if (obs.state) obs.state.internalErrorsRecorded = (obs.state.internalErrorsRecorded ?? 0) + 1;
     try {
       await recordMcpCall({
         ...base(pv),
