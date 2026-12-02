@@ -11,7 +11,7 @@ const h = vi.hoisted(() => {
   ];
   const calls: string[] = [];
   function from(table: string) {
-    let data: Record<string, unknown>[] = table === "exchange_signals" ? rows : [{ signal_id: "public", revision: 2, canonical_document: { signal_id: "uncommitted-private", participation: { visibility: "private" } } }, ...rows.map(r => ({ signal_id: r.id, revision: 1, canonical_document: { signal_id: r.id, participation: { visibility: r.visibility } } }))];
+    let data: Record<string, unknown>[] = table === "exchange_signals" ? rows : [{ signal_id: "public", revision: 2, canonical_document: { signal_id: "uncommitted-private", participation: { visibility: "private" } } }, ...rows.map(r => ({ signal_id: r.id, revision: 1, revision_hash: "hash-" + r.id, canonical_document: { signal_id: r.id, participation: { visibility: r.visibility } } }))];
     calls.push(table);
     let max = Infinity;
     const q = {
@@ -35,7 +35,7 @@ describe("public Exchange Signal discovery boundary", () => {
   beforeEach(() => { h.calls.length = 0; });
   it("returns only published public documents with default and explicit published filters", async () => {
     for (const filters of [{}, { status: "published" as const }]) {
-      expect((await listSignals(filters)).signals).toEqual([{ signal_id: "public", participation: { visibility: "public" } }]);
+      expect((await listSignals(filters)).signals).toEqual([{ signal_id: "public", revision_hash: "hash-public", participation: { visibility: "public" } }]);
     }
   });
   it("does not allow a draft status filter to override the public boundary", async () => {
@@ -47,9 +47,9 @@ describe("public Exchange Signal discovery boundary", () => {
       expect(await getSignal(id, { publicOnly: true })).toBeNull();
     }
     expect(h.calls).not.toContain("exchange_signal_revisions");
-    expect(await getSignal("public", { publicOnly: true })).toEqual({ signal_id: "public", participation: { visibility: "public" } });
+    expect(await getSignal("public", { publicOnly: true })).toEqual({ signal_id: "public", revision_hash: "hash-public", participation: { visibility: "public" } });
   });
   it("preserves internal callers that independently enforce authorization", async () => {
-    expect(await getSignal("private")).toEqual({ signal_id: "private", participation: { visibility: "private" } });
+    expect(await getSignal("private")).toEqual({ signal_id: "private", revision_hash: "hash-private", participation: { visibility: "private" } });
   });
 });
