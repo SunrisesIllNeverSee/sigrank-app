@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 const rl = vi.hoisted(() => ({ ok: true, ipOk: true }));
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
-  return { createClient: () => ({ from: memoryDb.from }) };
+  return { createClient: () => ({ from: memoryDb.from, rpc: memoryDb.rpc }) };
 });
 vi.mock("@/lib/infra/posthog/server", () => ({ captureServer: vi.fn(async () => {}), captureExceptionServer: vi.fn(async () => {}) }));
 vi.mock("@/lib/infra/distributed-rate-limit", () => ({

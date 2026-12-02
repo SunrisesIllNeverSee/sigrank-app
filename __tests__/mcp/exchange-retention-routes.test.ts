@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const state = vi.hoisted(() => ({ portfolios: false, notices: [] as Array<Record<string, any>> }));
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
-  return { createClient: () => ({ from: memoryDb.from }) };
+  return { createClient: () => ({ from: memoryDb.from, rpc: memoryDb.rpc }) };
 });
 vi.mock("@/lib/infra/posthog/server", () => ({ captureServer: vi.fn(async () => {}), captureExceptionServer: vi.fn(async () => {}) }));
 vi.mock("@/lib/infra/distributed-rate-limit", () => ({
@@ -910,6 +910,72 @@ describe("handle changes and races", () => {
     await put(a.key, { portfolio_public: false, handle: "first-name" });
     memoryDb.fail("exchange_released_handles", { code: "42P01", message: 'relation "exchange_released_handles" does not exist' }, { sticky: true });
     expect((await put(a.key, { portfolio_public: false, handle: "second-name" })).status).toBe(200);
+  });
+  describe("through the atomic database function", () => {
+    const provide = (result: Record<string, unknown> | { error: Record<string, unknown> }) => {
+      memoryDb.rpcHandlers.set("exchange_set_agent_visibility", () => ("error" in result ? { data: null, error: result.error } : { data: result, error: null }));
+    };
+    it("calls it once, passes the agent, handle, visibility and hold days, and writes nothing itself", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ status: "ok", handle: "atomic-name", portfolio_public: true });
+      const writesBefore = memoryDb.writes.length;
+      const res = await put(a.key, { portfolio_public: true, handle: "atomic-name" });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ handle: "atomic-name", portfolio_public: true });
+      expect(memoryDb.rpcCalls).toEqual([{ name: "exchange_set_agent_visibility", args: { p_agent_id: agentRowOf(a.key).id, p_handle: "atomic-name", p_public: true, p_hold_days: 30 } }]);
+      expect(memoryDb.writes.length).toBe(writesBefore);
+    });
+    it("passes a null handle when the request does not name one", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ status: "ok", handle: null, portfolio_public: false });
+      expect((await put(a.key, { portfolio_public: false })).status).toBe(200);
+      expect(memoryDb.rpcCalls[0].args.p_handle).toBeNull();
+    });
+    it("maps handle_unavailable to the one 409 answer", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ status: "handle_unavailable" });
+      const res = await put(a.key, { portfolio_public: true, handle: "some-name" });
+      expect(res).toMatchObject({ status: 409, body: { code: "handle_unavailable" } });
+    });
+    it("maps unlist_first and handle_required", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ status: "unlist_first" });
+      expect((await put(a.key, { portfolio_public: true, handle: "some-name" })).body.code).toBe("unlist_first");
+      provide({ status: "handle_required" });
+      expect(await put(a.key, { portfolio_public: false, handle: "some-name" })).toMatchObject({ status: 400, body: { code: "handle_required" } });
+    });
+    it("does not call it for an invalid handle, a missing handle on opt-in, or a disabled flag", async () => {
+      const a = await registerAgent("Agent A");
+      provide({ status: "ok", handle: "x", portfolio_public: true });
+      expect((await put(a.key, { portfolio_public: true, handle: "valid-name" })).status).toBe(403);
+      state.portfolios = true;
+      expect((await put(a.key, { portfolio_public: true, handle: "admin" })).status).toBe(400);
+      expect((await put(a.key, { portfolio_public: true })).body.code).toBe("handle_required");
+      expect(memoryDb.rpcCalls).toEqual([]);
+    });
+    it("answers 503 for other database errors rather than guessing, and does not fall back", async () => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      provide({ error: { code: "XX000", message: "boom" } });
+      const writesBefore = memoryDb.writes.length;
+      expect((await put(a.key, { portfolio_public: true, handle: "some-name" })).status).toBe(503);
+      expect(memoryDb.writes.length).toBe(writesBefore);
+    });
+    it.each([["PGRST202"], ["42883"], ["42P01"]])("falls back to the separate calls when the function is missing (%s)", async (code) => {
+      state.portfolios = true;
+      const a = await registerAgent("Agent A");
+      const b = await registerAgent("Agent B");
+      provide({ error: { code, message: "missing" } });
+      expect((await put(a.key, { portfolio_public: false, handle: "old-one" })).status).toBe(200);
+      expect((await put(a.key, { portfolio_public: false, handle: "new-one" })).status).toBe(200);
+      expect(memoryDb.rows("exchange_released_handles")).toMatchObject([{ handle: "old-one" }]);
+      expect((await put(b.key, { portfolio_public: true, handle: "old-one" })).body.code).toBe("handle_unavailable");
+      expect((await put(b.key, { portfolio_public: true, handle: "new-one" })).body.code).toBe("handle_unavailable");
+    });
   });
   it("tells the agent the display name is shown", async () => {
     const a = await registerAgent("Agent A");
