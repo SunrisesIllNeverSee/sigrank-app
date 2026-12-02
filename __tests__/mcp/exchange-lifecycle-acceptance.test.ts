@@ -228,6 +228,19 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(cross.outcome).toBe("conflict");
     expect(h.rows("exchange_records")).toHaveLength(0);
     row.issuer_signature=originalSignature;
+    // A credential stuck by a failed lineage write is repaired by the Steward's retry.
+    Object.assign(row,{status:"revoked",uses_remaining:0,revocation_reason:"lineage_write_failed",revoked_at:new Date().toISOString()});
+    const repaired=await issue(body);
+    expect(repaired.status).toBe(201);
+    expect(h.rows("signal_qualifications")).toHaveLength(1);
+    expect(h.rows("signal_qualifications")[0]).toMatchObject({status:"qualified",uses_remaining:1,revocation_reason:null});
+    expect(h.rows("exchange_lineage").filter(r=>r.event_type==="signal_qualification_reissued")).toHaveLength(1);
+    // A Steward revocation for any other reason is never reissued.
+    const stewardRevoked=h.rows("signal_qualifications")[0];
+    const saved={...stewardRevoked};
+    Object.assign(stewardRevoked,{status:"revoked",uses_remaining:0,revocation_reason:"steward_revoked"});
+    expect((await issue(body)).status).toBe(409);
+    Object.assign(stewardRevoked,saved);
     const expiry=row.expires_at;
     row.expires_at=new Date(Date.now()-1000).toISOString();
     expect((await issue(body)).status).toBe(409);

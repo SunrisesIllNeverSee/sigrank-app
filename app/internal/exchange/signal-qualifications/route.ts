@@ -17,9 +17,14 @@ export async function POST(req: NextRequest) {
   const domain = req.headers.get("x-exchange-domain");
   const key = req.headers.get("x-exchange-company-key");
   if (!domain || !key) return NextResponse.json({ error: "Steward credentials required" }, { status: 401, headers });
+  let normalized: string;
   try {
-    const normalized = normalizeDomain(domain);
-    const rl = await checkDistributedRateLimit(["signal-qualification", requestIdentity(req)], { windowMs: 60_000, max: 30 }, true);
+    normalized = normalizeDomain(domain);
+  } catch {
+    return NextResponse.json({ error: "Invalid x-exchange-domain" }, { status: 400, headers });
+  }
+  try {
+    const rl = await checkDistributedRateLimit(["signal-qualification", normalized, requestIdentity(req)], { windowMs: 60_000, max: 30 }, true);
     const rateHeaders = { ...headers, ...distributedRateLimitHeaders(rl, "signal-qualification") };
     if (!rl.ok) return NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateHeaders });
     if (!await authenticateCompany(normalized, key)) return NextResponse.json({ error: "Not authorized" }, { status: 403, headers });

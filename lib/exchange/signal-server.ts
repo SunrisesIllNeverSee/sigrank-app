@@ -949,7 +949,18 @@ export async function issueQualification(input: {
     return { qualification_id: id, status: "qualified", expires_at: String(row.expires_at), idempotent_replay: true };
   };
   const existing = await getQualification(id);
-  if (existing) return existingResult(existing);
+  // A row for this exact attempt and verification that was never usable may be
+  // repaired by a retry: a failed lineage write, a crash before activation, or
+  // a valid unused credential whose signature no longer checks (signing key
+  // changed). Consumed, expired or Steward-revoked credentials are never reissued.
+  const repairable = (r: Record<string, unknown>) =>
+    r.attempt_id === attempt.id && r.verification_id === verification.id && r.subject_actor_id === attempt.actor_id && (
+      r.status === "review_required" ||
+      (r.status === "revoked" && r.revocation_reason === "lineage_write_failed") ||
+      (r.status === "qualified" && r.uses_remaining === 1 && typeof r.expires_at === "string" &&
+        Date.parse(r.expires_at) > Date.now() && typeof attempt.signal_revision_hash === "string" &&
+        !verifyQualificationSignature(r, verification, attempt.signal_revision_hash)));
+  if (existing && !repairable(existing)) return existingResult(existing);
   const now = Date.now();
   const signalExpiry = signal.timestamps.expires_at ? Date.parse(signal.timestamps.expires_at) : Infinity;
   const expires = Math.min(now + 24 * 60 * 60 * 1000, signalExpiry);
@@ -963,30 +974,46 @@ export async function issueQualification(input: {
     expires_at, maximum_uses: 1, uses_remaining: 1, issuer_domain: signal.publisher.steward,
   }, verification, attempt.signal_revision_hash);
 
-  // Deterministic primary key is the concurrency guard. On duplicate, inspect
-  // the winning record, not a new signature or renewed validity.
-  const { error: insertError } = await db.from("signal_qualifications").insert(row);
-  if (insertError) {
-    if (insertError.code === "23505") {
+  if (existing) {
+    // Repair in place, guarded on the state we read so a concurrent change wins.
+    const { data: repaired, error: repairError } = await db.from("signal_qualifications")
+      .update({ ...row, revocation_reason: null, revoked_at: null })
+      .eq("id", id).eq("status", String(existing.status)).select("id").maybeSingle();
+    if (repairError) throw repairError;
+    if (!repaired) {
       const winner = await getQualification(id);
       if (winner) return existingResult(winner);
+      throw new QualificationIssuanceError("Qualification changed during issuance; retry", 409);
     }
-    throw insertError;
+  } else {
+    // Deterministic primary key is the concurrency guard. On duplicate, inspect
+    // the winning record, not a new signature or renewed validity.
+    const { error: insertError } = await db.from("signal_qualifications").insert(row);
+    if (insertError) {
+      if (insertError.code === "23505") {
+        const winner = await getQualification(id);
+        if (winner) return existingResult(winner);
+      }
+      throw insertError;
+    }
   }
   const { error: lineageError } = await db.from("exchange_lineage").insert({
     signal_id: attempt.signal_id, signal_revision_hash: attempt.signal_revision_hash,
     attempt_id: attempt.id, verification_id: verification.id, qualification_id: id,
-    event_type: "signal_qualification_issued",
+    event_type: existing ? "signal_qualification_reissued" : "signal_qualification_issued",
     payload: { actor_id: attempt.actor_id, expires_at, issuer_domain: signal.publisher.steward },
   });
   if (lineageError) {
-    // Do not expose a credential without its lineage. Fail closed on a
-    // failed audit write. A revoked record cannot be automatically reissued.
-    await db.from("signal_qualifications").update({ status: "revoked", uses_remaining: 0, revocation_reason: "lineage_write_failed", revoked_at: new Date().toISOString() }).eq("id", id);
+    // Do not expose a credential without its lineage. Fail closed on a failed
+    // audit write; a retry of the same issuance repairs this record.
+    const { error: revokeError } = await db.from("signal_qualifications")
+      .update({ status: "revoked", uses_remaining: 0, revocation_reason: "lineage_write_failed", revoked_at: new Date().toISOString() })
+      .eq("id", id);
+    if (revokeError) console.error("[exchange] qualification left review_required after lineage failure", { qualification_id: id, code: revokeError.code });
     throw lineageError;
   }
   // The pending row is never usable, even if a concurrent request reads it
-  // before lineage is persisted. A crash leaves it fail-closed for review.
+  // before lineage is persisted. A crash leaves it review_required; a retry repairs it.
   const { data: activated, error: activationError } = await db.from("signal_qualifications")
     .update({ status: "qualified" }).eq("id", id).eq("status", "review_required").select("id").maybeSingle();
   if (activationError || !activated) throw activationError ?? new Error("Qualification activation failed");
