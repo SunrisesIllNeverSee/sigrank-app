@@ -32,7 +32,8 @@ export const RESUBMITTABLE_STATUSES = ["rejected", "inconclusive", "verifier_err
 
 export type PreviousAttemptCheck =
   | { ok: true; previousAttemptId: string }
-  | { ok: false; status: 400; outcome: "invalid_previous_attempt"; error: string };
+  | { ok: false; status: 400; outcome: "invalid_previous_attempt"; error: string }
+  | { ok: false; status: 503; outcome: "upstream_unavailable"; error: string };
 
 const PREVIOUS_ATTEMPT_ERROR = "previous_attempt_id must be one of your own attempts on this Signal";
 
@@ -56,7 +57,7 @@ export async function validatePreviousAttempt(input: {
     .select("id, signal_id, actor_id, status")
     .eq("id", id)
     .maybeSingle();
-  if (error) throw error;
+  if (error) return { ok: false, status: 503, outcome: "upstream_unavailable", error: "Could not check previous_attempt_id right now. Retry shortly." };
   if (!data || data.signal_id !== input.signalId || data.actor_id !== input.actorId) return bad(PREVIOUS_ATTEMPT_ERROR);
   if (!(RESUBMITTABLE_STATUSES as readonly string[]).includes(data.status)) {
     return bad(`previous_attempt_id names an attempt with status ${data.status}. Only an attempt whose verdict is not passing can be followed up.`);
@@ -202,7 +203,7 @@ export async function buildResubmissionBlock(input: {
   resultJson: unknown;
   guidance: unknown;
 }): Promise<ResubmissionBlock | null> {
-  if (input.status !== "failed" && input.status !== "inconclusive") return null;
+  if (input.status !== "failed" && input.status !== "inconclusive" && input.status !== "verifier_error") return null;
   try {
     const signalId = String(input.attempt.signal_id);
     const signal = (await getSignal(signalId, { publicOnly: true })) ?? (await getAttemptSignal(input.attempt));

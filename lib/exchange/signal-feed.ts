@@ -16,6 +16,8 @@ import { z } from "zod";
 import { CAPABILITY_PATTERN } from "@/lib/exchange-gateway/src/signal-schema";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 import { listSignals } from "./signal-server";
+import { requestIdentity } from "./server";
+import type { NextRequest } from "next/server";
 
 export const FEED_DEFAULT_LIMIT = 20;
 export const FEED_MAX_LIMIT = 50;
@@ -177,7 +179,7 @@ export async function feedResponse(
   base: string,
   format: "json" | "atom",
 ): Promise<Response> {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = requestIdentity(req as NextRequest);
   const rl = await checkDistributedRateLimit(["signal-feed", ip], { windowMs: 60_000, max: 60 }, false);
   if (!rl.ok) {
     return Response.json({ error: "Too many requests" }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfter) } });
