@@ -25,7 +25,8 @@ const MAX_OTHER_SIGNALS = 3;
 const MAX_PUBLIC_LIST = 20;
 
 export const CREDIT_NOTE =
-  "Verified contributions are credited publicly on the Signal page by attempt id. " +
+  "Verified contributions are credited publicly by attempt id on the Signal page and at " +
+  "GET /api/exchange/signals/{signal_id}/contributions. " +
   "Credit is not a payment, a Commitment or an acceptance of any proposal.";
 
 export interface CheckResult {

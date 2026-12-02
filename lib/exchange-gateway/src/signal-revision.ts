@@ -35,10 +35,8 @@ export function canonicalizeSignal(signal: ExchangeSignalInput & { signal_id: st
  */
 export function computeRevisionHash(signal: ExchangeSignalInput & { signal_id: string; revision: number }): string {
   // Exclude revision_hash and canonical_url from the hash input — they are
-  // derived from the content, not part of it. The same goes for the public
-  // verified_contributions record, which is attached to responses after
-  // publication and changes without a new revision.
-  const { revision_hash: _rh, canonical_url: _cu, verified_contributions: _vc, ...content } = signal as any;
+  // derived from the content, not part of it.
+  const { revision_hash: _rh, canonical_url: _cu, ...content } = signal as any;
   const canonical = canonicalizeSignal(content);
   return `sha256:${createHash("sha256").update(canonical).digest("hex")}`;
 }

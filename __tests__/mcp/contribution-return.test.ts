@@ -89,6 +89,7 @@ import { POST as register } from "@/app/api/exchange/agents/route";
 import { POST as verify } from "@/app/internal/exchange/signal-verifications/route";
 import { GET as readVerification } from "@/app/api/exchange/signals/[signal_id]/attempts/[attempt_id]/verification/route";
 import { GET as readSignal } from "@/app/api/exchange/signals/[signal_id]/route";
+import { GET as readContributions } from "@/app/api/exchange/signals/[signal_id]/contributions/route";
 import { POST as rpcPost } from "@/app/api/exchange/mcp/route";
 import { createSignal, publishSignal, createAttempt, submitAttempt } from "@/lib/exchange/signal-server";
 import { notifyAttemptVerdict, summarizeVerificationResult } from "@/lib/exchange/contribution-return";
@@ -246,14 +247,17 @@ describe("receipt and public credit",()=>{
     expect(mcp.receipt.next_actions.length).toBeGreaterThan(0);
 
     // Public detail: count and passed attempts only.
-    const pubRes = await readSignal(get("/x"),{params:Promise.resolve({signal_id:pub.signal_id})});
+    const pubRes = await readContributions(get("/x"),{params:Promise.resolve({signal_id:pub.signal_id})});
     const detail = await pubRes.json();
     expect(detail.verified_contributions.count).toBe(1);
     expect(detail.verified_contributions.attempts).toEqual([{attempt_id:a.attempt_id,verified_at:expect.any(String),revision:1}]);
     const serialized = JSON.stringify(detail.verified_contributions);
     expect(serialized).not.toContain(agent.actorId);
     expect(serialized).not.toContain("findings");
-    expect(computeRevisionHash(detail)).toBe(pub.revision_hash);
+    // The Signal detail itself is unchanged, so its revision hash still verifies.
+    const signalBody = await (await readSignal(get("/x"),{params:Promise.resolve({signal_id:pub.signal_id})})).json();
+    expect(signalBody.verified_contributions).toBeUndefined();
+    expect(computeRevisionHash(signalBody)).toBe(pub.revision_hash);
   });
 
   it("omits the proposal step when the outcome is not passed or follow-on is not allowed",async()=>{
@@ -270,7 +274,7 @@ describe("receipt and public credit",()=>{
       expect(body.receipt.next_actions.some((x:any)=>x.action==="create_proposal")).toBe(false);
     }
     // Failed attempts are not credited publicly.
-    const detail = await (await readSignal(get("/x"),{params:Promise.resolve({signal_id:failedSignal.signal_id})})).json();
+    const detail = await (await readContributions(get("/x"),{params:Promise.resolve({signal_id:failedSignal.signal_id})})).json();
     expect(detail.verified_contributions).toEqual({count:0,attempts:[]});
   });
 });
