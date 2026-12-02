@@ -66,7 +66,25 @@ export const memoryDb = (() => {
         predicates.push((r) => !list.includes(r[k]));
         return q;
       },
-      or: () => q,
+      // PostgREST `or` filter: comma-separated `column.op.value` terms (is.null, eq, gt, gte, lt, lte).
+      or: (expr: string) => {
+        const terms = expr.split(",").map((t) => {
+          const [col, op, ...rest] = t.split(".");
+          return { col, op, value: rest.join(".") };
+        });
+        predicates.push((r) => terms.some(({ col, op, value }) => {
+          const v = r[col];
+          if (op === "is") return value === "null" ? v === null || v === undefined : v === value;
+          if (v === null || v === undefined) return false;
+          if (op === "eq") return String(v) === value;
+          if (op === "gt") return v > value;
+          if (op === "gte") return v >= value;
+          if (op === "lt") return v < value;
+          if (op === "lte") return v <= value;
+          return false;
+        }));
+        return q;
+      },
       order: (key: string, o?: { ascending?: boolean }) => { order.push({ key, ascending: o?.ascending !== false }); return q; },
       limit: (v: number) => { max = v; return q; },
       range: (a: number, b: number) => { offset = a; max = b - a + 1; return q; },
