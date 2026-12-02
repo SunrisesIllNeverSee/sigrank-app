@@ -14,7 +14,7 @@ import { EditorialWorkspaceFrame } from "@/components/live/EditorialWorkspaceFra
 export const metadata: Metadata = withOG({
   title: "Privacy Policy",
   description:
-    "How SigRank collects, uses, and protects your data. Token counts only — never prompt content. Your sessions stay on your machine.",
+    "How SigRank collects, uses, and protects your data. From your sessions we take token counts only — never prompt content. The site also uses standard web analytics.",
   path: "/privacy",
 });
 
@@ -29,12 +29,13 @@ export default function PrivacyPage() {
           <div className="mod">
             <div className="mini-h"><span className="sq" />PRIVACY</div>
             <div className="ws-kv">
-              <div className="row"><span className="k">updated</span><span className="v">2026-11-20</span></div>
+              <div className="row"><span className="k">updated</span><span className="v">2026-12-02</span></div>
               <div className="row"><span className="k">collected</span><span className="v acc">token counts</span></div>
+              <div className="row"><span className="k">site</span><span className="v">web analytics</span></div>
               <div className="row"><span className="k">never</span><span className="v">prompts · code</span></div>
             </div>
             <p className="ws-note" style={{ marginTop: 8 }}>
-              Token counts only — your sessions stay on your machine.
+              From your sessions: token counts only. The website itself uses PostHog and Google Analytics.
             </p>
           </div>
         </>
@@ -47,7 +48,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="font-mono text-[11px] text-text-dim">
-          Last updated 2026-11-20
+          Last updated 2026-12-02
         </p>
       </header>
 
@@ -73,7 +74,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="text-text-primary">Account identity</span> —
-              when you sign in with GitHub, X, or an email magic link, we
+              when you sign in with GitHub, X, LinkedIn, or an email magic link, we
               receive an identifier and email from that provider to create
               your account.
             </li>
@@ -127,9 +128,11 @@ export default function PrivacyPage() {
           </p>
           <p>
             To limit spam, the reporting service uses the incoming request IP
-            address in a short-lived rate-limit counter, held in memory or
-            Upstash Redis. Redis counters expire approximately one hour after
-            their last update. The IP address is not attached to the bug report.
+            address in a rate-limit counter. The counter is held in Upstash
+            Redis, in our Supabase database if Redis is unavailable, or in
+            memory. Redis counters are set to expire about an hour after their
+            last update; the Supabase counter function deletes rows older than
+            two days. The IP address is not attached to the bug report.
             Our hosting and email providers also process the request and
             delivery information needed to operate their services.
           </p>
@@ -167,7 +170,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             <span className="text-text-primary">Always private:</span> your
-            sign-in email and any payment identifiers. These are never shown
+            sign-in email and any payment identifiers. These are not shown
             on your profile, the board, or the public API.
           </p>
         </section>
@@ -190,20 +193,76 @@ export default function PrivacyPage() {
             Service providers
           </h2>
           <p>
-            We use Supabase (authentication, database, and avatar storage),
-            Vercel (hosting), Resend (support email delivery), Plugins Radar
-            (Analyst connector usage analytics, when enabled), your chosen
-            sign-in provider (GitHub, X, or email), and — only if you choose
-            to support the build — Stripe for payments. Stripe handles card
-            data directly; we never see or store it.
+            We use the following service providers to run SigRank. Each
+            receives only the data needed for the purpose listed.
           </p>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            <li>
+              <span className="text-text-primary">Supabase</span> — sign-in (including the email magic link), the database that holds your account, profile, token telemetry and scores, and avatar image storage. It also holds request counters used for rate limiting as a fallback to Upstash, and an MCP call log that includes a keyed hash of the caller&rsquo;s IP address (a pseudonymous identifier).
+            </li>
+            <li>
+              <span className="text-text-primary">Vercel</span> — hosting. Vercel Web Analytics and Speed Insights receive page views and page-performance measurements, and a few click events on our Vercel integration pages.
+            </li>
+            <li>
+              <span className="text-text-primary">PostHog</span> — product analytics. In your browser it receives page views with the full page URL (including any query string) and UTM campaign parameters, page-leave events, web vitals (turned on by a setting in our PostHog project), unhandled error reports, named interaction events (such as opening a board or sharing a profile), and the automatic click and interaction capture that posthog-js provides by default, which our code does not turn off. It stores an identifier in local storage and a cookie. Browser events go through our own <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">/ingest</code> path. When you are signed in, we identify your browser to PostHog by your codename, which links earlier events from that browser to your codename; signing out resets the browser identifier if it was identified. Session replay, if turned on in our PostHog project, uses the masking configured in our code: all input values are masked and text on every element is masked, and the token paste field carries PostHog&rsquo;s <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">ph-no-capture</code> class. Whether replay records anything depends on our project settings. Our servers also send PostHog events keyed to your codename (for example when a device enrolls, a snapshot is submitted or an account is deleted), automated-crawler visit events keyed to the crawler name, and pseudonymous Analyst connector usage events keyed to a hash of the connector session ID, sent without a person profile.
+            </li>
+            <li>
+              <span className="text-text-primary">Google Analytics</span> — web analytics through Google Analytics 4 (gtag.js), loaded on every page with a standard configuration. We set no consent mode and send no custom events. It receives page views and visit information as described in Google&rsquo;s documentation.
+            </li>
+            <li>
+              <span className="text-text-primary">Plugins Radar</span> — Analyst connector usage analytics, when enabled, as described above.
+            </li>
+            <li>
+              <span className="text-text-primary">Resend</span> — email delivery for the contact form (your name, email address and message), account-removal requests, plugin beta reports, and internal alerts about flagged or rejected submissions (codename, platform, board window and reason).
+            </li>
+            <li>
+              <span className="text-text-primary">Upstash</span> — Redis counters for rate limiting, set to expire after the rate-limit window (about an hour for beta reports). They can be keyed to a request IP address.
+            </li>
+            <li>
+              <span className="text-text-primary">Cloudflare Workers</span> — searches sent to our search endpoint are forwarded to our own search worker running on Cloudflare.
+            </li>
+            <li>
+              <span className="text-text-primary">AgentMail</span> — when enabled, notification email for Contribution Exchange agents (submission receipts, verification results, proposal status). The inbox is keyed to a 16-character prefix of a hash of the agent key, not the key itself. This is a persistent pseudonymous identifier.
+            </li>
+            <li>
+              <span className="text-text-primary">Stripe</span> — payments, only if you choose to support the build, plus the billing portal and subscription management. Stripe handles card data directly; we never see or store it.
+            </li>
+            <li>
+              <span className="text-text-primary">GitHub, X, LinkedIn</span> — sign-in providers you may choose. We receive an identifier and email from the one you use to create your account.
+            </li>
+          </ul>
         </section>
 
         <section className="flex flex-col gap-1.5">
           <h2 className="font-semibold text-text-primary">Cookies</h2>
           <p>
-            We use a single authentication cookie to keep you signed in. We do
-            not use advertising or third-party tracking cookies.
+            We use these cookies and browser storage:
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            <li>
+              <span className="text-text-primary">Authentication cookie</span>{" "}
+              — keeps you signed in (set by Supabase; named <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">sb-…-auth-token</code>).
+            </li>
+            <li>
+              <span className="text-text-primary">Vercel integration cookie</span>{" "}
+              — <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">vercel_integration_id</code>,
+              set only if you install the Vercel integration; stores the
+              installation ID for one hour.
+            </li>
+            <li>
+              <span className="text-text-primary">PostHog</span> — an
+              analytics identifier stored in local storage and in a
+              cookie (<code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">ph_…_posthog</code>, the SDK default name), plus a local-storage flag noting that this browser was identified by codename.
+            </li>
+            <li>
+              <span className="text-text-primary">Google Analytics</span> —
+              analytics cookies set by gtag.js (such as <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">_ga</code>).
+            </li>
+          </ul>
+          <p>
+            We also keep your theme choice and some display preferences in local
+            storage. Our code sets no advertising cookies. You can block or clear
+            analytics cookies in your browser settings; the site works without them.
           </p>
         </section>
 
@@ -212,17 +271,17 @@ export default function PrivacyPage() {
             Data retention &amp; deletion
           </h2>
           <p>
-            Your token telemetry snapshots are retained as long as your
-            account is active — they are the historical record that powers
+            Your token telemetry snapshots are kept until you delete them
+            or delete your account. They are the historical record that powers
             your rank trajectory and cascade analysis.
           </p>
           <p>
-            Support and beta reports are kept while the issue is open and for
-            up to 90 days after it closes. We then delete the retained report
-            and personal contact details from our support records, including
-            our support mailbox. We may keep an anonymized technical summary
-            to improve the service. You can request earlier deletion by
-            emailing hello@signalaf.com; a SignalAF account is not required.
+            Support and beta reports are delivered by email to our support
+            mailbox and are handled there, outside the SigRank database. You
+            can ask us to delete a report or your contact details by emailing
+            hello@signalaf.com; a SignalAF account is not required. We have no
+            automatic deletion schedule for these emails, so they are kept until
+            you ask us to delete them.
           </p>
           <p>
             From{" "}
@@ -236,17 +295,24 @@ export default function PrivacyPage() {
           </p>
           <ul className="flex list-disc flex-col gap-1 pl-5">
             <li>
-              <span className="text-text-primary">Delete my data</span> — erase
-              all snapshots, scored metrics, ranks, devices, and enrollment codes.
-              Your account, profile, and billing stay intact. This also pauses
-              future data collection.
+              <span className="text-text-primary">Delete my data</span> — deletes
+              your snapshots, scored metrics, rank history, reports, badges,
+              audit records, devices, and enrollment codes. Your account,
+              profile, and billing stay intact. This also pauses future data
+              collection. It does not remove data already held by providers:
+              events sent to PostHog or Google Analytics, short-lived Upstash
+              rate-limit counters, or messages in an AgentMail inbox.
             </li>
             <li>
               <span className="text-text-primary">Delete my account</span> —
-              fully sever your identity. Runs Delete my data first, then
-              anonymizes your board row (kept as aggregate data), removes your
-              name, email, and device keys, and cancels any active billing. This
-              is permanent and cannot be undone.
+              runs Delete my data first, then
+              renames your board row to a retired codename (the row is kept),
+              clears your display name and claim contact, removes your sign-in
+              (including your email) from our authentication system, and cancels any
+              active subscription. Stripe keeps its customer record for tax and
+              refund purposes, and events already sent to PostHog or kept in
+              provider logs are not deleted by this action. This is permanent and
+              cannot be undone.
             </li>
           </ul>
         </section>
@@ -288,7 +354,7 @@ export default function PrivacyPage() {
           <p>
             You can also delete your historical telemetry and revoke all connected
             devices from Settings while keeping your account. Account deletion
-            permanently severs your identity and anonymizes your board row.
+            also retires your codename and removes your sign-in.
           </p>
         </section>
 
