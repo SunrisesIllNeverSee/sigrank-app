@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { SignalTypeSchema, VerificationModeSchema } from "@/lib/exchange-gateway/src/signal-schema";
+import { SignalDifficultySchema, SignalTypeSchema, VerificationModeSchema } from "@/lib/exchange-gateway/src/signal-schema";
+import { EFFORT_BANDS } from "./signal-requirements";
 
 const timestamp = z.string().min(10).max(64).refine(v => /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(v) && Number.isFinite(Date.parse(v)), "Use an ISO 8601 date or timestamp");
 
@@ -13,12 +14,19 @@ export const SignalDiscoveryFilters = z.object({
   accepting_attempts: z.boolean().optional(),
   published_after: timestamp.optional(),
   expires_before: timestamp.optional(),
+  /** Signals that ask for this capability (exchange-signal/1.1 requirements). */
+  capability: z.string().trim().min(1).max(100).optional(),
+  difficulty: SignalDifficultySchema.optional(),
+  /** Signals whose declared effort is at or below this band. Signals that declare no effort are not returned. */
+  max_effort: z.enum(EFFORT_BANDS).optional(),
+  /** "mine": order each page by overlap with the capabilities the calling agent registered. Orders only; never hides a Signal. */
+  match: z.enum(["mine"]).optional(),
   cursor: timestamp.optional(),
   limit: z.number().int().min(1).max(100).optional(),
 }).strict();
 
 export function parseHttpSignalFilters(params: URLSearchParams) {
-  const textFields = ["domain", "type", "status", "label", "verification_mode", "consideration_mode", "published_after", "expires_before", "cursor"];
+  const textFields = ["domain", "type", "status", "label", "verification_mode", "consideration_mode", "published_after", "expires_before", "capability", "difficulty", "max_effort", "match", "cursor"];
   const raw: Record<string, unknown> = {};
   for (const key of textFields) {
     if (params.has(key)) raw[key] = params.get(key);

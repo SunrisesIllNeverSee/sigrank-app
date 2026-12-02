@@ -3,6 +3,8 @@ import { listSignals } from "@/lib/exchange/signal-server";
 import { parseHttpSignalFilters, signalDiscoveryNextActions } from "@/lib/exchange/signal-discovery";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
+import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
+import { applyMatchMine } from "@/lib/exchange/signal-matching";
 
 /**
  * GET /api/exchange/signals — public discovery collection (§10.1).
@@ -33,8 +35,18 @@ export async function GET(req: NextRequest) {
   }
   const filters = parsedFilters.data;
 
+  // match=mine reorders the page by the capabilities the caller's agent key
+  // registered. It never removes a Signal, and the response is not shared-cached.
+  let actorKey: string | null = null;
+  if (filters.match === "mine") {
+    const actor = await resolveValidatedActor(req, ip);
+    if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-discovery") });
+    actorKey = actor.actorKey;
+  }
+
   try {
     const result = await listSignals(filters);
+    const ordered = filters.match === "mine" ? await applyMatchMine(result.signals, actorKey) : null;
     await logEncounter({
       targetDomain: "",
       endpoint: "/api/exchange/signals",
@@ -45,13 +57,14 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       {
-        signals: result.signals,
+        signals: ordered ? ordered.signals : result.signals,
         next_cursor: result.next_cursor,
+        ...(ordered ? { match: ordered.match } : {}),
         ...(result.signals.length === 0 ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
       },
       {
         headers: {
-          "Cache-Control": "public, max-age=60",
+          "Cache-Control": ordered ? "private, no-store" : "public, max-age=60",
           ...distributedRateLimitHeaders(rl, "signal-discovery"),
         },
       },
@@ -124,11 +137,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const { declaresStarter, stewardConfirmsRequest, STARTER_LABEL_ERROR } = await import("@/lib/exchange/starter-label");
+  const stewardConfirmed = await stewardConfirmsRequest(req, domain);
+  if (declaresStarter(parsed.data) && !stewardConfirmed) {
+    return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
+  }
+
   const { createSignal } = await import("@/lib/exchange/signal-server");
   try {
     const result = await createSignal({
       publisherDomain: domain,
       stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",
+      stewardConfirmed,
       signal: parsed.data,
       keyId: `${domain}#exchange-${new Date().getFullYear()}`,
     });

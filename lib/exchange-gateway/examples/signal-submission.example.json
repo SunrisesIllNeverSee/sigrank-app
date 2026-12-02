@@ -1,0 +1,5 @@
+{
+  "example": true,
+  "media_type": "application/json",
+  "body": "{\"broken_links\": [{\"url\": \"https://example.org/old-page\", \"status\": 404}], \"checked_at\": \"2026-12-02T12:00:00Z\"}"
+}
