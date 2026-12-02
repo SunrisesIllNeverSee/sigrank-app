@@ -19,6 +19,7 @@ import { instrument, getRequestHeaders, type MCPAnalyticsOptions } from "@postho
 import type { PostHog } from "posthog-node";
 
 import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
+import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
 export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 
 function text(value: unknown): string {
@@ -34,6 +35,15 @@ export function sessionDistinctId(sessionId: unknown): string | null {
   if (typeof sessionId !== "string" || !sessionId.trim()) return null;
   return `mcp-session:${createHash("sha256").update(sessionId.trim()).digest("hex").slice(0, 32)}`;
 }
+
+const UNSAFE_MCP_PROPS = new Set([
+  "$mcp_parameters",
+  "$mcp_response",
+  "$mcp_error_message",
+  "$mcp_intent",
+  "$mcp_intent_source",
+  "$mcp_missing_capability",
+]);
 
 export type KnownTools = readonly string[] | ((name: string) => boolean);
 
@@ -74,6 +84,31 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
         props.is_probe = isProbeCall(clientName, userAgent, toolName);
         props.sigrank_traffic = props.is_probe ? "probe" : "client";
         props.mcp_tool_known = toolName && isKnownTool ? isKnownTool(toolName) : null;
+      }
+      // Bounded attribution fields (same names as exchange_mcp_calls.metadata).
+      // $mcp_client_name/version are the SDK's clientInfo from initialize.
+      Object.assign(props, attributeClient({
+        clientInfo: { name: clientName, version: text(props.$mcp_client_version) },
+        userAgent,
+        protocolVersion: props.$mcp_protocol_version,
+        isProbe: props.sigrank_traffic === "probe",
+        result: props.$mcp_is_error === true ? "error" : "success",
+      }));
+      // Never keep the raw User-Agent: ua_family above replaces it.
+      delete props.$mcp_client_user_agent;
+      // No tool arguments or results in telemetry: @posthog/mcp attaches the request
+      // parameters and the response, plus error text that can echo arguments and free-text
+      // agent-written fields. Counts, tool names, durations and error types stay.
+      for (const k of Object.keys(props)) {
+        if (UNSAFE_MCP_PROPS.has(k) || k.startsWith("$mcp_feedback")) delete props[k];
+      }
+      // clientInfo name/version are client-supplied: keep only bounded copies (<= 64 chars, restricted charset).
+      for (const k of ["$mcp_client_name", "$mcp_client_version"] as const) {
+        if (k in props) {
+          const bounded = boundClientField(props[k]);
+          if (bounded) props[k] = bounded;
+          else delete props[k];
+        }
       }
       return event;
     },

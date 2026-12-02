@@ -36,6 +36,7 @@ import {
   type RpcRequest,
 } from "@/lib/mcp/protocol";
 import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { recordMcpRejection } from "@/lib/mcp/rejection-telemetry";
 import { trustedClientIp } from "@/lib/mcp/untrusted";
 import { createSigrankServer } from "@/lib/mcp/server";
 // Compatibility bridge: legacy Exchange tool calls through /api/mcp are
@@ -72,6 +73,7 @@ const mcpHandler = createMcpHandler(({ requestInfo }) => {
 export async function POST(req: NextRequest) {
   // 1. Origin validation
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const limited = await mcpRateLimitResponse(req, "main");
@@ -95,24 +97,12 @@ export async function POST(req: NextRequest) {
     rawBody = await req.text();
     message = JSON.parse(rawBody) as RpcRequest;
   } catch {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "parse_error" });
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
   if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    await recordMcpCall({
-      ...requestTelemetry,
-      request_id: requestId,
-      server_id: "sigrank",
-      transport: "remote_mcp",
-      operation: "invalid_request",
-      result: "invalid_request",
-      error_code: "invalid_request",
-      duration_ms: Date.now() - startTime,
-      ip_hash: ipHash,
-      client_name: clientName,
-      client_version: clientVersion,
-      host,
-    });
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "invalid_request", clientName });
     return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
@@ -128,6 +118,7 @@ export async function POST(req: NextRequest) {
       transport: "remote_mcp",
       operation: "initialize",
       protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
+      client_info: message.params?.clientInfo,
       result: "success",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
@@ -306,6 +297,25 @@ export async function POST(req: NextRequest) {
   });
 
   const response = await mcpHandler.fetch(sdkRequest);
+  if (method === "server/discover" && response.status < 400) {
+    // Stateless 2026-07-28 discovery, recorded as its own operation so the
+    // legacy initialize / tools_list series keep their historical meaning.
+    // Judged on HTTP status only: the body may be a stream and is not read here.
+    await recordMcpCall({
+      ...requestTelemetry,
+      request_id: requestId,
+      server_id: "sigrank",
+      transport: "remote_mcp",
+      operation: "server_discover",
+      auth_tier: "anonymous",
+      result: "success",
+      duration_ms: Date.now() - startTime,
+      ip_hash: ipHash,
+      client_name: clientName,
+      client_version: clientVersion,
+      host,
+    });
+  }
   try {
     return response;
   } finally {
@@ -317,6 +327,7 @@ export async function POST(req: NextRequest) {
 // GET is used for SSE streams in legacy (2025-era) protocol mode
 export async function GET(req: NextRequest) {
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const response = await mcpHandler.fetch(req as unknown as Request);
@@ -331,6 +342,7 @@ export async function GET(req: NextRequest) {
 // DELETE is used for session cleanup in legacy (2025-era) protocol mode
 export async function DELETE(req: NextRequest) {
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const response = await mcpHandler.fetch(new Request(req.url, { method: "DELETE", headers: req.headers }));

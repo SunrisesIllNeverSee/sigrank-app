@@ -42,7 +42,11 @@ describe("batch cap", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe(-32600);
-    expect(h.record.mock.calls.map((c) => c[0])).toEqual([expect.objectContaining({ result: "invalid_request", error_code: "batch_too_large" })]);
+    // A pre-handler rejection, through the dedicated rejection path (never a call row).
+    expect(h.record.mock.calls.map((c) => c[0])).toEqual([expect.objectContaining({
+      operation: "invalid_request", result: "invalid_request", error_code: "batch_too_large",
+      metadata: expect.objectContaining({ rejection: true, http_status: 400, route: "/api/exchange/mcp" }),
+    })]);
   });
   it("a 10-element batch is still served on 2025-03-26", async () => {
     const res = await POST(call(batchOf(10)));
@@ -62,7 +66,10 @@ describe("per-IP route rate limit", () => {
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("30");
     expect((await res.json()).error.code).toBe(-32029);
-    expect(h.record).not.toHaveBeenCalled();
+    // With rejection telemetry, a 429 writes exactly one bounded
+    // rejection row (never a call row); the body is still never processed.
+    expect(h.record).toHaveBeenCalledTimes(1);
+    expect(h.record.mock.calls[0][0]).toMatchObject({ result: "rate_limited", error_code: "rate_limited", metadata: { rejection: true } });
   });
   it("a batch that exhausts the budget part-way is answered 429", async () => {
     h.limit
