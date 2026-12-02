@@ -9,7 +9,9 @@ import "server-only";
 
 import { getExchangeAdmin, normalizeDomain, safeEqual } from "./server";
 import { computeRevisionHash, generateSignalId, generateAttemptId, generateVerificationId, generateQualificationId } from "@/lib/exchange-gateway/src/signal-revision";
-import { type ExchangeSignalInput } from "@/lib/exchange-gateway/src/signal-schema";
+import { type ExchangeSignalInput, signalRequirements } from "@/lib/exchange-gateway/src/signal-schema";
+import { effortBandsUpTo, normalizeCapability, requirementMirror, type EffortBand } from "./signal-requirements";
+import { assertStarterAuthority } from "./starter-label";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
 import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
 
@@ -32,6 +34,24 @@ export function isValidTransition(from: SignalStatus, to: SignalStatus): boolean
   return VALID_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
+// ─── Requirement mirrors ─────────────────────────────────────────────────────
+
+/**
+ * Filter columns derived from a 1.1 Signal's `requirements`. A 1.0 document
+ * writes nothing, so publishing keeps working on a database that has not yet
+ * been given the columns; the exception is a row that already carries mirror
+ * values from an earlier revision, which are cleared.
+ */
+function requirementColumns(signal: ExchangeSignalInput, existing: Record<string, unknown>): Record<string, unknown> {
+  if (signal.schema_version === "exchange-signal/1.1") return requirementMirror(signalRequirements(signal));
+  const stale = existing.difficulty != null || existing.capabilities != null || existing.effort_band != null;
+  return stale ? { difficulty: null, capabilities: null, effort_band: null } : {};
+}
+
+function starterPayload(signal: ExchangeSignalInput): { starter_confirmed_by_steward: true } | undefined {
+  return signalRequirements(signal)?.difficulty === "starter" ? { starter_confirmed_by_steward: true } : undefined;
+}
+
 // ─── Create a new signal (draft) ─────────────────────────────────────────────
 
 export async function createSignal(input: {
@@ -39,7 +59,10 @@ export async function createSignal(input: {
   stewardDomain: string;
   signal: ExchangeSignalInput;
   keyId: string;
+  /** True when the request carries the Steward's authority (see starter-label.ts). */
+  stewardConfirmed?: boolean;
 }): Promise<{ signal_id: string; revision: number; status: SignalStatus }> {
+  assertStarterAuthority(input.signal, input.stewardConfirmed);
   const db = admin();
   const signalId = input.signal.signal_id ?? generateSignalId();
   const normalizedDomain = normalizeDomain(input.publisherDomain);
@@ -75,7 +98,9 @@ export async function publishSignal(input: {
   stewardDomain: string;
   keyId: string;
   signature?: string;
+  stewardConfirmed?: boolean;
 }): Promise<{ signal_id: string; revision: number; revision_hash: string; canonical_url: string }> {
+  assertStarterAuthority(input.signal, input.stewardConfirmed);
   const db = admin();
   const normalizedDomain = normalizeDomain(input.publisherDomain);
 
@@ -150,6 +175,7 @@ export async function publishSignal(input: {
     accepts_attempts_until: input.signal.timestamps.accepts_attempts_until ?? null,
     verification_mode: input.signal.verification.mode,
     consideration_mode: input.signal.consideration.mode,
+    ...requirementColumns(input.signal, existing),
   }).eq("id", input.signalId);
   if (updateError) throw updateError;
 
@@ -158,7 +184,7 @@ export async function publishSignal(input: {
     signal_id: input.signalId,
     signal_revision_hash: revisionHash,
     event_type: "signal_published",
-    payload: { revision, publisher: normalizedDomain },
+    payload: { revision, publisher: normalizedDomain, ...(input.stewardConfirmed && starterPayload(input.signal)) },
   });
 
   await recordSignalLifecycle("signal_published", {
@@ -188,7 +214,9 @@ export async function createRevision(input: {
   stewardDomain: string;
   keyId: string;
   signature?: string;
+  stewardConfirmed?: boolean;
 }): Promise<{ signal_id: string; revision: number; revision_hash: string; canonical_url: string }> {
+  assertStarterAuthority(input.signal, input.stewardConfirmed);
   const db = admin();
   const normalizedDomain = normalizeDomain(input.publisherDomain);
 
@@ -283,6 +311,7 @@ export async function createRevision(input: {
     accepts_attempts_until: input.signal.timestamps.accepts_attempts_until ?? null,
     verification_mode: input.signal.verification.mode,
     consideration_mode: input.signal.consideration.mode,
+    ...requirementColumns(input.signal, existing),
   }).eq("id", input.signalId);
   if (updateError) throw updateError;
 
@@ -291,7 +320,7 @@ export async function createRevision(input: {
     signal_id: input.signalId,
     signal_revision_hash: revisionHash,
     event_type: "signal_revision_created",
-    payload: { revision, from_revision: existing.current_revision, publisher: normalizedDomain },
+    payload: { revision, from_revision: existing.current_revision, publisher: normalizedDomain, ...(input.stewardConfirmed && starterPayload(input.signal)) },
   });
 
   return { signal_id: input.signalId, revision, revision_hash: revisionHash, canonical_url: canonicalUrl };
@@ -419,6 +448,11 @@ export interface SignalListFilters {
   accepting_attempts?: boolean;
   published_after?: string;
   expires_before?: string;
+  /** Signals that list this capability in their requirements (case-insensitive). */
+  capability?: string;
+  difficulty?: "starter" | "standard" | "advanced";
+  /** Signals whose declared effort is at or below this band. Signals that declare none are not returned. */
+  max_effort?: EffortBand;
   cursor?: string;
   limit?: number;
 }
@@ -448,6 +482,9 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   // from revision 1's published_at), NOT by created_at (draft creation).
   // A signal drafted Monday and published Tuesday must be returned by
   // published_after=Tuesday.
+  if (filters.capability) query = query.contains("capabilities", [normalizeCapability(filters.capability)]);
+  if (filters.difficulty) query = query.eq("difficulty", filters.difficulty);
+  if (filters.max_effort) query = query.in("effort_band", effortBandsUpTo(filters.max_effort));
   if (filters.published_after) query = query.gte("published_at", filters.published_after);
   // expires_before filters by the signal's expiration date (mirrored from
   // the current revision), NOT by created_at. This returns signals that
@@ -858,6 +895,9 @@ export async function recordVerification(input: {
     issuer_signature: input.issuerSignature,
     started_at: input.startedAt,
     completed_at: input.completedAt,
+    // The Steward's classification, when it gave one. Omitted otherwise so the
+    // insert is unchanged for unclassified runs.
+    ...(input.trafficClass ? { traffic_class: input.trafficClass } : {}),
   });
   if (error) throw error;
 
