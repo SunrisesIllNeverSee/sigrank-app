@@ -49,4 +49,3 @@ export function verifyQualificationSignature(row: Record<string, unknown>, verif
     return verify(null, payload(row, verification, revisionHash), identity.publicKey, Buffer.from(row.issuer_signature.slice(8), "base64url"));
   } catch { return false; }
 }
-

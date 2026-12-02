@@ -33,4 +33,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Qualification issuance failed" }, { status: 500, headers });
   }
 }
-
