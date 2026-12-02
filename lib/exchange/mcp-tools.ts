@@ -42,6 +42,7 @@ import {
   getSignal,
   getAttempt,
   getAttemptSignal,
+  getAttemptQualification,
   qualificationMatchesAttempt,
   getVerification,
   isAcceptingAttempts,
@@ -1079,6 +1080,7 @@ export async function handleGetAttempt(
     attempt,
     verification: verification ?? null,
     ...(verification ? { receipt: await buildVerificationReceipt(attempt, verification) } : {}),
+    qualification: await getAttemptQualification(attempt, verification),
     authoritative_exchange_state_advanced: false,
     note: "Attempt visibility is enforced. An attempt status is not an exchange state.",
   };

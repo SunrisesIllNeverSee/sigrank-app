@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVerification, getAttempt } from "@/lib/exchange/signal-server";
+import { getVerification, getAttempt, getAttemptQualification } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
 import { buildVerificationReceipt } from "@/lib/exchange/contribution-return";
 import { ATTEMPT_AUTH_REQUIRED, resolveValidatedActor } from "@/lib/exchange/mcp-tools";
@@ -49,6 +49,7 @@ export async function GET(
     {
       ...verification,
       receipt: await buildVerificationReceipt(attempt, verification),
+      qualification: await getAttemptQualification(attempt, verification),
       authoritative_for_signal: true,
       authoritative_for_exchange_state: false,
     },
