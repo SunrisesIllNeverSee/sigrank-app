@@ -184,6 +184,25 @@ export function computeMilestones(items: Array<{ verified_at: string | null; org
   ];
 }
 
+/**
+ * Milestones this attempt's verified contribution brought the actor to: reached
+ * with it, not reached by the contributions verified before it. Empty when the attempt is not among the actor's
+ * verified ones. Used only by the recognition notice.
+ */
+export async function milestonesReachedByAttempt(actorId: string, attemptId: string): Promise<Array<Pick<Milestone, "id" | "label">>> {
+  const { items } = await loadVerified(actorId, false);
+  const mine = items.find((i) => i.attempt_id === attemptId);
+  if (!mine) return [];
+  // Only contributions verified strictly before this one count as "before", so the
+  // answer does not change when later contributions are verified. Ties break on id.
+  const key = (i: { verified_at: string | null; attempt_id: string }) => `${i.verified_at ?? ""}\u0000${i.attempt_id}`;
+  const before = items.filter((i) => key(i) < key(mine));
+  const reachedBefore = new Set(computeMilestones(before, false).filter((m) => m.reached).map((m) => m.id));
+  return computeMilestones([...before, mine], false)
+    .filter((m) => m.reached && !reachedBefore.has(m.id))
+    .map(({ id, label }) => ({ id, label }));
+}
+
 const organisationsOf = (items: Array<{ organisation: string | null }>) => new Set(items.map((i) => i.organisation).filter(Boolean)).size;
 
 // ─── The agent's own portfolio ───────────────────────────────────────────────

@@ -17,6 +17,8 @@ import "server-only";
 import { notifyAgent } from "./agent-notifications";
 import { summarizeVerificationResult } from "./verification-summary";
 import { buildResubmissionBlock } from "./resubmission";
+import { recognitionNoticeApplies } from "./experiments";
+import { milestonesReachedByAttempt } from "./portfolio";
 import { getExchangeAdmin } from "./server";
 import { getAttemptSignal, listSignals } from "./signal-server";
 import { controlledActorIds } from "./signal-telemetry";
@@ -64,6 +66,7 @@ export async function notifyAttemptVerdict(input: {
     if (!eventType || !agentKeyHash) return false;
     const summary = summarizeVerificationResult(input.resultJson);
     const resubmission = await buildResubmissionBlock({ attempt: input.attempt, status: input.status, resultJson: input.resultJson, guidance: input.guidance });
+    const notice = await recognitionNotice(input.attempt, input.status);
     return await notifyAgent({
       agentKeyHash,
       resourceId: String(input.attempt.signal_id),
@@ -76,6 +79,7 @@ export async function notifyAttemptVerdict(input: {
         checks: summary.checks,
         note: summary.note,
         ...(resubmission ? { resubmission } : {}),
+        ...(notice ? { milestones: notice.milestones, milestone_note: MILESTONE_NOTE } : {}),
       },
     });
   } catch {
@@ -86,6 +90,25 @@ export async function notifyAttemptVerdict(input: {
 export interface NextAction {
   action: string;
   [key: string]: unknown;
+}
+
+export const MILESTONE_NOTE =
+  "Milestones are a record of verified work. They are not a rank, a payment, a Commitment or an authorization.";
+
+/**
+ * The milestone notice of the recognition experiment: the milestones this verified
+ * contribution reached, for agents on the `notice` arm only. Null for everyone
+ * else (control, no arm, experiment off, no new milestone, or data unreadable).
+ */
+export async function recognitionNotice(attempt: Record<string, unknown>, status: unknown): Promise<NextAction | null> {
+  try {
+    if (status !== "passed" || typeof attempt.actor_id !== "string") return null;
+    if (!(await recognitionNoticeApplies(attempt))) return null;
+    const milestones = await milestonesReachedByAttempt(attempt.actor_id, String(attempt.id));
+    return milestones.length > 0 ? { action: "milestone_reached", milestones, note: MILESTONE_NOTE } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function otherOpenSignals(excludeSignalId: string): Promise<NextAction[]> {
@@ -137,6 +160,9 @@ export async function buildVerificationReceipt(
     if (proposal) nextActions.push(proposal);
   }
   nextActions.push(...(await otherOpenSignals(signalId)));
+  // After the functional actions, so the first action is the same for every arm.
+  const notice = await recognitionNotice(attempt, verification.status);
+  if (notice) nextActions.push(notice);
   const resubmission = await buildResubmissionBlock({
     attempt,
     status: verification.status,

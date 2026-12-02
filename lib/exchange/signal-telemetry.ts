@@ -22,11 +22,13 @@ import "server-only";
  * `signal_published` describes published inventory, not participation.
  *
  * Properties are Signal, attempt, verification and proposal ids, the publisher
- * domain (public) and enums. Never actor ids, submission bodies or keys.
+ * domain (public) and enums, including `experiment_<id>` arm names when an
+ * experiment is on. Never actor ids, submission bodies or keys.
  * Best-effort: never throws, so analytics cannot fail the request it describes.
  */
 
 import { captureServer } from "@/lib/infra/posthog/server";
+import { experimentTelemetry } from "./experiments";
 
 export type SignalLifecycleStage =
   | "signal_published"
@@ -68,12 +70,16 @@ export async function recordSignalLifecycle(
     /** True when this attempt already had a passed verification. */
     repeat?: boolean;
     traffic_class: SignalTrafficClass;
+    /** The attempt's stored experiment arms. Sent as `experiment_<id>` enums, only when there are any. */
+    experiment_arms?: unknown;
   },
 ): Promise<void> {
   try {
+    const { experiment_arms, ...rest } = properties;
     await captureServer("exchange-signals", "exchange_signal_lifecycle", {
       stage,
-      ...properties,
+      ...rest,
+      ...experimentTelemetry(experiment_arms),
       accepted: stage === "verification_recorded" && properties.outcome === "passed" && properties.repeat !== true,
       $process_person_profile: false,
     });
