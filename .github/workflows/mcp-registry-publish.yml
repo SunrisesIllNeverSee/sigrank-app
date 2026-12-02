@@ -115,12 +115,20 @@ jobs:
       - name: Publish
         run: |
           for f in mcp-registry/*.server.json; do
-            name=$(jq -r .name "$f"); version=$(jq -r .version "$f")
-            if curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=${name#*/}" \
-                | jq -e --arg n "$name" --arg v "$version" '.servers[]? | select(.server.name==$n and .server.version==$v)' >/dev/null; then
-              echo "Skipping $f: $name@$version is already published"
-              continue
-            fi
+            name=$(jq -er .name "$f") || { echo "::error::$f has no name"; exit 1; }
+            version=$(jq -er .version "$f") || { echo "::error::$f has no version"; exit 1; }
+            # Ask the registry for this exact version: 200 = already published, 404 = new.
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-all-errors \
+              "https://registry.modelcontextprotocol.io/v0/servers/${name//\//%2F}/versions/${version}") || code=000
+            case "$code" in
+              200)
+                echo "::warning::Skipping $f: $name@$version is already published. Bump the version to publish changes."
+                continue ;;
+              404) ;;
+              *)
+                echo "::error::Registry lookup for $name@$version returned HTTP $code; not publishing blind."
+                exit 1 ;;
+            esac
             echo "Publishing $f"
             ./mcp-publisher publish "$f"
           done
