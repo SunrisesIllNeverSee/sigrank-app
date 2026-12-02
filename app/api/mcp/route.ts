@@ -63,6 +63,9 @@ import { posthogMcp } from "@/lib/mcp/server";
 // handles both modern (2026-07-28) and legacy (2025-era) protocol traffic.
 // The factory receives { era, authInfo?, requestInfo } — we use requestInfo
 // to pass the request context to callTool for shareable URL generation.
+/** Same cap as the Exchange route: a longer batch is refused before the SDK sees it. */
+const MAX_BATCH_LENGTH = 10;
+
 const mcpHandler = createMcpHandler(({ requestInfo }) => {
   // requestInfo is the standard Request object; cast to NextRequest for
   // callTool which may use req.nextUrl or headers.
@@ -101,17 +104,29 @@ export async function POST(req: NextRequest) {
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  // A JSON-RPC batch (legacy 2025-era clients) goes straight to the SDK, which
-  // answers each message or rejects the batch as its protocol era requires
-  // (initialize is never allowed inside a batch, so only tools/list items are
-  // recorded here; SigRank tools/call items are recorded by the tool handler).
+  // A JSON-RPC batch (legacy 2025-era clients) of up to MAX_BATCH_LENGTH goes
+  // to the SDK, which answers each message or refuses the batch as its protocol
+  // era requires (initialize is never allowed inside a batch). tools/list items
+  // are recorded here; SigRank tools/call items are recorded by the tool handler.
   // The Exchange bridge handles single messages only: an Exchange tool inside a
   // batch reaches the SDK, which does not register it, so it never runs.
   if (Array.isArray(message)) {
     const batch = message as unknown[];
-    for (const item of batch) {
-      const m = item as Partial<RpcRequest> | null;
-      if (!m || typeof m !== "object" || m.method !== "tools/list") continue;
+    if (batch.length > MAX_BATCH_LENGTH) {
+      await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "batch_too_large", clientName });
+      return rpcError(null, -32600, `Invalid Request: batch exceeds ${MAX_BATCH_LENGTH} messages`, undefined, 400);
+    }
+    const forwarded = new Headers(req.headers);
+    forwarded.delete("content-length");
+    forwarded.set("x-mcp-start-time", String(startTime));
+    forwarded.set("x-request-id", requestId);
+    const response = await mcpHandler.fetch(new Request(req.url, { method: "POST", headers: forwarded, body: rawBody }));
+    // One row per accepted batch that lists tools, written only after the SDK
+    // has answered, so a refused batch is never counted as a success.
+    const toolsListItems = batch.filter(
+      (item) => !!item && typeof item === "object" && (item as Partial<RpcRequest>).method === "tools/list",
+    ).length;
+    if (response.status < 400 && toolsListItems > 0) {
       await recordMcpCall({
         ...requestTelemetry,
         request_id: requestId,
@@ -125,14 +140,9 @@ export async function POST(req: NextRequest) {
         client_name: clientName,
         client_version: clientVersion,
         host,
-        metadata: { batch: true },
+        metadata: { batch: true, items: toolsListItems },
       });
     }
-    const forwarded = new Headers(req.headers);
-    forwarded.delete("content-length");
-    forwarded.set("x-mcp-start-time", String(startTime));
-    forwarded.set("x-request-id", requestId);
-    const response = await mcpHandler.fetch(new Request(req.url, { method: "POST", headers: forwarded, body: rawBody }));
     try {
       return response;
     } finally {

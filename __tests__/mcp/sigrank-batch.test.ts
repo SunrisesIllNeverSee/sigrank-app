@@ -1,8 +1,9 @@
 // @vitest-environment node
 /**
  * /api/mcp and JSON-RPC batches (legacy 2025-03-26 clients): the batch goes to
- * the SDK, initialize and tools/list items are recorded like single messages,
- * and an Exchange tool inside a batch never reaches the Exchange dispatcher.
+ * the SDK (at most 10 messages), an accepted batch that lists tools is recorded
+ * once after the SDK answers, and an Exchange tool inside a batch never reaches
+ * the Exchange dispatcher.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -73,15 +74,33 @@ describe("/api/mcp JSON-RPC batch", () => {
     expect(out.every((m) => m.error === undefined)).toBe(true);
   });
 
-  it("records each tools/list item once, marked as batch", async () => {
-    await post([
+  it("records one tools_list row per accepted batch, with the item count", async () => {
+    const res = await post([
       { jsonrpc: "2.0", id: 1, method: "tools/list" },
       { jsonrpc: "2.0", id: 2, method: "ping" },
       { jsonrpc: "2.0", id: 3, method: "tools/list" },
     ]);
+    expect(res.status).toBe(200);
     const ops = h.recordMcpCall.mock.calls.map(([r]) => r);
-    expect(ops.map((r) => r.operation)).toEqual(["tools_list", "tools_list"]);
-    expect(ops.every((r) => (r.metadata as Record<string, unknown>)?.batch === true)).toBe(true);
+    expect(ops.map((r) => r.operation)).toEqual(["tools_list"]);
+    expect(ops[0].result).toBe("success");
+    expect(ops[0].metadata).toEqual({ batch: true, items: 2 });
+  });
+
+  it("a batch the SDK refuses is not recorded as a success", async () => {
+    // initialize inside a batch makes the SDK refuse the whole batch.
+    const res = await send([INIT, { jsonrpc: "2.0", id: 1, method: "tools/list" }]);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(h.recordMcpCall.mock.calls.filter(([r]) => r.operation === "tools_list")).toEqual([]);
+  });
+
+  it("refuses a batch longer than 10 messages before the SDK sees it", async () => {
+    const big = Array.from({ length: 11 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }));
+    const res = await post(big);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe(-32600);
+    // Only the rejection row is written; no tools_list call is counted.
+    expect(h.recordMcpCall.mock.calls.filter(([r]) => r.operation === "tools_list")).toEqual([]);
   });
 
   it("initialize inside a batch is refused by the SDK and not recorded as a success", async () => {
