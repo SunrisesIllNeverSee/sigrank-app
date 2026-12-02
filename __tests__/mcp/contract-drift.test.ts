@@ -264,6 +264,11 @@ describe("prose surfaces", () => {
     for (const n of exchangeAll) expect(md).toContain(n);
   });
 
+  it("agents.md names every 2026-07-28 request requirement", async () => {
+    const md = await (await agentsMd.GET()).text();
+    for (const s of ["MCP-Protocol-Version: 2026-07-28", "Mcp-Method", "Mcp-Name", "io.modelcontextprotocol/protocolVersion", "io.modelcontextprotocol/clientCapabilities", "auth_required"]) expect(md).toContain(s);
+  });
+
   it("llms.txt does not claim all 11 Exchange tools to anonymous callers", () => {
     // Source check: the route needs Next's cache + live board data to render.
     const txt = readFile("app/llms.txt/route.ts");

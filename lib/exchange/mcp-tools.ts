@@ -1047,6 +1047,13 @@ export async function handleGetSignal(args: {
   };
 }
 
+/** Reply to an attempt read without an agent key that found no anonymous attempt. */
+export const ATTEMPT_AUTH_REQUIRED = {
+  outcome: "auth_required",
+  message: "Attempts made with an agent key can only be read with that key. Send it in the x-exchange-agent-key header. This reply does not say whether the attempt exists.",
+  agent_guide: "https://signalaf.com/agents.md#signal-authentication",
+} as const;
+
 export async function handleGetAttempt(
   req: NextRequest,
   args: {
@@ -1059,6 +1066,9 @@ export async function handleGetAttempt(
   if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
   const attempt = await getAttempt(args.signal_id, args.attempt_id, actor.actorId);
   if (!attempt) {
+    // Without a key the caller can only see anonymous attempts. Say that, rather
+    // than "not found", and answer the same whether or not the attempt exists.
+    if (!actor.actorKey) return { ...ATTEMPT_AUTH_REQUIRED, signal_id: args.signal_id, attempt_id: args.attempt_id };
     return { outcome: "not_found", signal_id: args.signal_id, attempt_id: args.attempt_id };
   }
   const verification = await getVerification(args.attempt_id);
