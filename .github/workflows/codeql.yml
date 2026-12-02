@@ -1,0 +1,41 @@
+# CodeQL: GitHub's static analysis for JavaScript/TypeScript. Results appear
+# under the Security tab (Code scanning) and as annotations on pull requests.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly scan on Monday, to pick up new queries between changes.
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Upload results to the Security tab.
+  security-events: write
+  actions: read
+
+jobs:
+  analyze:
+    name: Analyze (js/ts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@cdf488f595d80d6e07e03d4674febd5ab45fa938
+        with:
+          languages: javascript-typescript
+          # No build step: CodeQL reads the JS/TS source directly.
+          build-mode: none
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@cdf488f595d80d6e07e03d4674febd5ab45fa938
+        with:
+          category: "/language:javascript-typescript"

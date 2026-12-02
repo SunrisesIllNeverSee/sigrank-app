@@ -16,6 +16,7 @@ import matter from "gray-matter";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { stripHtmlTags } from "@/lib/editorial/strip-tags";
 import { withOG, TITLE_BUDGET, AUTHOR_NAME } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, articleJsonLd } from "@/lib/jsonld";
@@ -139,11 +140,11 @@ function markdownSectionIndex(content: string): { id: string; label: string }[] 
     if (fence) return;
     const heading = line.match(/^ {0,3}#{1,2}\s+(.+?)\s*#*\s*$/);
     if (!heading) return;
-    const label = heading[1]
-      .replace(/!?(?:\[([^\]]+)\])\([^)]*\)/g, "$1")
-      .replace(/[`*_~]/g, "")
-      .replace(/<[^>]+>/g, "")
-      .trim();
+    const label = stripHtmlTags(
+      heading[1]
+        .replace(/!?(?:\[([^\]]+)\])\([^)]*\)/g, "$1")
+        .replace(/[`*_~]/g, ""),
+    ).trim();
     if (label) found.push({ id: `article-section-${index + 1}`, label });
   });
   return found.slice(0, 24);

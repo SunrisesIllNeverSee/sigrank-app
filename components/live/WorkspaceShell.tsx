@@ -45,6 +45,7 @@ import { usePhone } from "../board-mobile/usePhone";
 import { EditorialHeaderNav, type WorkspaceTopic } from "./EditorialSidebar";
 import {
   LBW_THEME_INIT,
+  jsonForInlineScript,
   THEMES,
   persistLbwTheme,
   resolveLbwTheme,
@@ -169,7 +170,7 @@ export function WorkspaceShell({
     return defaultTheme;
   });
   const themeBoot = defaultTheme
-    ? `(function(){try{var ok=${JSON.stringify(THEMES)},q=new URLSearchParams(location.search).get("theme"),t=ok.indexOf(q)>=0?q:${JSON.stringify(defaultTheme)};var el=document.currentScript&&document.currentScript.parentElement;if(el)el.setAttribute("data-theme",t);}catch(e){}})();`
+    ? `(function(){try{var ok=${jsonForInlineScript(THEMES)},q=new URLSearchParams(location.search).get("theme"),t=ok.indexOf(q)>=0?q:${jsonForInlineScript(defaultTheme)};var el=document.currentScript&&document.currentScript.parentElement;if(el)el.setAttribute("data-theme",t);}catch(e){}})();`
     : LBW_THEME_INIT;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

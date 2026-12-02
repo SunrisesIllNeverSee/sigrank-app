@@ -4,28 +4,28 @@ import "server-only";
  * lib/api/gate.ts — CORPUS gate (Gate #3) for the public /api/v1 read endpoints.
  */
 
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { type NextRequest, type NextResponse } from "next/server";
 import { problemResponse } from "@/lib/infra/problem";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 
 /**
- * Length-safe constant-time string comparison for API key validation.
- * Hashes both inputs to fixed-length digests before timingSafeEqual,
- * avoiding the early-exit timing leak on length mismatch.
- *
- * Note: SHA-256 is used here as a fixed-length digest for constant-time
- * comparison, NOT as a password hash. API keys are high-entropy secrets
- * that do not require slow KDF hashing. CodeQL's "insufficient computational
- * effort" warning is a false positive in this context.
+ * Constant-time string comparison for API key validation. Both values are
+ * copied into fixed-size zero-filled buffers, so the compare always covers
+ * the same number of bytes whatever the input lengths; the length check then
+ * rejects values that only match after padding. No hashing is involved:
+ * nothing here is stored.
  */
+const COMPARE_BYTES = 512;
 function safeEqualStrings(a: string, b: string): boolean {
-  // SHA-256 used as a fixed-length digest for timingSafeEqual, not as a password hash.
-  // lgtm[js/hashing-insufficient-computational-effort]
-  const ha = createHash("sha256").update(a).digest();
-  // lgtm[js/hashing-insufficient-computational-effort]
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  const pa = Buffer.alloc(COMPARE_BYTES);
+  const pb = Buffer.alloc(COMPARE_BYTES);
+  ba.copy(pa, 0, 0, COMPARE_BYTES);
+  bb.copy(pb, 0, 0, COMPARE_BYTES);
+  const same = timingSafeEqual(pa, pb);
+  return same && ba.length === bb.length && ba.length <= COMPARE_BYTES;
 }
 
 /** Max entries an unauthenticated caller may read (the public "top N"). */

@@ -20,8 +20,8 @@ export function mcpTraffic(clientName: string, userAgent: string): "probe" | "cl
   return PROBE.test(`${clientName} ${userAgent}`) ? "probe" : "client";
 }
 
-/** Tool names that only scanners and registry monitors call on purpose (unanchored, as before). */
-const PROBE_TOOL = /__.*nonexistent.*__|nonexistent|probe|authprobe/i;
+/** Tool names that only scanners and registry monitors call on purpose (unanchored; "authprobe" and "__..nonexistent..__" names are covered by the two words). */
+const PROBE_TOOL = /nonexistent|probe/i;
 
 /**
  * Tight, explicit scanner markers for a raw user-agent. The broad PROBE regex
