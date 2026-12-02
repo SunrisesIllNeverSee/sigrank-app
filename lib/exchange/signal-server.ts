@@ -14,6 +14,7 @@ import { effortBandsUpTo, normalizeCapability, requirementMirror, type EffortBan
 import { assertStarterAuthority } from "./starter-label";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
 import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
+import { assignExperimentArms, type ExperimentArms } from "./experiments";
 import { qualificationIdForAttempt, signQualification, verifyQualificationSignature } from "./qualification-signing";
 
 const admin = () => getExchangeAdmin();
@@ -680,7 +681,9 @@ export async function createAttempt(input: {
   }
 
   const attemptId = generateAttemptId();
-  const { error: insertError } = await db.from("signal_attempts").insert({
+  // Null unless an experiment is on, in which case the column is not written at all.
+  let experimentArms: ExperimentArms | null = await assignExperimentArms(input.actorId);
+  const attemptRow = {
     id: attemptId,
     signal_id: input.signalId,
     signal_revision: revision.revision,
@@ -693,7 +696,13 @@ export async function createAttempt(input: {
     declarations: input.declarations,
     // Written only when given, so an attempt without one inserts exactly as before.
     ...(input.previousAttemptId ? { previous_attempt_id: input.previousAttemptId } : {}),
-  });
+  };
+  let { error: insertError } = await db.from("signal_attempts").insert({ ...attemptRow, ...(experimentArms ? { experiment_arms: experimentArms } : {}) });
+  if (insertError && experimentArms && (insertError.code === "42703" || /experiment_arms/.test(insertError.message ?? ""))) {
+    // The column is not there yet: record the attempt without an arm rather than fail it.
+    experimentArms = null;
+    ({ error: insertError } = await db.from("signal_attempts").insert(attemptRow));
+  }
 
   if (insertError && input.previousAttemptId && (insertError.code === "42703" || /previous_attempt_id/.test(insertError.message ?? ""))) {
     throw new Error("Linking to a previous attempt is not available yet");
@@ -740,6 +749,7 @@ export async function createAttempt(input: {
     signal_revision: revision.revision,
     attempt_id: attemptId,
     traffic_class: signalTrafficClass(input.actorId),
+    experiment_arms: experimentArms,
   });
 
   return {
@@ -798,6 +808,7 @@ export async function submitAttempt(input: {
     signal_revision: typeof attempt.signal_revision === "number" ? attempt.signal_revision : null,
     attempt_id: input.attemptId,
     traffic_class: signalTrafficClass(input.actorId),
+    experiment_arms: attempt.experiment_arms,
   });
 
   return { attempt_id: input.attemptId, status: "submitted" };
@@ -878,7 +889,7 @@ export async function recordVerification(input: {
   // should not have a verification recorded against it — the Steward is
   // trusted, but this prevents stale worker jobs from corrupting state.
   const { data: attempt } = await db.from("signal_attempts")
-    .select("status, signal_id, signal_revision, signal_revision_hash, submission_body_hash, actor_id")
+    .select("*")
     .eq("id", input.attemptId)
     .maybeSingle();
   if (!attempt) throw new Error("Attempt not found");
@@ -951,6 +962,7 @@ export async function recordVerification(input: {
     run_number: runNumber,
     repeat: attempt.status === "verified",
     traffic_class: signalTrafficClass(attempt.actor_id, input.trafficClass),
+    experiment_arms: attempt.experiment_arms,
   });
 
   return { verification_id: verificationId, status: input.status };

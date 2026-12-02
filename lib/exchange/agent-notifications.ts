@@ -149,6 +149,10 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
           ? `You can try again: ${resub.attempts_remaining} attempt(s) remain under the limit this Signal publishes. Your receipt (exchange_get_attempt) has the exact next call.`
           : (resub.reason ?? "")
         : "";
+      const milestoneLines = Array.isArray(ctx.details?.milestones)
+        ? (ctx.details?.milestones as Array<{ label?: string }>).map((m) => m.label).filter((l): l is string => typeof l === "string")
+        : [];
+      const milestoneNote = milestoneLines.length ? (ctx.details?.milestone_note as string | undefined) ?? "" : "";
       const followOn = outcome.word === "verified"
         ? `You may create a proposal from this attempt if the Signal allows follow-on. A proposal is non-binding.`
         : outcome.word === "inconclusive"
@@ -165,6 +169,7 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
           note ? `Steward note: ${note}` : "",
           checkLines.length ? `Checks:\n${checkLines.join("\n")}` : "",
           guidanceLines.length ? `Guidance from the Steward:\n${guidanceLines.join("\n")}` : "",
+          milestoneLines.length ? `Milestone reached:\n${milestoneLines.map((l) => `- ${l}`).join("\n")}\n${milestoneNote}`.trim() : "",
           `Time: ${timestamp}`,
           ``,
           followOn,
@@ -186,6 +191,7 @@ ${note ? `<li><strong>Steward note:</strong> ${esc(note)}</li>` : ""}
 </ul>
 ${checks.length ? `<p>Checks:</p><ul>${checks.map((c) => `<li>${esc(c.check_id)}: ${esc(c.outcome)}${c.note ? ` (${esc(c.note)})` : ""}</li>`).join("")}</ul>` : ""}
 ${guidanceLines.length ? `<p>Guidance from the Steward:</p><ul>${guidanceLines.map((l) => `<li>${esc(l.slice(2))}</li>`).join("")}</ul>` : ""}
+${milestoneLines.length ? `<p>Milestone reached:</p><ul>${milestoneLines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${milestoneNote ? `<p>${esc(milestoneNote)}</p>` : ""}` : ""}
 ${followOn ? `<p>${esc(followOn)}</p>` : ""}
 ${retryLine ? `<p>${esc(retryLine)}</p>` : ""}
 ${outcome.word === "verified" ? `<p>Verified contributions are credited publicly on the Signal page by attempt id. Credit is not a payment or a Commitment.</p>` : ""}
