@@ -40,6 +40,17 @@ export const MCP_ADVERTISED_PROTOCOL_VERSIONS = [
 
 export const MCP_LATEST_PROTOCOL_VERSION = MCP_STATELESS_PROTOCOL_VERSION;
 
+/**
+ * Every version the routes actually serve: advertised plus served-unadvertised.
+ * Telemetry buckets (protocol_revision / protocol_version) use this list so a
+ * served 2024-era client is recorded under its real version, never "other".
+ * Single source: no other module may keep its own version list.
+ */
+export const MCP_SERVED_PROTOCOL_VERSIONS = [
+  ...MCP_ADVERTISED_PROTOCOL_VERSIONS,
+  ...MCP_SERVED_UNADVERTISED_PROTOCOL_VERSIONS,
+] as const;
+
 /** Human sentence for pages and docs. Derived, never hand-typed. */
 export const MCP_PROTOCOL_VERSIONS_TEXT = MCP_ADVERTISED_PROTOCOL_VERSIONS.join(", ");
 

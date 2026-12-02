@@ -239,7 +239,8 @@ export async function POST(req: NextRequest) {
   if (isBatch) {
     const length = (parsed as unknown[]).length;
     if (length > MAX_BATCH_LENGTH) {
-      await record({ operation: "invalid_request", result: "invalid_request", error_code: "batch_too_large" });
+      // Pre-handler rejection: bounded rejection path (never counted as a call).
+      await recordMcpRejection({ req, server: "contribution-exchange", route: "/api/exchange/mcp", status: 400, reason: "batch_too_large", clientName });
       return rpcError(null, -32600, `Invalid Request: batch exceeds ${MAX_BATCH_LENGTH} messages`, undefined, 400);
     }
     // The limiter has no weighting: a batch of N counts as N requests, so the
@@ -319,6 +320,10 @@ export async function POST(req: NextRequest) {
     } else {
       await sdkReject(response.status, classifyRejection(response.status, err ? codeOf(err) : undefined, err ? textOf(err) : undefined), "initialize");
     }
+  } else if (method === "server/discover" && response.status < 400 && errors.length === 0) {
+    // Stateless 2026-07-28 discovery: its own operation, so the legacy
+    // initialize / tools_list series keep their historical meaning.
+    await record({ operation: "server_discover", result: "success" });
   } else if (response.status >= 400 && errors.length === 0) {
     // Rejected with no JSON-RPC error body (415/406/413 plain responses...).
     await sdkReject(response.status, classifyRejection(response.status, undefined, undefined));

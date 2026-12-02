@@ -627,3 +627,30 @@ describe("auth tiers: anonymous vs authenticated discovery and scope enforcement
     }
   });
 });
+
+describe("correction item 1: discovery telemetry by era (SigRank and Exchange)", () => {
+  it("a successful 2026-07-28 server/discover is recorded as server_discover on both servers, never as initialize/tools_list", async () => {
+    const { recordMcpCall } = await import("@/lib/exchange/mcp-observability");
+    const rec = vi.mocked(recordMcpCall);
+    for (const sid of ["sigrank", "exchange"] as const) {
+      rec.mockClear();
+      const o = await send(sid, modernRpc("server/discover"), modernHeaders("server/discover"));
+      expect(o.status, sid).toBe(200);
+      const ops = rec.mock.calls.map((c) => (c[0] as { operation: string }).operation);
+      expect(ops, sid).toContain("server_discover");
+      expect(ops, sid).not.toContain("initialize");
+      expect(ops, sid).not.toContain("tools_list");
+    }
+  });
+  it("legacy initialize keeps its historical operation name", async () => {
+    const { recordMcpCall } = await import("@/lib/exchange/mcp-observability");
+    const rec = vi.mocked(recordMcpCall);
+    for (const sid of ["sigrank", "exchange"] as const) {
+      rec.mockClear();
+      await send(sid, rpc("initialize", initParams("2025-06-18")), { "mcp-protocol-version": "2025-06-18" });
+      const ops = rec.mock.calls.map((c) => (c[0] as { operation: string }).operation);
+      expect(ops, sid).toContain("initialize");
+      expect(ops, sid).not.toContain("server_discover");
+    }
+  });
+});

@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
 vi.mock("resend", () => ({ Resend: class { emails = { send: h.send }; } }));
 vi.mock("@/lib/infra/posthog/server", () => ({ captureServer: h.capture }));
 
-import { buildHogql, countSupabaseRows, deliverAlert, fetchPostHogCounts, POSTHOG_ROW_LIMIT } from "@/lib/exchange/mcp-persistence-io";
+import { buildHogql, countSupabaseRows, deliverAlert, fetchPostHogCounts, POSTHOG_ROW_LIMIT, SUPABASE_POPULATION_FILTERS, populationSql, MONITOR_POPULATION } from "@/lib/exchange/mcp-persistence-io";
 
 const ok = (results: unknown) => vi.fn(async () => new Response(JSON.stringify({ results }), { status: 200 })) as unknown as typeof fetch;
 
@@ -62,13 +62,41 @@ describe("countSupabaseRows", () => {
     const ors: string[] = [];
     const chain: Record<string, unknown> = {};
     for (const m of ["select", "eq", "gte", "lt"]) chain[m] = () => chain;
-    chain.or = (f: string) => { ors.push(f); return ors.length === 2 ? Promise.resolve({ count: 7, error: null }) : chain; };
+    chain.or = (f: string) => { ors.push(f); return ors.length === SUPABASE_POPULATION_FILTERS.length ? Promise.resolve({ count: 7, error: null }) : chain; };
     const db = { from: () => chain } as never;
     expect(await countSupabaseRows(db, "sigrank", 0, 1)).toBe(7);
-    expect(ors[0]).toContain("operation.not.in.(initialize,tools_list)");
+    expect(ors).toEqual([...SUPABASE_POPULATION_FILTERS]);
+    expect(ors[0]).toContain('operation.not.in.("initialize","tools_list","server_discover")');
     expect(ors[1]).toContain("metadata->>rejection.neq.true");
+    expect(ors[2]).toBe('metadata->>host.is.null,metadata->>host.in.("signalaf.com","www.signalaf.com","analyst.signalaf.com")');
     const bad = { from: () => { throw new Error("x"); } } as never;
     expect(await countSupabaseRows(bad, "sigrank", 0, 1)).toBeNull();
+  });
+});
+
+describe("monitor population: one definition, both stores (correction item 2)", () => {
+  const q = buildHogql(0, 3_600_000);
+  const sql = populationSql();
+  it("both sides use the same server list", () => {
+    for (const srv of MONITOR_POPULATION.servers) { expect(q).toContain(`'${srv}'`); expect(sql).toContain(`'${srv}'`); }
+  });
+  it("both sides use the same host rule: production host OR absent (PostHog via ifNull, Supabase via IS NULL)", () => {
+    for (const host of MONITOR_POPULATION.productionHosts) {
+      expect(q).toContain(`'${host}'`);
+      expect(sql).toContain(`'${host}'`);
+      expect(SUPABASE_POPULATION_FILTERS[2]).toContain(`"${host}"`);
+    }
+    expect(q).toContain("ifNull(toString(properties.host), '') IN (");
+    expect(q).toMatch(/'analyst\.signalaf\.com', ''\)/);
+    expect(sql).toContain("metadata->>'host' IS NULL OR");
+    expect(q).not.toContain("preview");
+  });
+  it("Supabase excludes exactly what PostHog never receives: rejections and probe discovery (incl. server_discover)", () => {
+    expect(MONITOR_POPULATION.discoveryOperations).toEqual(["initialize", "tools_list", "server_discover"]);
+    for (const op of MONITOR_POPULATION.discoveryOperations) expect(sql).toContain(`'${op}'`);
+    expect(sql).toContain("metadata->>'rejection' IS NULL OR metadata->>'rejection' <> 'true'");
+    expect(q).toContain("event = 'exchange_mcp_call'");
+    expect(q).not.toContain("mcp_request_rejected");
   });
 });
 

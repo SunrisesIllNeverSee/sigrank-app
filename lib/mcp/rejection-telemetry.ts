@@ -51,6 +51,7 @@ export type McpRejectionReason =
   | "body_timeout"
   | "handler_timeout"
   | "payload_too_large"
+  | "batch_too_large"
   | "missing_tool_name"
   | "internal_error"
   | "sdk_rejected";
@@ -81,6 +82,7 @@ const RESULT_FOR: Record<McpRejectionReason, McpResult> = {
   body_timeout: "error",
   handler_timeout: "error",
   payload_too_large: "invalid_request",
+  batch_too_large: "invalid_request",
   missing_tool_name: "invalid_request",
   internal_error: "error",
   sdk_rejected: "invalid_request",

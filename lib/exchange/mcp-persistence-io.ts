@@ -7,7 +7,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { captureServer } from "@/lib/infra/posthog/server";
-import { PRODUCTION_HOSTS } from "@/lib/exchange/mcp-observability";
+import { DISCOVERY_OPERATIONS, PRODUCTION_HOSTS } from "@/lib/exchange/mcp-observability";
 import type { IncidentState, StateInput, WindowSample } from "./mcp-persistence-monitor";
 
 export const MCP_SERVERS = ["sigrank", "contribution-exchange"] as const;
@@ -35,16 +35,58 @@ export interface PostHogCounts {
 /** Max rows the HogQL read may return; reaching it is treated as truncation (error), never as zeros. */
 export const POSTHOG_ROW_LIMIT = 1000;
 
-const hostList = PRODUCTION_HOSTS.map((h) => `'${h}'`).join(", ");
+/**
+ * THE monitored population, defined once and rendered for both stores
+ * (buildHogql for PostHog, SUPABASE_POPULATION_FILTERS for PostgREST,
+ * populationSql for read-only reconciliation). Both sides read the same
+ * fields, written from the same McpCallRecord in recordMcpCall:
+ *   - server_id in MCP_SERVERS;
+ *   - not a pre-handler rejection (rejections are mcp_request_rejected in PostHog);
+ *   - not (probe AND discovery operation): PostHog never receives those;
+ *   - host bucket is a production host OR absent. Absent counts on BOTH sides
+ *     (a record without host has none in Supabase metadata and none in PostHog),
+ *     so preview/"other" traffic is excluded from both and nothing is excluded
+ *     from only one side.
+ * Rows written before metadata.host / metadata.is_probe existed (before
+ * 2026-12-01 17:08Z for is_probe; before this change for host) count as
+ * included on the Supabase side; that only ever raises the Supabase count
+ * (never a false alert) and ages out of the 24h window after deploy.
+ * Validated against live read-only responses 2026-12-02: docs in
+ * remediation/corrections/POPULATION_VALIDATION.md.
+ */
+export const MONITOR_POPULATION = {
+  servers: MCP_SERVERS,
+  productionHosts: PRODUCTION_HOSTS,
+  discoveryOperations: DISCOVERY_OPERATIONS,
+} as const;
+
+const sqlList = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(", ");
+const hostList = sqlList(PRODUCTION_HOSTS);
+const restList = (xs: readonly string[]) => xs.map((x) => `"${x}"`).join(",");
+
+/** PostgREST `or` groups (ANDed together) selecting the monitored population. */
+export const SUPABASE_POPULATION_FILTERS: readonly string[] = [
+  `operation.not.in.(${restList(DISCOVERY_OPERATIONS)}),metadata->>is_probe.is.null,metadata->>is_probe.neq.true`,
+  "metadata->>rejection.is.null,metadata->>rejection.neq.true",
+  `metadata->>host.is.null,metadata->>host.in.(${restList(PRODUCTION_HOSTS)})`,
+];
+
+/** The same population as a SQL predicate on exchange_mcp_calls (read-only reconciliation / tests). */
+export function populationSql(): string {
+  return (
+    `server_id IN (${sqlList(MCP_SERVERS)}) ` +
+    `AND (operation NOT IN (${sqlList(DISCOVERY_OPERATIONS)}) OR metadata->>'is_probe' IS NULL OR metadata->>'is_probe' <> 'true') ` +
+    `AND (metadata->>'rejection' IS NULL OR metadata->>'rejection' <> 'true') ` +
+    `AND (metadata->>'host' IS NULL OR metadata->>'host' IN (${hostList}))`
+  );
+}
 
 /**
- * Builds the HogQL query. Population rules (must match the Supabase side):
- *  - exchange_mcp_call only from production hosts (preview/dev/other excluded;
- *    Supabase is a superset, so excluding can only reduce the PostHog count,
- *    which is the safe direction for a "Supabase < PostHog" alert);
- *  - mcp_persistence_insert_failed from production hosts (or no host, older
- *    emitters), never `client_unconfigured` (a missing-config signal, not a failed write);
- *  - only the two monitored server ids.
+ * Builds the HogQL query for MONITOR_POPULATION. exchange_mcp_call already
+ * excludes rejections and probe discovery at emit time (recordMcpCall), so only
+ * server and host are filtered here; host uses ifNull so an absent host matches
+ * the Supabase "metadata->>host IS NULL" branch. mcp_persistence_insert_failed:
+ * same host rule, never `client_unconfigured` (a missing-config signal, not a failed write).
  * Numeric epoch bounds only (no string interpolation of untrusted values).
  * Explicit ORDER BY and LIMIT so truncation is detectable.
  */
@@ -55,10 +97,10 @@ export function buildHogql(sinceMs: number, untilMs: number): string {
   return (
     `SELECT event, toString(properties.server_id) AS server_id, intDiv(toUnixTimestamp(timestamp), 3600) AS hr, count() AS n ` +
     `FROM events WHERE (` +
-    `(event = 'exchange_mcp_call' AND toString(properties.host) IN (${hostList})) OR ` +
-    `(event = 'mcp_persistence_insert_failed' AND toString(properties.error_class) != 'client_unconfigured' ` +
-    `AND toString(properties.host) IN (${hostList}, ''))` +
-    `) AND toString(properties.server_id) IN (${servers}) ` +
+    `event = 'exchange_mcp_call' OR ` +
+    `(event = 'mcp_persistence_insert_failed' AND ifNull(toString(properties.error_class), '') != 'client_unconfigured')` +
+    `) AND ifNull(toString(properties.host), '') IN (${hostList}, '') ` +
+    `AND toString(properties.server_id) IN (${servers}) ` +
     `AND toUnixTimestamp(timestamp) >= ${since} AND toUnixTimestamp(timestamp) < ${until} ` +
     `GROUP BY event, server_id, hr ORDER BY hr ASC, server_id ASC, event ASC LIMIT ${POSTHOG_ROW_LIMIT}`
   );
@@ -108,11 +150,8 @@ export async function fetchPostHogCounts(
 /* --------------------------------- Supabase --------------------------------- */
 
 /**
- * Count rows comparable to PostHog `exchange_mcp_call`: everything except
- * initialize/tools_list probe traffic (which PostHog skips) and pre-handler
- * rejection rows (exported to PostHog as `mcp_request_rejected`). Returns null
- * on any error. NOTE: the PostgREST filter strings are unit-tested for shape
- * only; verify against the live table with a read-only query before relying on it.
+ * Count rows of MONITOR_POPULATION (see above) for one server and hour.
+ * Returns null on any error.
  */
 export async function countSupabaseRows(db: Db, serverId: string, startMs: number, endMs: number): Promise<number | null> {
   try {
@@ -122,8 +161,9 @@ export async function countSupabaseRows(db: Db, serverId: string, startMs: numbe
       .eq("server_id", serverId)
       .gte("occurred_at", new Date(startMs).toISOString())
       .lt("occurred_at", new Date(endMs).toISOString())
-      .or("operation.not.in.(initialize,tools_list),metadata->>is_probe.is.null,metadata->>is_probe.neq.true")
-      .or("metadata->>rejection.is.null,metadata->>rejection.neq.true");
+      .or(SUPABASE_POPULATION_FILTERS[0])
+      .or(SUPABASE_POPULATION_FILTERS[1])
+      .or(SUPABASE_POPULATION_FILTERS[2]);
     if (error || count === null) return null;
     return count;
   } catch {
@@ -159,13 +199,14 @@ export async function loadState(db: Db | null, serverId: string): Promise<StateI
   try {
     const { data, error } = await db.from(STATE_TABLE).select("*").eq("server_id", serverId).maybeSingle();
     if (error) return "unavailable";
-    const row = data as { open: boolean; incident_key: string | null; opened_at: string | null; last_alert_at: string | null } | null;
-    if (!row) return { open: false, incidentKey: null, openedAtMs: null, lastAlertAtMs: null };
+    const row = data as { open: boolean; incident_key: string | null; opened_at: string | null; last_alert_at: string | null; severity?: string | null } | null;
+    if (!row) return { open: false, incidentKey: null, openedAtMs: null, lastAlertAtMs: null, severity: null };
     return {
       open: row.open,
       incidentKey: row.incident_key,
       openedAtMs: row.opened_at ? Date.parse(row.opened_at) : null,
       lastAlertAtMs: row.last_alert_at ? Date.parse(row.last_alert_at) : null,
+      severity: row.severity === "warning" ? "warning" : row.severity === "severe" ? "severe" : null,
     };
   } catch {
     return "unavailable";
@@ -183,6 +224,7 @@ export async function saveState(db: Db | null, serverId: string, s: IncidentStat
       incident_key: s.incidentKey,
       opened_at: s.openedAtMs ? new Date(s.openedAtMs).toISOString() : null,
       last_alert_at: s.lastAlertAtMs ? new Date(s.lastAlertAtMs).toISOString() : null,
+      severity: s.open ? (s.severity ?? "severe") : null,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -194,7 +236,7 @@ export async function saveState(db: Db | null, serverId: string, s: IncidentStat
 /* ---------------------------------- Alerts ---------------------------------- */
 
 export interface AlertMessage {
-  kind: "alert" | "recovery" | "degraded";
+  kind: "alert" | "warning" | "recovery" | "degraded";
   serverId: string;
   subject: string;
   text: string;
@@ -213,6 +255,7 @@ export interface DeliveryResult {
 
 const MIRROR_EVENT = {
   alert: "mcp_persistence_alert",
+  warning: "mcp_persistence_warning",
   recovery: "mcp_persistence_recovered",
   degraded: "mcp_persistence_monitor_degraded",
 } as const;

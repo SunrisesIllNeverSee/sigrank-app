@@ -277,6 +277,60 @@ describe("configFromEnv", () => {
     // Only the last 5 hours are bad: 2 bad rolling windows. Default (2) alerts, 3 does not.
     const w = series(N, () => 1500, (i) => (i < N - 5 ? 1500 : 0));
     expect(run(w).action).toBe("alert");
-    expect(run(w, closed, 1000 * H, configFromEnv({ MCP_PERSIST_CONSECUTIVE_WINDOWS: "3" })).action).toBe("none");
+    // With 3 required, the severe rule does not fire; the sustained-partial-loss tier still warns (never silent).
+    const d = run(w, closed, 1000 * H, configFromEnv({ MCP_PERSIST_CONSECUTIVE_WINDOWS: "3" }));
+    expect(d.action).toBe("alert");
+    if (d.action === "alert") expect(d.severity).toBe("warning");
+    expect(run(w, closed, 1000 * H, configFromEnv({ MCP_PERSIST_CONSECUTIVE_WINDOWS: "3", MCP_PERSIST_WARN_CONSECUTIVE_WINDOWS: "6" })).action).toBe("none");
+  });
+});
+
+describe("two-tier thresholds (correction item 3)", () => {
+  // Real Nov-Dec 2026 volume: ~6 comparable events/hour per server.
+  const low = (i: number) => (i % 24 < 6 ? 2 : 7); // quieter nights
+  it("observed healthy noise (0 missing) never warns or alerts", () => {
+    expect(run(series(N, low, low)).action).toBe("none");
+  });
+  it("a sporadic single missing event never warns (warnMinMissing + tail guard)", () => {
+    expect(run(series(N, low, (i) => (i === N - 3 ? low(i) - 1 : low(i)))).action).toBe("none");
+  });
+  it("sustained ~8% partial loss at real volume (the Nov 12/16 shape, never < 50%) raises a WARNING, not severe", () => {
+    // every 12th event lost, continuously
+    const su = (i: number) => (i % 2 === 0 ? low(i) - 1 : low(i));
+    const d = run(series(N, low, su));
+    expect(d.action).toBe("alert");
+    if (d.action === "alert") {
+      expect(d.severity).toBe("warning");
+      expect(d.evidence).toEqual(["partial_loss"]);
+      expect(d.alertKey).toMatch(/-warn$/);
+    }
+  });
+  it("an open WARNING escalates to a severe alert as soon as the severe rule fires, regardless of the reminder interval", () => {
+    const open: IncidentState = { open: true, incidentKey: "sigrank:5", openedAtMs: 999 * H, lastAlertAtMs: 999 * H, severity: "warning" };
+    const d = run(series(N, () => 60, (i) => (i < N - 8 ? 60 : 0)), open);
+    expect(d.action).toBe("alert");
+    if (d.action === "alert") {
+      expect(d.severity).toBe("severe");
+      expect(d.reason).toBe("incident_escalated");
+      expect(d.alertKey).toBe("mcp-persist-alert-sigrank:5-severe");
+    }
+  });
+  it("an open SEVERE incident that eased to partial loss is not downgraded and not re-alerted early", () => {
+    const open: IncidentState = { open: true, incidentKey: "sigrank:5", openedAtMs: 999 * H, lastAlertAtMs: 999 * H, severity: "severe" };
+    const su = (i: number) => (i % 2 === 0 ? low(i) - 1 : low(i));
+    expect(run(series(N, low, su), open).action).toBe("none");
+  });
+  it("loss that has stopped leaves 24h residue but neither warns nor blocks recovery", () => {
+    const open: IncidentState = { open: true, incidentKey: "sigrank:1", openedAtMs: 999 * H, lastAlertAtMs: 999 * H, severity: "severe" };
+    const d = run(series(N, () => 60, (i) => (i < N - 14 && i > N - 20 ? 0 : 60)), open);
+    expect(d.action).toBe("recover");
+    expect(run(series(N, () => 60, (i) => (i < N - 14 && i > N - 20 ? 0 : 60))).action).toBe("none");
+  });
+  it("inactivity safeguard holds for the warning tier: quiet servers (below the 24h floor) never warn", () => {
+    expect(run(series(N, () => 1, () => 0)).action).toBe("none");
+  });
+  it("ingestion-lag safeguard unchanged: windows end >= lagMinutes before now", () => {
+    const b = windowBounds(10 * H + 30 * 60_000, 3);
+    expect(b[2].endMs).toBeLessThanOrEqual(10 * H + 30 * 60_000 - C.lagMinutes * 60_000);
   });
 });

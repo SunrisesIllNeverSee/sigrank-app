@@ -103,6 +103,15 @@ describe("2026-07-28 stateless lifecycle (no legacy initialize)", () => {
     expect(JSON.stringify(body.result)).toContain("2026-07-28");
   });
 
+  it("correction item 1: a successful server/discover is recorded once as server_discover, never as initialize or tools_list", async () => {
+    h.record.mockClear();
+    const res = await POST(modern("server/discover"));
+    expect(res.status).toBe(200);
+    const ops = h.record.mock.calls.map((c) => (c[0] as { operation: string }).operation);
+    expect(ops).toEqual(["server_discover"]);
+    expect(h.record.mock.calls[0][0]).toEqual(expect.objectContaining({ result: "success", server_id: "contribution-exchange" }));
+  });
+
   it("tools/list works without initialize, scoped to read-only for anonymous", async () => {
     const res = await POST(modern("tools/list"));
     expect(res.status).toBe(200);

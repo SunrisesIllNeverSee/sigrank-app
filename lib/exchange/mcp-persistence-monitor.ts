@@ -22,9 +22,31 @@
  * the hourly cron), well inside 12 hours, while a 0-traffic night (PostHog 0)
  * stays "inactive".
  *
- * Alert only on evidence, never on a zero alone:
+ * TWO SEVERITIES (correction round 2026-12-02):
+ *   - SEVERE alert: posthog_divergence (Supabase holds < 50% of PostHog),
+ *     insert_failures, supabase_unreachable or baseline_drop, sustained for
+ *     consecutiveWindows rolling windows on either scale. Unchanged behaviour.
+ *   - WARNING: partial_loss, a sustained shortfall the severe rule cannot see:
+ *     on the LONG (24h) scale only, Supabase holds < (100 - warnDivergencePct)%
+ *     of PostHog AND at least warnMinMissing events are missing, AND events are
+ *     still missing in the window's most recent shortHours (so the residue of a
+ *     loss that has already stopped never warns or holds an incident open), for
+ *     warnConsecutiveWindows windows in a row. An open warning escalates to a
+ *     severe alert as soon as the severe rule fires.
+ *   Calibration (read-only, Nov 8 - Dec 1 2026): on all 40 healthy server-days,
+ *   PostHog and Supabase tools_call counts were identical (0 missing), and the
+ *   post-deploy hourly population matched exactly in 14/14 server-hours. The two
+ *   partial-loss days of the Nov 12-16 incident were 7.6% and 9.6% short (9 and 10
+ *   events) and never crossed 50%, so a 50%-only rule would have missed them;
+ *   5% plus >= 3 missing events over 24h is well above the observed 0 noise.
+ *   Full justification: remediation/corrections/THRESHOLDS.md.
+ *
+ * Alert only on evidence, never on a zero alone (inactivity and ingestion-lag
+ * safeguards apply to both severities: volume floors, "inactive" windows, and
+ * windows ending lagMinutes before now):
  *   - posthog_divergence: PostHog shows >= the scale's volume floor of comparable
  *     events and Supabase holds < (1 - divergencePct/100) of them.
+ *   - partial_loss (warning only): see above.
  *   - insert_failures: >= minInsertFailures `mcp_persistence_insert_failed`
  *     events and failure rate >= failureRatePct.
  *   - baseline_drop (degraded, no PostHog reader): Supabase fell below the
@@ -44,6 +66,12 @@ export interface MonitorConfig {
   longHours: number;
   /** Supabase must hold at least (100 - divergencePct)% of the PostHog count. */
   divergencePct: number;
+  /** Warning tier: Supabase may hold at most (100 - warnDivergencePct)% of PostHog before a long window counts as partial loss. */
+  warnDivergencePct: number;
+  /** Warning tier: minimum missing events (PostHog - Supabase) in a long window, so small numbers never warn. */
+  warnMinMissing: number;
+  /** Warning tier: long-scale partial-loss windows required in a row. */
+  warnConsecutiveWindows: number;
   /** Bad rolling windows required in a row before alerting (evidence = posthog/failures/unreachable). */
   consecutiveWindows: number;
   /** Bad rolling windows required when only the weaker baseline evidence is available. */
@@ -74,6 +102,9 @@ export const DEFAULT_CONFIG: MonitorConfig = {
   shortHours: 6,
   longHours: 24,
   divergencePct: 50,
+  warnDivergencePct: 5,
+  warnMinMissing: 3,
+  warnConsecutiveWindows: 3,
   consecutiveWindows: 2,
   baselineConsecutiveWindows: 3,
   minInsertFailures: 5,
@@ -89,7 +120,7 @@ export const DEFAULT_CONFIG: MonitorConfig = {
 
 /** Number of hourly samples the checker must provide for every rule in `decide` to be evaluable. */
 export function requiredHours(cfg: MonitorConfig = DEFAULT_CONFIG): number {
-  const streak = Math.max(cfg.consecutiveWindows, cfg.baselineConsecutiveWindows, cfg.recoveryWindows);
+  const streak = Math.max(cfg.consecutiveWindows, cfg.baselineConsecutiveWindows, cfg.recoveryWindows, cfg.warnConsecutiveWindows);
   return Math.max(cfg.longHours + streak, cfg.shortHours + cfg.staleCloseWindows);
 }
 
@@ -111,9 +142,13 @@ export type EvidenceKind =
   | "posthog_divergence"
   | "insert_failures"
   | "baseline_drop"
-  | "supabase_unreachable";
+  | "supabase_unreachable"
+  | "partial_loss";
 
-export type WindowStatus = "ok" | "inactive" | "unknown" | "bad";
+export type Severity = "warning" | "severe";
+
+/** "warn" = partial loss only (warning tier); "bad" = severe evidence. */
+export type WindowStatus = "ok" | "inactive" | "unknown" | "warn" | "bad";
 
 export interface WindowVerdict {
   status: WindowStatus;
@@ -124,6 +159,8 @@ export function evaluateWindow(
   w: WindowSample,
   cfg: MonitorConfig = DEFAULT_CONFIG,
   minVolume: number = cfg.minVolume,
+  /** Evaluate the warning tier (long scale only). */
+  warnTier = false,
 ): WindowVerdict {
   const evidence: EvidenceKind[] = [];
   const keep = 1 - cfg.divergencePct / 100;
@@ -146,6 +183,14 @@ export function evaluateWindow(
   }
   if (evidence.length) return { status: "bad", evidence };
 
+  if (
+    warnTier && w.posthog !== null && w.posthog >= minVolume &&
+    w.posthog - w.supabase >= cfg.warnMinMissing &&
+    w.supabase < w.posthog * (1 - cfg.warnDivergencePct / 100)
+  ) {
+    return { status: "warn", evidence: ["partial_loss"] };
+  }
+
   if (w.posthog === null) {
     // Degraded: no PostHog reader. Only a drop below a real baseline counts.
     if (w.baseline != null && w.baseline >= minVolume) {
@@ -160,7 +205,7 @@ export function evaluateWindow(
   return { status: "ok", evidence: [] };
 }
 
-/** Trailing run of bad windows; inactive/unknown windows are skipped, an ok window ends the run. */
+/** Trailing run of bad windows; inactive/unknown/warn windows are skipped, an ok window ends the run. */
 export function trailingBadRun(verdicts: WindowVerdict[]): { count: number; evidence: EvidenceKind[] } {
   let count = 0;
   const evidence = new Set<EvidenceKind>();
@@ -175,12 +220,23 @@ export function trailingBadRun(verdicts: WindowVerdict[]): { count: number; evid
   return { count, evidence: [...evidence] };
 }
 
-/** Trailing run of ok windows (inactive/unknown skipped; a bad window ends the run). */
+/** Trailing run of loss windows (warn or bad); inactive/unknown skipped, an ok window ends the run. */
+export function trailingLossRun(verdicts: WindowVerdict[]): number {
+  let count = 0;
+  for (let i = verdicts.length - 1; i >= 0; i--) {
+    const v = verdicts[i];
+    if (v.status === "ok") break;
+    if (v.status === "bad" || v.status === "warn") count++;
+  }
+  return count;
+}
+
+/** Trailing run of ok windows (inactive/unknown skipped; a bad or warn window ends the run). */
 export function trailingOkRun(verdicts: WindowVerdict[]): number {
   let count = 0;
   for (let i = verdicts.length - 1; i >= 0; i--) {
     const v = verdicts[i];
-    if (v.status === "bad") break;
+    if (v.status === "bad" || v.status === "warn") break;
     if (v.status === "ok") count++;
   }
   return count;
@@ -191,6 +247,8 @@ export interface IncidentState {
   incidentKey: string | null;
   openedAtMs: number | null;
   lastAlertAtMs: number | null;
+  /** Severity last alerted for the open incident (null/undefined = severe, pre-0061-severity rows). */
+  severity?: Severity | null;
 }
 
 /** "unavailable" = state store unreadable (e.g. Supabase down, migration not applied). */
@@ -204,6 +262,7 @@ export type Decision =
       incidentKey: string;
       /** Incident-scoped key for provider-side idempotency (survives state loss; never shared across incidents). */
       alertKey: string;
+      severity: Severity;
       evidence: EvidenceKind[];
       badWindows: number;
       verdicts: WindowVerdict[];
@@ -253,23 +312,44 @@ export function rollup(hourly: WindowSample[], hours: number, cfg: MonitorConfig
 interface ScaleResult {
   verdicts: WindowVerdict[];
   triggered: boolean;
+  /** Warning tier (long scale only): trailing loss run reached warnConsecutiveWindows. */
+  warned: boolean;
+  lossCount: number;
   badCount: number;
   evidence: EvidenceKind[];
   okRun: number;
   nonBadRun: number;
 }
 
-function evaluateScale(hourly: WindowSample[], hours: number, minVolume: number, cfg: MonitorConfig): ScaleResult | null {
+/** PostHog minus Supabase over the `hours` samples ending at index `end` (unreadable hours skipped); null without PostHog. */
+export function missingAt(hourly: WindowSample[], end: number, hours: number): number | null {
+  let missing = 0;
+  for (let i = Math.max(0, end - hours + 1); i <= end; i++) {
+    const h = hourly[i];
+    if (h.posthog === null) return null;
+    if (h.supabase === null) continue;
+    missing += h.posthog - h.supabase;
+  }
+  return missing;
+}
+
+function evaluateScale(hourly: WindowSample[], hours: number, minVolume: number, cfg: MonitorConfig, warnTier = false): ScaleResult | null {
   if (hourly.length < hours) return null;
-  const verdicts = rollup(hourly, hours, cfg).map((w) => evaluateWindow(w, cfg, minVolume));
+  const verdicts = rollup(hourly, hours, cfg).map((w, k) =>
+    // Warning tier needs loss that is still happening: events missing in the window's last shortHours.
+    evaluateWindow(w, cfg, minVolume, warnTier && (missingAt(hourly, k + hours - 1, cfg.shortHours) ?? 0) >= 1),
+  );
+  const lossCount = warnTier ? trailingLossRun(verdicts) : 0;
   const bad = trailingBadRun(verdicts);
   const weakOnly = bad.evidence.length > 0 && bad.evidence.every((e) => e === "baseline_drop");
   const needed = weakOnly ? cfg.baselineConsecutiveWindows : cfg.consecutiveWindows;
   let nonBadRun = 0;
-  for (let i = verdicts.length - 1; i >= 0 && verdicts[i].status !== "bad"; i--) nonBadRun++;
+  for (let i = verdicts.length - 1; i >= 0 && verdicts[i].status !== "bad" && verdicts[i].status !== "warn"; i--) nonBadRun++;
   return {
     verdicts,
     triggered: bad.count >= needed,
+    warned: warnTier && lossCount >= cfg.warnConsecutiveWindows,
+    lossCount,
     badCount: bad.count,
     evidence: bad.evidence,
     okRun: trailingOkRun(verdicts),
@@ -288,21 +368,31 @@ export function decide(input: {
   const cfg = input.config ?? DEFAULT_CONFIG;
   const { serverId, nowMs, state, windows } = input;
   const short = evaluateScale(windows, cfg.shortHours, cfg.minVolume, cfg);
-  const long = evaluateScale(windows, cfg.longHours, cfg.longMinVolume, cfg);
+  const long = evaluateScale(windows, cfg.longHours, cfg.longMinVolume, cfg, true);
   const verdicts = (short ?? long)?.verdicts ?? [];
   const fired = [short, long].filter((r): r is ScaleResult => r !== null && r.triggered);
-  const triggered = fired.length > 0;
-  const evidence = [...new Set(fired.flatMap((r) => r.evidence))];
-  const badWindows = Math.max(0, ...fired.map((r) => r.badCount));
+  const severe = fired.length > 0;
+  const warned = !severe && long !== null && long.warned;
+  const triggered = severe || warned;
+  const severity: Severity = severe ? "severe" : "warning";
+  const evidence = severe ? [...new Set(fired.flatMap((r) => r.evidence))] : warned ? (["partial_loss"] as EvidenceKind[]) : [];
+  const badWindows = severe ? Math.max(0, ...fired.map((r) => r.badCount)) : warned ? long!.lossCount : 0;
 
   if (state !== "unavailable" && state.open) {
     const key = state.incidentKey ?? `${serverId}:unknown`;
+    const openSeverity: Severity = state.severity === "warning" ? "warning" : "severe";
+    if (severe && openSeverity === "warning") {
+      // Escalation: a warning incident got worse. Alert now, regardless of the reminder interval.
+      return { action: "alert", reason: "incident_escalated", incidentKey: key, alertKey: `mcp-persist-alert-${key}-severe`, severity, evidence, badWindows, verdicts };
+    }
     if (triggered) {
       const renotifyMs = cfg.renotifyHours * 3_600_000;
       const since = state.lastAlertAtMs ?? state.openedAtMs;
       if (since !== null && nowMs - since >= renotifyMs) {
         const n = Math.floor((nowMs - (state.openedAtMs ?? since)) / renotifyMs);
-        return { action: "alert", reason: "incident_renotify", incidentKey: key, alertKey: `mcp-persist-alert-${key}-r${n}`, evidence, badWindows, verdicts };
+        // A severe incident that eased to partial loss keeps its severe label (no silent downgrade).
+        const remindSeverity: Severity = openSeverity === "severe" ? "severe" : severity;
+        return { action: "alert", reason: "incident_renotify", incidentKey: key, alertKey: `mcp-persist-alert-${key}-r${n}`, severity: remindSeverity, evidence, badWindows, verdicts };
       }
       return { action: "none", reason: "incident_already_open", verdicts };
     }
@@ -317,7 +407,7 @@ export function decide(input: {
   }
 
   if (!triggered) {
-    const anyBad = [short, long].some((r) => r && r.badCount > 0);
+    const anyBad = [short, long].some((r) => r && (r.badCount > 0 || r.lossCount > 0));
     return { action: "none", reason: anyBad ? "bad_windows_below_threshold" : "healthy_or_inactive", verdicts };
   }
 
@@ -330,7 +420,9 @@ export function decide(input: {
     action: "alert",
     reason: state === "unavailable" ? "state_unavailable_fallback_dedup" : "new_incident",
     incidentKey,
-    alertKey: `mcp-persist-alert-${incidentKey}`,
+    // Severity is part of the key so a later escalation is never deduped against the warning.
+    alertKey: `mcp-persist-alert-${incidentKey}${severity === "warning" ? "-warn" : ""}`,
+    severity,
     evidence,
     badWindows,
     verdicts,
@@ -359,6 +451,9 @@ export function configFromEnv(env: Record<string, string | undefined>): MonitorC
     shortHours: Math.max(1, Math.floor(num("MCP_PERSIST_SHORT_HOURS", d.shortHours))),
     longHours: Math.max(1, Math.floor(num("MCP_PERSIST_LONG_HOURS", d.longHours))),
     divergencePct: Math.min(100, num("MCP_PERSIST_DIVERGENCE_PCT", d.divergencePct)),
+    warnDivergencePct: Math.min(100, num("MCP_PERSIST_WARN_DIVERGENCE_PCT", d.warnDivergencePct)),
+    warnMinMissing: Math.max(1, num("MCP_PERSIST_WARN_MIN_MISSING", d.warnMinMissing)),
+    warnConsecutiveWindows: Math.max(1, Math.floor(num("MCP_PERSIST_WARN_CONSECUTIVE_WINDOWS", d.warnConsecutiveWindows))),
     consecutiveWindows: Math.max(1, num("MCP_PERSIST_CONSECUTIVE_WINDOWS", d.consecutiveWindows)),
     baselineConsecutiveWindows: Math.max(1, num("MCP_PERSIST_BASELINE_CONSECUTIVE_WINDOWS", d.baselineConsecutiveWindows)),
     minInsertFailures: Math.max(1, num("MCP_PERSIST_MIN_INSERT_FAILURES", d.minInsertFailures)),

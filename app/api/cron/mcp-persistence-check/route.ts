@@ -103,9 +103,9 @@ export async function GET(request: Request) {
       if (delivered?.email) {
         if (decision.action === "alert") {
           const openedAtMs = state !== "unavailable" && state.open ? (state.openedAtMs ?? nowMs) : nowMs;
-          stateSaved = await saveState(db, serverId, { open: true, incidentKey: decision.incidentKey, openedAtMs, lastAlertAtMs: nowMs });
+          stateSaved = await saveState(db, serverId, { open: true, incidentKey: decision.incidentKey, openedAtMs, lastAlertAtMs: nowMs, severity: decision.severity });
         } else {
-          stateSaved = await saveState(db, serverId, { open: false, incidentKey: null, openedAtMs: null, lastAlertAtMs: nowMs });
+          stateSaved = await saveState(db, serverId, { open: false, incidentKey: null, openedAtMs: null, lastAlertAtMs: nowMs, severity: null });
         }
         // With no readable state there is nothing to save: Resend's incident-scoped idempotency key dedupes retries.
         if (state === "unavailable") stateSaved = null;
@@ -118,6 +118,7 @@ export async function GET(request: Request) {
     out[serverId] = {
       action: decision.action,
       reason: decision.reason,
+      severity: decision.action === "alert" ? decision.severity : null,
       stateAvailable: state !== "unavailable",
       delivered,
       stateSaved,
@@ -183,17 +184,22 @@ async function sendFor(
 ): Promise<DeliveryResult> {
   const table = windows.slice(-12).map(summarize).join("\n");
   if (decision.action === "alert") {
+    const warning = decision.severity === "warning";
     return deliverAlert({
-      kind: "alert",
+      kind: warning ? "warning" : "alert",
       serverId,
       idempotencyKey: decision.alertKey,
       // Mirror once per incident: not in fallback mode, where every hourly run would re-mirror.
       mirror: stateAvailable,
-      subject: `[SigRank] MCP persistence incident: ${serverId}`,
+      subject: warning
+        ? `[SigRank] MCP persistence warning (partial loss): ${serverId}`
+        : `[SigRank] MCP persistence incident${decision.reason === "incident_escalated" ? " (escalated from warning)" : ""}: ${serverId}`,
       text: [
-        `MCP call persistence looks broken for server "${serverId}".`,
-        `Evidence: ${decision.evidence.join(", ")} (${decision.badWindows} consecutive bad rolling windows).`,
-        "Supabase exchange_mcp_calls is not keeping up with PostHog exchange_mcp_call (production hosts), or inserts are failing.",
+        warning
+          ? `Supabase is persistently missing a small share of MCP calls for server "${serverId}" (partial loss, below the severe threshold).`
+          : `MCP call persistence looks broken for server "${serverId}".`,
+        `Evidence: ${decision.evidence.join(", ")} (${decision.badWindows} consecutive ${warning ? "24h" : "bad"} rolling windows).`,
+        "Supabase exchange_mcp_calls is not keeping up with PostHog exchange_mcp_call (same population: production or absent host, no rejections, no probe discovery), or inserts are failing.",
         "",
         "Latest hourly samples (UTC):",
         table,

@@ -297,6 +297,25 @@ export async function POST(req: NextRequest) {
   });
 
   const response = await mcpHandler.fetch(sdkRequest);
+  if (method === "server/discover" && response.status < 400) {
+    // Stateless 2026-07-28 discovery, recorded as its own operation so the
+    // legacy initialize / tools_list series keep their historical meaning.
+    // Judged on HTTP status only: the body may be a stream and is not read here.
+    await recordMcpCall({
+      ...requestTelemetry,
+      request_id: requestId,
+      server_id: "sigrank",
+      transport: "remote_mcp",
+      operation: "server_discover",
+      auth_tier: "anonymous",
+      result: "success",
+      duration_ms: Date.now() - startTime,
+      ip_hash: ipHash,
+      client_name: clientName,
+      client_version: clientVersion,
+      host,
+    });
+  }
   try {
     return response;
   } finally {

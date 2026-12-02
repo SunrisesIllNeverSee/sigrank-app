@@ -23,13 +23,17 @@ import { createHash } from "node:crypto";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { isProbeRequest, mcpSurface } from "@/lib/mcp/traffic";
 import { bucketToolOutcome } from "@/lib/mcp/tool-result";
-import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
+import { attributeClient, boundClientField, bucketProtocolRevision } from "@/lib/mcp/client-attribution";
 
 export { boundClientField };
 
 export type McpServerId = "sigrank" | "contribution-exchange" | "analyst";
 export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
 /**
+ * `initialize` / `tools_list` keep their historical meaning (legacy sessionful
+ * lifecycle). A successful stateless 2026-07-28 `server/discover` is recorded
+ * separately as `server_discover` (migration 0064), so it never inflates the
+ * legacy initialize/tools_list series.
  * `tools_call` means a tools/call request that reached tool handling. Methods
  * the server does not implement are `unsupported_method` (real method name in
  * metadata.method); unparseable or malformed requests are `invalid_request`.
@@ -37,6 +41,7 @@ export type McpTransport = "remote_mcp" | "webmcp" | "direct_http";
 export type McpOperation =
   | "initialize"
   | "tools_list"
+  | "server_discover"
   | "tools_call"
   | "unsupported_method"
   | "invalid_request";
@@ -141,12 +146,16 @@ export function boundAgentIdentity(v: unknown): string | null {
 const boundMethod = (v: unknown): string | undefined =>
   typeof v === "string" && /^[A-Za-z0-9_./-]{1,64}$/.test(v) ? v : "other";
 
-const PROTOCOL_VERSIONS = new Set(["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"]);
+/**
+ * Discovery operations: what probe/scanner traffic mostly is. Probe rows of these
+ * operations are kept in Supabase but not exported to PostHog; the persistence
+ * monitor applies the same rule on both sides (lib/exchange/mcp-persistence-io.ts).
+ */
+export const DISCOVERY_OPERATIONS = ["initialize", "tools_list", "server_discover"] as const satisfies readonly McpOperation[];
+const DISCOVERY_SET = new Set<string>(DISCOVERY_OPERATIONS);
 
-export function bucketProtocolVersion(version: unknown): string {
-  if (version == null || version === "") return "unspecified";
-  return typeof version === "string" && PROTOCOL_VERSIONS.has(version) ? version : "other";
-}
+/** Same buckets as attribution's protocol_revision (one served-version list: lib/mcp/contract.ts). */
+export const bucketProtocolVersion = bucketProtocolRevision;
 
 /**
  * Derive auth tier from scopes.
@@ -290,6 +299,9 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
         sigrank_traffic: traffic,
         is_probe: probe,
         protocol_version: protocol,
+        // Allow-listed host bucket (lib/infra/request-host.ts), never a raw header. Lets the
+        // persistence monitor select the same population in Supabase as in PostHog.
+        host: record.host ?? null,
         ...attribution,
         ...(record.known_tool !== undefined ? { mcp_tool_known: record.known_tool } : {}),
         ...(outcome ? { tool_outcome: outcome } : {}),
@@ -314,8 +326,7 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
     // (directory crawlers, uptime monitors, registry indexers) but almost
     // no real usage. tools_call events are always recorded because they
     // represent actual tool invocations. Supabase still gets the full log.
-    const isScannerNoise = probe
-      && (record.operation === "initialize" || record.operation === "tools_list");
+    const isScannerNoise = probe && DISCOVERY_SET.has(record.operation);
     if (isScannerNoise) return;
 
     const durationBucket = record.duration_ms == null

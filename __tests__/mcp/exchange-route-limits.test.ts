@@ -42,7 +42,11 @@ describe("M2: batch cap", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe(-32600);
-    expect(h.record.mock.calls.map((c) => c[0])).toEqual([expect.objectContaining({ result: "invalid_request", error_code: "batch_too_large" })]);
+    // Correction item 5: a pre-handler rejection, through the dedicated rejection path (never a call row).
+    expect(h.record.mock.calls.map((c) => c[0])).toEqual([expect.objectContaining({
+      operation: "invalid_request", result: "invalid_request", error_code: "batch_too_large",
+      metadata: expect.objectContaining({ rejection: true, http_status: 400, route: "/api/exchange/mcp" }),
+    })]);
   });
   it("a 10-element batch is still served on 2025-03-26", async () => {
     const res = await POST(call(batchOf(10)));

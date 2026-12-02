@@ -42,6 +42,8 @@
  * metadata. Treat a missing key as "unrecorded". They are not backfilled.
  */
 
+import { MCP_SERVED_PROTOCOL_VERSIONS } from "@/lib/mcp/contract";
+
 export const CLIENT_FAMILIES = [
   "claude_desktop", "claude_code", "claude_ai", "chatgpt", "codex", "cursor", "vscode",
   "mcp_inspector", "ts_sdk", "python_sdk", "glama", "pulsemcp",
@@ -61,7 +63,8 @@ export type TrafficClass = (typeof TRAFFIC_CLASSES)[number];
 export const ATTRIBUTION_CONFIDENCE = ["high", "medium", "low", "none"] as const;
 export type AttributionConfidence = (typeof ATTRIBUTION_CONFIDENCE)[number];
 
-export const PROTOCOL_REVISIONS = ["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"] as const;
+/** Derived from lib/mcp/contract.ts (advertised + served-unadvertised); never a separate hand-kept list. */
+export const PROTOCOL_REVISIONS = MCP_SERVED_PROTOCOL_VERSIONS;
 const PROTOCOL_SET = new Set<string>(PROTOCOL_REVISIONS);
 
 export interface ClientAttribution {
