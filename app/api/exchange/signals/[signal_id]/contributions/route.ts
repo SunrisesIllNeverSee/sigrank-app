@@ -33,6 +33,6 @@ export async function GET(
       { headers: { "Cache-Control": "public, max-age=60", ...distributedRateLimitHeaders(rl, "signal-contributions") } },
     );
   } catch {
-    return NextResponse.json({ error: "Contributions are temporarily unavailable" }, { status: 503, headers: distributedRateLimitHeaders(rl, "signal-contributions") });
+    return NextResponse.json({ error: "Contributions are temporarily unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", ...distributedRateLimitHeaders(rl, "signal-contributions") } });
   }
 }

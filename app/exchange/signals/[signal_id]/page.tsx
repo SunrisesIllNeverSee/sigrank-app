@@ -30,7 +30,11 @@ export default async function SignalDetailPage({
   const { signal_id } = await params;
   const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) notFound();
-  const verified = await getPublicVerifiedContributions(signal.signal_id);
+  const verified = await getPublicVerifiedContributions(signal.signal_id).catch(() => null);
+  const day = (value: string | null) => {
+    const t = value ? Date.parse(value) : NaN;
+    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+  };
 
   return (
     <div className="min-h-screen bg-bg-base text-text-primary">
@@ -157,13 +161,15 @@ export default async function SignalDetailPage({
         </div>
 
         <div className="bg-surface-elevated border border-border-base rounded-lg p-4 mb-6">
-          <h3 className="font-semibold text-sm mb-2">Verified contributions: {verified.count}</h3>
-          {verified.attempts.length > 0 ? (
+          <h3 className="font-semibold text-sm mb-2">Verified contributions{verified ? `: ${verified.count}` : ""}</h3>
+          {!verified ? (
+            <p className="text-sm text-text-secondary">Contribution credit is temporarily unavailable.</p>
+          ) : verified.attempts.length > 0 ? (
             <ul className="text-xs font-mono space-y-1">
               {verified.attempts.map((a) => (
                 <li key={a.attempt_id}>
                   {a.attempt_id}
-                  {a.verified_at ? ` · verified ${new Date(a.verified_at).toISOString().slice(0, 10)}` : ""}
+                  {day(a.verified_at) ? ` · verified ${day(a.verified_at)}` : ""}
                   {a.revision !== null ? ` · revision ${a.revision}` : ""}
                 </li>
               ))}

@@ -32,7 +32,6 @@ export const CREDIT_NOTE =
 export interface CheckResult {
   check_id: string;
   outcome: string;
-  note?: string;
 }
 
 export interface VerificationSummary {
@@ -45,9 +44,10 @@ function text(value: unknown): string | undefined {
 }
 
 /**
- * Read the Steward's per-check results and note out of a verification's
- * result_json. Accepts `checks` as a list or as an id → result map and returns
- * only short, plain values.
+ * The contributor-facing part of a verification's result_json: each check's id
+ * and outcome, plus the Steward's `public_note` if one was written for the
+ * contributor. Other result fields (internal notes, per-check remarks, verifier
+ * details) are never shared. Accepts `checks` as a list or as an id → result map.
  */
 export function summarizeVerificationResult(resultJson: unknown): VerificationSummary {
   const result = (resultJson && typeof resultJson === "object" ? resultJson : {}) as Record<string, unknown>;
@@ -65,10 +65,9 @@ export function summarizeVerificationResult(resultJson: unknown): VerificationSu
     if (!checkId) continue;
     const raw = item.outcome ?? item.status ?? item.passed;
     const outcome = typeof raw === "boolean" ? (raw ? "passed" : "failed") : text(raw) ?? "unknown";
-    const note = text(item.note) ?? text(item.message);
-    checks.push({ check_id: checkId.slice(0, 200), outcome, ...(note ? { note } : {}) });
+    checks.push({ check_id: checkId.slice(0, 200), outcome });
   }
-  const note = text(result.note) ?? text(result.message);
+  const note = text(result.public_note);
   return { checks, ...(note ? { note } : {}) };
 }
 
@@ -193,10 +192,14 @@ export interface PublicVerifiedContributions {
   attempts: Array<{ attempt_id: string; verified_at: string | null; revision: number | null }>;
 }
 
-/** Public record of passed attempts on a Signal. Attempt id, date and revision only. */
+/**
+ * Public record of passed attempts on a Signal. Attempt id, date and revision only.
+ * Throws when the data cannot be read, so callers can say "unavailable" rather than
+ * showing a false zero.
+ */
 export async function getPublicVerifiedContributions(signalId: string): Promise<PublicVerifiedContributions> {
   const empty = { count: 0, attempts: [] };
-  try {
+  {
     const db = getExchangeAdmin();
     const { data: attempts, count, error } = await db
       .from("signal_attempts")
@@ -205,14 +208,16 @@ export async function getPublicVerifiedContributions(signalId: string): Promise<
       .eq("status", "verified")
       .order("updated_at", { ascending: false })
       .limit(MAX_PUBLIC_LIST);
-    if (error || !attempts?.length) return empty;
+    if (error) throw error;
+    if (!attempts?.length) return empty;
 
-    const { data: verifications } = await db
+    const { data: verifications, error: verificationError } = await db
       .from("signal_verifications")
       .select("attempt_id, completed_at")
       .in("attempt_id", attempts.map((a: { id: string }) => a.id))
       .eq("status", "passed")
       .order("run_number", { ascending: false });
+    if (verificationError) throw verificationError;
     const verifiedAt = new Map<string, string>();
     for (const v of verifications ?? []) if (!verifiedAt.has(v.attempt_id)) verifiedAt.set(v.attempt_id, v.completed_at);
 
@@ -220,11 +225,9 @@ export async function getPublicVerifiedContributions(signalId: string): Promise<
       count: typeof count === "number" ? count : attempts.length,
       attempts: attempts.map((a: { id: string; signal_revision: number | null; updated_at: string }) => ({
         attempt_id: a.id,
-        verified_at: verifiedAt.get(a.id) ?? a.updated_at ?? null,
+        verified_at: verifiedAt.get(a.id) ?? null,
         revision: a.signal_revision ?? null,
       })),
     };
-  } catch {
-    return empty;
   }
 }

@@ -149,7 +149,7 @@ describe("verdict notification",()=>{
       const agent = await registerAgent();
       const pub = await publish("Verdict signal");
       const a = await submitted(pub.signal_id, agent.actorId);
-      const res = await steward(pub, a.attempt_id, status, {checks:[{check_id:"fixture",outcome:status==="passed"?"passed":"failed",note:"looked at findings"}],note:"Steward says hello"});
+      const res = await steward(pub, a.attempt_id, status, {checks:[{check_id:"fixture",outcome:status==="passed"?"passed":"failed",note:"internal remark"}],note:"internal note",public_note:"Steward says hello"});
       expect(res.status).toBe(201);
       const { verification_id } = await res.json();
       expect(mail.ensure).toHaveBeenCalledWith(agent.actorId.slice(6));
@@ -160,6 +160,8 @@ describe("verdict notification",()=>{
       expect(text).toContain(a.attempt_id);
       expect(text).toContain("fixture: ");
       expect(text).toContain("Steward says hello");
+      expect(text).not.toContain("internal remark");
+      expect(text).not.toContain("internal note");
     });
   }
 
@@ -198,11 +200,12 @@ describe("verdict notification",()=>{
 
 describe("summarizeVerificationResult",()=>{
   it("reads list and map shaped checks and bounds the output",()=>{
-    expect(summarizeVerificationResult({checks:[{check_id:"a",passed:true},{check_id:"b",status:"failed",message:"no"}],note:"n"})).toEqual({
-      checks:[{check_id:"a",outcome:"passed"},{check_id:"b",outcome:"failed",note:"no"}],note:"n"});
+    expect(summarizeVerificationResult({checks:[{check_id:"a",passed:true},{check_id:"b",status:"failed",message:"no"}],note:"internal",public_note:"n"})).toEqual({
+      checks:[{check_id:"a",outcome:"passed"},{check_id:"b",outcome:"failed"}],note:"n"});
     expect(summarizeVerificationResult({checks:{a:"passed"}}).checks).toEqual([{check_id:"a",outcome:"passed"}]);
     expect(summarizeVerificationResult(null)).toEqual({checks:[]});
-    expect(summarizeVerificationResult({note:"x".repeat(2000)}).note).toHaveLength(500);
+    expect(summarizeVerificationResult({public_note:"x".repeat(2000)}).note).toHaveLength(500);
+    expect(summarizeVerificationResult({note:"internal only"}).note).toBeUndefined();
   });
 });
 
