@@ -21,9 +21,9 @@
  *
  * Domain logic lives in:
  *   - lib/mcp/server.ts (McpServer factory + tool/resource/prompt registration)
- *   - lib/mcp/tools/index.ts (15 tool definitions + callTool dispatcher)
- *   - lib/mcp/resources/index.ts (6 resource definitions + readResource)
- *   - lib/mcp/prompts/index.ts (5 prompt definitions + getPrompt)
+ *   - lib/mcp/tools/index.ts (tool definitions + callTool dispatcher)
+ *   - lib/mcp/resources/index.ts (resource definitions + readResource)
+ *   - lib/mcp/prompts/index.ts (prompt definitions + getPrompt)
  */
 
 import type { NextRequest } from "next/server";

@@ -30,6 +30,9 @@ export const READ_ONLY_ANNOTATIONS = {
 
 const PILLAR_EXAMPLE = '{"input": 1000000, "output": 50000, "cache_read": 20000000, "cache_write": 500000}';
 
+/** Minimum compounding operators on a board for a field comparison or simulation. */
+const MIN_FIELD_OPERATORS = 5;
+
 export const TOOLS = [
   {
     name: "rank_paste",
@@ -1252,12 +1255,12 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
       if (typeof c.snr === "number") fieldSnrs.push(c.snr);
     }
 
-    if (fieldYields.length < 5) {
+    if (fieldYields.length < MIN_FIELD_OPERATORS) {
       return textResult({
         pillars: { input: pillars.input, output: pillars.output, cache_read: pillars.cacheRead, cache_write: pillars.cacheCreate },
         cascade: { yield_: myCascade.yield, snr: myCascade.snr, leverage: myCascade.leverage, velocity: myCascade.velocity, dev10x: myCascade.dev10x, class: myCascade.class },
         code: "insufficient_field",
-        message: `Only ${fieldYields.length} compounding operators on the ${window} board — not enough for a meaningful benchmark.`,
+        message: `Your personal metrics (pillars and cascade) are valid. The field comparison is unavailable because too few operators are on the ${window} board: ${fieldYields.length} compounding ${fieldYields.length === 1 ? "operator" : "operators"} (at least ${MIN_FIELD_OPERATORS} are needed).`,
       });
     }
 
@@ -1387,7 +1390,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
       if (typeof c.yield_ === "number") fieldYields.push(c.yield_);
     }
 
-    if (fieldYields.length < 5) {
+    if (fieldYields.length < MIN_FIELD_OPERATORS) {
       return textResult({ code: "insufficient_field", message: `Only ${fieldYields.length} compounding operators on the ${window} board — not enough for a meaningful simulation.` }, true);
     }
 

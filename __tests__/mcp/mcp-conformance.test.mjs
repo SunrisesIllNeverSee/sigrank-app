@@ -180,11 +180,11 @@ test("resources/index.ts defines 8 resources", () => {
   assert.equal(matches.length, 8);
 });
 
-test("prompts/index.ts defines 5 prompts", () => {
-  const matches = promptsSource.match(/name:\s*["'](benchmark-my-operator|how-do-i-reach-top-10|explain-my-signature|diagnose-inefficiency|field-anomaly-report)["']/g);
+test("prompts/index.ts defines 6 prompts", () => {
+  const matches = promptsSource.match(/name:\s*["'](benchmark-my-operator|how-do-i-reach-top-10|explain-my-signature|diagnose-inefficiency|field-anomaly-report|measure-yourself)["']/g);
   assert.ok(matches);
   const unique = new Set(matches.map((m) => m.match(/["']([^"']+)["']/)[1]));
-  assert.equal(unique.size, 5);
+  assert.equal(unique.size, 6);
 });
 
 // ─── Frozen cascade outputs (canonical invariants) ──────────────────────────
