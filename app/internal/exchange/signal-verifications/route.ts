@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (body.traffic_class !== undefined && body.traffic_class !== "controlled" && body.traffic_class !== "external") {
+    return NextResponse.json({ error: "traffic_class must be controlled or external when present" }, { status: 400 });
+  }
   if (typeof body.attempt_id !== "string" || typeof body.signal_revision_hash !== "string") {
     return NextResponse.json({ error: "Attempt and revision hash are required" }, { status: 400 });
   }
@@ -73,6 +76,7 @@ export async function POST(req: NextRequest) {
       issuerSignature: body.signature ?? "",
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
+      trafficClass: body.traffic_class,
     });
 
     return NextResponse.json(

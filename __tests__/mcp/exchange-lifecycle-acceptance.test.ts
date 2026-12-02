@@ -164,7 +164,7 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(started.outcome).toBe("created");
     expect(started.signal_revision_hash).toBe(published.revision_hash);
     const attempt_id=started.resource_id;
-    const vr={attempt_id,signal_revision_hash:published.revision_hash,verifier:original.verification.verifier,status:"passed",result:{score:100},result_digest:"fixture-result",environment_digest:"fixture-environment",signature:"fixture-attestation-not-real-signature"};
+    const vr={attempt_id,signal_revision_hash:published.revision_hash,verifier:original.verification.verifier,status:"passed",result:{score:100},result_digest:"fixture-result",environment_digest:"fixture-environment",signature:"fixture-attestation-not-real-signature",traffic_class:"controlled"};
     const verifier=(body:Record<string,unknown>,domain="signalaf.com",companyKey=fixtureKey)=>verify(request("/internal/exchange/signal-verifications",body,{"x-exchange-domain":domain,"x-exchange-company-key":companyKey}));
     expect((await verifier(vr)).status).toBe(409); // cannot verify an unsubmitted attempt
 
@@ -178,6 +178,7 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect((await verifier(vr,"other.example",otherKey)).status).toBe(403);
     expect((await verifier({...vr,signal_revision_hash:revision2.revision_hash})).status).toBe(409);
     expect((await verifier({...vr,verifier:{...original.verification.verifier,digest:"wrong"}})).status).toBe(409);
+    expect((await verifier({...vr,traffic_class:"internal"})).status).toBe(400);
     const approved=await verifier(vr);
     expect(approved.status).toBe(201);
     const verification=await approved.json();
@@ -209,6 +210,13 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect(h.rows("exchange_records")).toHaveLength(1);
     expect(h.rows("exchange_settlements")).toHaveLength(0);
     expect(await getSignal(signal_id)).toMatchObject({revision:2,revision_hash:revision2.revision_hash});
+
+    // Analytics: one lifecycle event per step; only the Steward's passed verification counts as accepted.
+    const lifecycle=h.captured.mock.calls.filter((c:unknown[])=>c[1]==="exchange_signal_lifecycle").map((c:unknown[])=>c[2] as Record<string,unknown>);
+    expect(lifecycle.map(p=>p.stage)).toEqual(["signal_published","attempt_started","attempt_submitted","verification_recorded","proposal_linked"]);
+    expect(lifecycle.filter(p=>p.accepted)).toEqual([expect.objectContaining({stage:"verification_recorded",outcome:"passed",traffic_class:"controlled",attempt_id,signal_id})]);
+    expect(JSON.stringify(lifecycle)).not.toContain(key);
+    expect(JSON.stringify(lifecycle)).not.toContain("synthetic result");
   });
 });
 
