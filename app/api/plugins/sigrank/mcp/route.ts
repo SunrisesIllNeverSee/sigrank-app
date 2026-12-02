@@ -1,6 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { allowedOrigin } from "@/lib/mcp/protocol";
+import { OPENAI_CLIENT_ORIGINS } from "@/lib/mcp/security";
 import { createPluginServer } from "@/lib/mcp/plugin/server";
 import { posthogMcp } from "@/lib/mcp/posthog";
 import { radarMcp } from "@/lib/mcp/plugin/radar";
@@ -58,7 +59,7 @@ function rpcError(status: number, message: string): Response {
 }
 
 export async function POST(req: NextRequest) {
-  if (!allowedOrigin(req)) {
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) {
     await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
@@ -124,13 +125,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) return new Response("Forbidden", { status: 403 });
   flushAnalytics();
   return handler.fetch(req);
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) return new Response("Forbidden", { status: 403 });
   flushAnalytics();
   return handler.fetch(req);
 }

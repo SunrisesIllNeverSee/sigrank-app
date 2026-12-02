@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";
-import { allowedOrigin } from "@/lib/mcp/security";
+import { allowedOrigin, OPENAI_CLIENT_ORIGINS } from "@/lib/mcp/security";
 
 const URL_ = "https://analyst.signalaf.com/api/plugins/sigrank/mcp";
 const req = (origin?: string) =>
@@ -16,10 +16,11 @@ describe("allowedOrigin", () => {
     expect(allowedOrigin(req("https://analyst.signalaf.com"))).toBe(true);
   });
 
-  it.each(["https://platform.openai.com", "https://chatgpt.com", "https://chat.openai.com"])(
-    "allows the OpenAI client origin %s",
+  it.each(["https://platform.openai.com", "https://chatgpt.com"])(
+    "allows %s only when the route passes the OpenAI set",
     origin => {
-      expect(allowedOrigin(req(origin))).toBe(true);
+      expect(allowedOrigin(req(origin), OPENAI_CLIENT_ORIGINS)).toBe(true);
+      expect(allowedOrigin(req(origin))).toBe(false);
     },
   );
 
@@ -28,8 +29,11 @@ describe("allowedOrigin", () => {
     "https://platform.openai.com.evil.example",
     "http://platform.openai.com",
     "https://chatgpt.com:8443",
+    "https://chatgpt.com/",
+    "https://ChatGPT.com",
+    "https://chat.openai.com",
     "null",
-  ])("rejects the untrusted origin %s", origin => {
-    expect(allowedOrigin(req(origin))).toBe(false);
+  ])("rejects %s even with the OpenAI set", origin => {
+    expect(allowedOrigin(req(origin), OPENAI_CLIENT_ORIGINS)).toBe(false);
   });
 });

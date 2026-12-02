@@ -9,19 +9,23 @@
 import type { NextRequest } from "next/server";
 
 /**
- * Browser-style origins of MCP clients that connect to these servers directly.
- * OpenAI's plugin portal sends one of these when it scans the server; without
- * them, setup is refused with 403. Exact matches only: every other cross-origin
- * request is still rejected, which keeps the DNS-rebinding protection.
+ * Origins OpenAI's plugin portal and ChatGPT send when they connect to the
+ * public Analyst MCP server. The portal's setup scan was refused with 403
+ * without them. Only the Analyst plugin route passes this set; every other
+ * MCP route keeps the same-origin rule.
  */
-const TRUSTED_CLIENT_ORIGINS: ReadonlySet<string> = new Set([
+export const OPENAI_CLIENT_ORIGINS: ReadonlySet<string> = new Set([
   "https://platform.openai.com",
   "https://chatgpt.com",
-  "https://chat.openai.com",
 ]);
 
-export function allowedOrigin(req: NextRequest): boolean {
+/**
+ * Requests without an Origin header (server-to-server clients) are allowed.
+ * A browser Origin must match the server's own origin or, when a route opts
+ * in, one of `trusted` exactly.
+ */
+export function allowedOrigin(req: NextRequest, trusted?: ReadonlySet<string>): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true;
-  return origin === req.nextUrl.origin || TRUSTED_CLIENT_ORIGINS.has(origin);
+  return origin === req.nextUrl.origin || (trusted?.has(origin) ?? false);
 }

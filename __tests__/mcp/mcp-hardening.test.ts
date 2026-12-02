@@ -123,6 +123,29 @@ describe("board memoization", () => {
   });
 });
 
+describe("origin checks", () => {
+  const rpc = (url: string, origin: string) => new NextRequest(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "x-real-ip": "203.0.113.9", origin },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "portal", version: "0" } } }),
+  });
+
+  it.each(["https://platform.openai.com", "https://chatgpt.com"])("the Analyst plugin route accepts the OpenAI origin %s", async origin => {
+    const res = await pluginPost(rpc("https://analyst.signalaf.com/api/plugins/sigrank/mcp", origin));
+    expect(res.status).toBe(200);
+  });
+
+  it("the main MCP route still refuses OpenAI origins", async () => {
+    const res = await mainPost(rpc("https://signalaf.com/api/mcp", "https://platform.openai.com"));
+    expect(res.status).toBe(403);
+  });
+
+  it("both routes refuse an unrelated origin", async () => {
+    expect((await pluginPost(rpc("https://analyst.signalaf.com/api/plugins/sigrank/mcp", "https://evil.example"))).status).toBe(403);
+    expect((await mainPost(rpc("https://signalaf.com/api/mcp", "https://evil.example"))).status).toBe(403);
+  });
+});
+
 describe("plugin route timeouts", () => {
   const rpcHeaders = { "content-type": "application/json", accept: "application/json, text/event-stream", "x-real-ip": "203.0.113.9" };
 
