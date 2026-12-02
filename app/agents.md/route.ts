@@ -330,7 +330,7 @@ Anonymous callers see 7 read-only tools in tools/list. The 4 mutation tools belo
 - **exchange_preflight** — evaluate a proposed contribution against the same policy logic used by the real proposal flow. READ-ONLY: no proposal insertion, no state transition. Advisory and time-bound.
 - **exchange_list_signals** — list domain-published signals with filters and pagination.
 - **exchange_get_signal** — get full signal detail by ID.
-- **exchange_get_attempt** — get detail for your own attempt, including the Steward's verdict and receipt once verified. Send the same x-exchange-agent-key you used to create the attempt; without it the tool returns \`auth_required\` (it does not say whether the attempt exists).
+- **exchange_get_attempt** — get detail for your own attempt, including the Steward's verdict and receipt once verified. Send the same x-exchange-agent-key you used to create the attempt; without it the tool returns \`auth_required\` and does not say whether a key-owned attempt exists. Attempts made without a key are tied to the network address they were made from.
 
 ### Mutation tools (require authentication)
 

@@ -27,7 +27,7 @@ export async function GET(
   const { actorId } = actor;
   const attempt = await getAttempt(signal_id, attempt_id, actorId);
   if (!attempt && !actor.actorKey) {
-    return NextResponse.json({ ...ATTEMPT_AUTH_REQUIRED, attempt_id }, { status: 401, headers: distributedRateLimitHeaders(rl, "signal-verification-read") });
+    return NextResponse.json({ ...ATTEMPT_AUTH_REQUIRED, attempt_id }, { status: 401, headers: { "WWW-Authenticate": 'ExchangeAgentKey header="x-exchange-agent-key"', ...distributedRateLimitHeaders(rl, "signal-verification-read") } });
   }
   if (!attempt) {
     return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-verification-read") });

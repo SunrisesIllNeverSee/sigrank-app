@@ -36,6 +36,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 import { POST } from "@/app/api/exchange/mcp/route";
+import { GET as agentsGuide } from "@/app/agents.md/route";
 import { resetRejectionBudget, DETAIL_PER_KEY } from "@/lib/mcp/rejection-telemetry";
 
 const URL_ = "https://signalaf.com/api/exchange/mcp";
@@ -438,5 +439,36 @@ describe("the missing_scope denial keeps the pre-migration (main c968988c) resul
     expect(result).toMatchObject(MAIN_SHAPE);
     const sdkEnvelope = new Set(["resultType", "ttlMs", "cacheScope", "_meta", "content"]);
     for (const k of Object.keys(result)) expect(k in MAIN_SHAPE || sdkEnvelope.has(k), `unexpected field ${k}`).toBe(true);
+  });
+});
+
+describe("the agents.md 2026-07-28 example matches what the server enforces", () => {
+  async function documented() {
+    const md = await (await agentsGuide()).text();
+    const block = md.split("A minimal tools/call request:")[1].split("```")[1].trim();
+    const [head, body] = block.split(/\n\s*\n/);
+    const headers: Record<string, string> = {};
+    for (const line of head.split("\n").slice(1)) {
+      const i = line.indexOf(":");
+      headers[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    }
+    return { headers, body };
+  }
+
+  it("the documented request is accepted", async () => {
+    const { headers, body } = await documented();
+    const res = await POST(new NextRequest(URL_, { method: "POST", headers, body }));
+    const out = await bodyOf(res);
+    expect(res.status).toBe(200);
+    expect(out.error).toBeUndefined();
+    expect(out.result).toBeDefined();
+  });
+
+  it("dropping the documented Mcp-Name header is rejected", async () => {
+    const { headers, body } = await documented();
+    delete headers["mcp-name"];
+    const res = await POST(new NextRequest(URL_, { method: "POST", headers, body }));
+    const out = await bodyOf(res);
+    expect(res.status >= 400 || out?.error).toBeTruthy();
   });
 });
