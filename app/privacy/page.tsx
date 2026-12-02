@@ -14,7 +14,7 @@ import { EditorialWorkspaceFrame } from "@/components/live/EditorialWorkspaceFra
 export const metadata: Metadata = withOG({
   title: "Privacy Policy",
   description:
-    "How SigRank collects, uses, and protects your data. Token counts only — never prompt content. Your sessions stay on your machine.",
+    "How SigRank collects, uses, and protects your data. From your sessions we take token counts only — never prompt content. The site also uses standard web analytics.",
   path: "/privacy",
 });
 
@@ -31,10 +31,11 @@ export default function PrivacyPage() {
             <div className="ws-kv">
               <div className="row"><span className="k">updated</span><span className="v">2026-12-02</span></div>
               <div className="row"><span className="k">collected</span><span className="v acc">token counts</span></div>
+              <div className="row"><span className="k">site</span><span className="v">web analytics</span></div>
               <div className="row"><span className="k">never</span><span className="v">prompts · code</span></div>
             </div>
             <p className="ws-note" style={{ marginTop: 8 }}>
-              Token counts only — your sessions stay on your machine.
+              From your sessions: token counts only. The website itself uses PostHog and Google Analytics.
             </p>
           </div>
         </>
@@ -260,7 +261,8 @@ export default function PrivacyPage() {
           </ul>
           <p>
             We also keep your theme choice and some display preferences in local
-            storage. Our code sets no advertising cookies.
+            storage. Our code sets no advertising cookies. You can block or clear
+            analytics cookies in your browser settings; the site works without them.
           </p>
         </section>
 
@@ -277,7 +279,9 @@ export default function PrivacyPage() {
             Support and beta reports are delivered by email to our support
             mailbox and are handled there, outside the SigRank database. You
             can ask us to delete a report or your contact details by emailing
-            hello@signalaf.com; a SignalAF account is not required.
+            hello@signalaf.com; a SignalAF account is not required. We have no
+            automatic deletion schedule for these emails, so they are kept until
+            you ask us to delete them.
           </p>
           <p>
             From{" "}
@@ -295,7 +299,9 @@ export default function PrivacyPage() {
               your snapshots, scored metrics, rank history, reports, badges,
               audit records, devices, and enrollment codes. Your account,
               profile, and billing stay intact. This also pauses future data
-              collection.
+              collection. It does not remove data already held by providers:
+              events sent to PostHog or Google Analytics, short-lived Upstash
+              rate-limit counters, or messages in an AgentMail inbox.
             </li>
             <li>
               <span className="text-text-primary">Delete my account</span> —
