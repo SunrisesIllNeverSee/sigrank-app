@@ -146,11 +146,11 @@ describe("exchange_set_agent_visibility under concurrency", { skip }, () => {
       alter table public.exchange_agents add constraint exchange_agents_portfolio_handle_check check (portfolio_public is not true or handle is not null);
       create unique index exchange_agents_handle_key on public.exchange_agents (handle) where handle is not null;
     `);
-    for (const file of ["20261202153940_0068_exchange_released_handles.sql", "20261202161100_0069_exchange_set_agent_handle.sql"]) {
+    for (const file of ["20261202153940_0068_exchange_released_handles.sql", "20261202171459_0069_exchange_set_agent_handle.sql"]) {
       mustPsql(readFileSync(join(MIGRATIONS, file), "utf8"));
     }
     // Applying 0069 again changes nothing (create or replace).
-    mustPsql(readFileSync(join(MIGRATIONS, "20261202161100_0069_exchange_set_agent_handle.sql"), "utf8"));
+    mustPsql(readFileSync(join(MIGRATIONS, "20261202171459_0069_exchange_set_agent_handle.sql"), "utf8"));
   });
   after(() => {
     psql("drop table if exists public.exchange_released_handles; drop table if exists public.exchange_agents cascade; drop function if exists public.exchange_set_agent_visibility(uuid, text, boolean, int);");
