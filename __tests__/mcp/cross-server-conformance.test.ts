@@ -53,7 +53,7 @@ import { NextRequest } from "next/server";
 import { writeFileSync } from "node:fs";
 
 // ── Flip switch ─────────────────────────────────────────────────────────────
-const EXCHANGE_SDK_MIGRATED = false;
+const EXCHANGE_SDK_MIGRATED = true;
 
 // ── Mocks (no network, no database) ─────────────────────────────────────────
 vi.hoisted(() => {

@@ -7,7 +7,7 @@
  * distinct server identities, tool catalogs, and instructions.
  *
  * Server identity: contribution-exchange
- * Tool catalog: 10 Exchange tools (6 read-only + 4 mutation)
+ * Tool catalog: 11 Exchange tools (7 read-only + 4 mutation)
  * Transport: Streamable HTTP (POST-based JSON-RPC), protocol negotiation and
  * lifecycle (legacy 2025-era sessions AND stateless 2026-07-28) owned by the
  * SDK's createMcpHandler. Exchange surface: lib/exchange/mcp-sdk-server.ts.
