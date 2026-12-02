@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test __tests__/**/*.test.mjs",
     "test:canonical": "node --test __tests__/ingest/canonical.test.mjs",
+    "check:program-submission": "node --experimental-strip-types scripts/check-program-submission.mjs",
     "test:coverage": "c8 --reporter=text --reporter=lcov node --experimental-strip-types --test __tests__/**/*.test.mjs",
     "test:ui": "vitest run",
     "test:ui:watch": "vitest",
