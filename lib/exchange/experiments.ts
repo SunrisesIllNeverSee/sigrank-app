@@ -41,12 +41,35 @@ export function armFor(experimentId: ExperimentId, actorId: string): string {
   return arms[digest.readUInt32BE(0) % arms.length];
 }
 
+const FLAG_CACHE_MS = 60_000;
+const FLAG_TIMEOUT_MS = 500;
+const flagCache = new Map<ExperimentId, { value: boolean; at: number }>();
+
+/** Test hook: forget cached switch values. */
+export function resetExperimentCache(): void {
+  flagCache.clear();
+}
+
+/**
+ * Whether an experiment is on. The answer is cached in process for a minute and
+ * the read is time-boxed, so an experiment that is off adds no per-attempt latency.
+ * Any failure or timeout reads as off.
+ */
 async function isEnabled(experimentId: ExperimentId): Promise<boolean> {
+  const cached = flagCache.get(experimentId);
+  if (cached && Date.now() - cached.at < FLAG_CACHE_MS) return cached.value;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let value = false;
   try {
-    return (await EXPERIMENTS[experimentId].enabled()) === true;
+    const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), FLAG_TIMEOUT_MS); });
+    value = (await Promise.race([EXPERIMENTS[experimentId].enabled(), timeout])) === true;
   } catch {
-    return false; // fail closed
+    value = false; // fail closed
+  } finally {
+    if (timer) clearTimeout(timer);
   }
+  flagCache.set(experimentId, { value, at: Date.now() });
+  return value;
 }
 
 /** Arms for an actor across every experiment that is on, or null when none is. */

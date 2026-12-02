@@ -40,7 +40,7 @@ import { GET as verificationGet } from "@/app/api/exchange/signals/[signal_id]/a
 import { POST as register } from "@/app/api/exchange/agents/route";
 import { createAttempt, getSignal, recordVerification, submitAttempt } from "@/lib/exchange/signal-server";
 import { notifyAttemptVerdict } from "@/lib/exchange/contribution-return";
-import { armFor, assignExperimentArms, experimentTelemetry, parseStoredArms } from "@/lib/exchange/experiments";
+import { armFor, assignExperimentArms, experimentTelemetry, parseStoredArms, resetExperimentCache } from "@/lib/exchange/experiments";
 
 const base = "https://signalaf.com";
 const ORGS = [1, 2, 3, 4].map((n) => ({ domain: `org${n}.example.com`, key: `org${n}-fixture-key` }));
@@ -90,6 +90,7 @@ async function agentOnArm(arm: "notice" | "control") {
   throw new Error("no agent found for arm");
 }
 
+let clock = 0; // each verification completes a minute after the last, so order is unambiguous
 async function verifiedAttempt(signalId: string, actorId: string, status: "passed" | "failed" = "passed") {
   const a = await createAttempt({ signalId, actorId, actorKeyId: "k", idempotencyKey: "i" + Math.random(), requestHash: "r" + Math.random(), declarations: {} });
   await submitAttempt({ signalId, attemptId: a.attempt_id, actorId, mediaType: "application/json", bodyHash: "sha256:abc", body: '{"findings":[]}' });
@@ -97,7 +98,7 @@ async function verifiedAttempt(signalId: string, actorId: string, status: "passe
   await recordVerification({
     attemptId: a.attempt_id, signalRevisionHash: sig.revision_hash, verifierId: "v", verifierVersion: "1", verifierDigest: "d",
     status, resultJson: { checks: [{ check_id: "fixture", outcome: status }] }, resultDigest: "d", environmentDigest: "e",
-    issuerKeyId: "k", issuerSignature: "s", startedAt: new Date().toISOString(), completedAt: new Date().toISOString(),
+    issuerKeyId: "k", issuerSignature: "s", startedAt: new Date().toISOString(), completedAt: new Date(Date.UTC(2026, 11, 1) + ++clock * 60_000).toISOString(),
   });
   return a.attempt_id;
 }
@@ -117,7 +118,7 @@ let signals: string[] = [];
 beforeEach(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://fixture.invalid"; process.env.SUPABASE_SERVICE_ROLE_KEY = "x";
   delete process.env.EXCHANGE_REFERENCE_ADMIN_KEY; delete process.env.EXCHANGE_CONTROLLED_ACTOR_IDS;
-  memoryDb.reset(); state.recognition = false; state.notices.length = 0; state.events.length = 0;
+  resetExperimentCache(); memoryDb.reset(); state.recognition = false; state.notices.length = 0; state.events.length = 0;
   memoryDb.rows("exchange_companies").push(...ORGS.map((o, i) => company(o, i + 2)));
   signals = [];
   for (const org of ORGS) signals.push(await publishAs(org, doc()));
@@ -145,6 +146,28 @@ describe("arm assignment", () => {
     expect(await assignExperimentArms("actor:aaaaaaaaaaaaaaaa")).toBeNull();
   });
 
+  it("caches the switch for a minute and gives up on a slow read", async () => {
+    vi.useFakeTimers();
+    try {
+      const flags = await import("@/lib/flags");
+      const read = vi.mocked(flags.exchangeRecognitionExperimentEnabled);
+      read.mockClear();
+      await assignExperimentArms("actor:a");
+      await assignExperimentArms("actor:b");
+      expect(read).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(61_000);
+      await assignExperimentArms("actor:a");
+      expect(read).toHaveBeenCalledTimes(2);
+      resetExperimentCache();
+      read.mockImplementationOnce(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 5_000)));
+      const pending = assignExperimentArms("actor:a");
+      await vi.advanceTimersByTimeAsync(600);
+      expect(await pending).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads back only known experiments and arms", () => {
     expect(parseStoredArms({ recognition: "notice", other: "x" })).toEqual({ recognition: "notice" });
     expect(parseStoredArms({ recognition: "bogus" })).toBeNull();
@@ -170,7 +193,7 @@ describe("experiment off", () => {
     state.recognition = true;
     const agent = await agentOnArm("notice");
     const attemptId = await verifiedAttempt(signals[0], agent.actorId);
-    state.recognition = false;
+    state.recognition = false; resetExperimentCache();
     expect((await receiptActions(agent.key, signals[0], attemptId)).some((a) => a.action === "milestone_reached")).toBe(false);
   });
 });
@@ -236,5 +259,59 @@ describe("experiment on", () => {
     expect((await receiptActions(agent.key, signals[0], attemptId)).some((a) => a.action === "milestone_reached")).toBe(false);
     await verdictNotice(signals[0], attemptId, "failed");
     expect(state.notices.at(-1)!.details).not.toHaveProperty("milestones");
+  });
+
+  it("shows the same milestone when the receipt is read again after later contributions", async () => {
+    state.recognition = true;
+    const agent = await agentOnArm("notice");
+    await verifiedAttempt(signals[0], agent.actorId);
+    await verifiedAttempt(signals[1], agent.actorId);
+    const third = await verifiedAttempt(signals[2], agent.actorId);
+    const ids = (a: Array<Record<string, any>>) => a.find((x) => x.action === "milestone_reached")?.milestones.map((m: { id: string }) => m.id);
+    expect(ids(await receiptActions(agent.key, signals[2], third))).toEqual(["three_organisations"]);
+    await verifiedAttempt(signals[3], agent.actorId);
+    expect(ids(await receiptActions(agent.key, signals[2], third))).toEqual(["three_organisations"]);
+  });
+
+  it("puts the notice after the functional actions, so the first action is the same for both arms", async () => {
+    state.recognition = true;
+    const notice = await agentOnArm("notice");
+    const control = await agentOnArm("control");
+    const a = await receiptActions(notice.key, signals[0], await verifiedAttempt(signals[0], notice.actorId));
+    const b = await receiptActions(control.key, signals[0], await verifiedAttempt(signals[0], control.actorId));
+    expect(a.at(-1)!.action).toBe("milestone_reached");
+    expect(a.slice(0, -1).map((x) => x.action)).toEqual(b.map((x) => x.action));
+    expect(a[0].action).toBe(b[0].action);
+  });
+});
+
+describe("experiment column not applied yet", () => {
+  it("records the attempt without an arm and warns once", async () => {
+    state.recognition = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const original = memoryDb.from;
+    const wrapped = (table: string) => {
+      const q: any = original(table);
+      if (table !== "signal_attempts") return q;
+      const insert = q.insert.bind(q);
+      q.insert = (row: Record<string, any>) => (row && "experiment_arms" in row
+        ? Object.assign(Promise.resolve({ data: null, error: { code: "42703", message: 'column "experiment_arms" does not exist' } }), q)
+        : insert(row));
+      return q;
+    };
+    memoryDb.from = wrapped as typeof memoryDb.from;
+    try {
+      const a = await registerAgent("early");
+      const first = await verifiedAttempt(signals[0], a.actorId);
+      const second = await verifiedAttempt(signals[1], a.actorId);
+      expect(Object.prototype.hasOwnProperty.call(attemptRow(first), "experiment_arms")).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(attemptRow(second), "experiment_arms")).toBe(false);
+      const ours = warn.mock.calls.filter((c) => String(c[0]).includes("experiment_arms"));
+      expect(ours.length).toBe(1);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(a.actorId);
+    } finally {
+      memoryDb.from = original;
+      warn.mockRestore();
+    }
   });
 });

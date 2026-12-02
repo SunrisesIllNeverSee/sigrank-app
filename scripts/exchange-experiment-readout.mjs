@@ -8,9 +8,9 @@
  *
  * Definitions (activation and repeat are the activation readout's, applied to
  * each arm's attempts; see scripts/exchange-activation-readout.mjs)
- * - An agent belongs to the arm recorded on its attempts for the experiment.
- *   Attempts with no recorded arm (made while the experiment was off) are not
- *   in any arm.
+ * - An agent belongs to the arm recorded on its first attempt that has one, and
+ *   all of its attempts count in that arm. Agents with no recorded arm (all
+ *   attempts made while the experiment was off) are not in any arm.
  * - External traffic only. An attempt is external when the latest verification
  *   carries a Steward traffic_class of "external", and never when its actor is in
  *   EXCHANGE_CONTROLLED_ACTOR_IDS (applied here, at read time).
@@ -44,10 +44,15 @@ export function computeExperimentReadout({ experiment = "recognition", attempts,
   const arms = EXPERIMENT_ARMS[experiment];
   if (!arms) throw new Error(`Unknown experiment: ${experiment}`);
   const controlled = new Set(controlledActorIds);
-  const armOf = (attempt) => {
+  // An agent's arm is the one on its first attempt that has one, applied to all of its
+  // attempts, so earlier attempts made before assignment do not lose repeat counts.
+  const actorArm = new Map();
+  const ordered = [...attempts].sort((a, b) => String(a.created_at ?? a.submitted_at ?? "").localeCompare(String(b.created_at ?? b.submitted_at ?? "")) || String(a.id).localeCompare(String(b.id)));
+  for (const attempt of ordered) {
     const value = attempt.experiment_arms?.[experiment];
-    return arms.includes(value) ? value : null;
-  };
+    if (arms.includes(value) && !actorArm.has(attempt.actor_id)) actorArm.set(attempt.actor_id, value);
+  }
+  const armOf = (attempt) => actorArm.get(attempt.actor_id) ?? null;
   const out = arms.map((arm) => {
     const inArm = attempts.filter((a) => armOf(a) === arm);
     const agents = new Set(inArm.filter((a) => !controlled.has(a.actor_id)).map((a) => a.actor_id)).size;

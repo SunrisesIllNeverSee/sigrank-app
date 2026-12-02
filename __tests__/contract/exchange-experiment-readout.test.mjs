@@ -77,3 +77,12 @@ test("attempts made while the experiment was off belong to no arm", () => {
 test("an unknown experiment is an error", () => {
   assert.throws(() => computeExperimentReadout({ experiment: "nope", attempts: [], verifications: [], signals }), /Unknown experiment/);
 });
+
+test("an agent's arm, from its first attempt that has one, applies to all of its attempts", () => {
+  const rows = merge(arm("notice", 30, { repeats: 3 }), arm("control", 30));
+  // Strip the arm from the first attempt of the three repeaters: their second attempt still carries it.
+  for (const a of rows.attempts) if (/^notice-[012]-1$/.test(a.id)) delete a.experiment_arms;
+  const out = computeExperimentReadout({ ...rows, signals });
+  assert.equal(armResult(out, "notice").external_activations, 30);
+  assert.equal(armResult(out, "notice").repeat_rate, 0.1);
+});

@@ -620,6 +620,13 @@ export async function countConcurrentAttempts(signalId: string, actorId: string)
 
 // ─── Create an attempt (§10.2) ───────────────────────────────────────────────
 
+let warnedExperimentColumn = false;
+function warnExperimentColumnMissing() {
+  if (warnedExperimentColumn) return;
+  warnedExperimentColumn = true;
+  console.warn("exchange: an experiment is on but signal_attempts.experiment_arms does not exist yet; attempts are being recorded without an arm. Apply the experiment migration.");
+}
+
 export async function createAttempt(input: {
   signalId: string;
   actorId: string;
@@ -700,6 +707,7 @@ export async function createAttempt(input: {
   let { error: insertError } = await db.from("signal_attempts").insert({ ...attemptRow, ...(experimentArms ? { experiment_arms: experimentArms } : {}) });
   if (insertError && experimentArms && (insertError.code === "42703" || /experiment_arms/.test(insertError.message ?? ""))) {
     // The column is not there yet: record the attempt without an arm rather than fail it.
+    warnExperimentColumnMissing();
     experimentArms = null;
     ({ error: insertError } = await db.from("signal_attempts").insert(attemptRow));
   }
@@ -888,10 +896,16 @@ export async function recordVerification(input: {
   // can receive a verification result. A withdrawn or expired attempt
   // should not have a verification recorded against it — the Steward is
   // trusted, but this prevents stale worker jobs from corrupting state.
-  const { data: attempt } = await db.from("signal_attempts")
-    .select("*")
+  const attemptColumns = "status, signal_id, signal_revision, signal_revision_hash, submission_body_hash, actor_id";
+  let attemptRead = await db.from("signal_attempts")
+    .select(`${attemptColumns}, experiment_arms`)
     .eq("id", input.attemptId)
     .maybeSingle();
+  if (attemptRead.error && /experiment_arms/.test(attemptRead.error.message ?? "")) {
+    // The experiments migration is not applied yet: read the columns that exist.
+    attemptRead = await db.from("signal_attempts").select(attemptColumns).eq("id", input.attemptId).maybeSingle();
+  }
+  const attempt = attemptRead.data as Record<string, any> | null;
   if (!attempt) throw new Error("Attempt not found");
   if (["created", "withdrawn", "expired"].includes(attempt.status) || !attempt.submission_body_hash) {
     throw new Error(`Cannot record verification for attempt in status ${attempt.status}`);

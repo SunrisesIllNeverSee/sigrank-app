@@ -155,13 +155,14 @@ export async function buildVerificationReceipt(
     signal = null;
   }
   const nextActions: NextAction[] = [];
-  const notice = await recognitionNotice(attempt, verification.status);
-  if (notice) nextActions.push(notice);
   if (verification.status === "passed") {
     const proposal = proposalAction(signal, attempt);
     if (proposal) nextActions.push(proposal);
   }
   nextActions.push(...(await otherOpenSignals(signalId)));
+  // After the functional actions, so the first action is the same for every arm.
+  const notice = await recognitionNotice(attempt, verification.status);
+  if (notice) nextActions.push(notice);
   const resubmission = await buildResubmissionBlock({
     attempt,
     status: verification.status,
