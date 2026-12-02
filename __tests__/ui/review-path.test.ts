@@ -22,3 +22,14 @@ describe("reviewPath", () => {
     expect(reviewPath("https://signalaf.com///evil.example", origin)).toBe("/evil.example");
   });
 });
+
+describe("reviewPath editor check", () => {
+  it("blocks encoded and case variants of the editor", () => {
+    expect(reviewPath("/%65ditor", origin)).toBeNull();
+    expect(reviewPath("/EDITOR/x", origin)).toBeNull();
+  });
+
+  it("allows routes that only start with the same letters", () => {
+    expect(reviewPath("/editorial", origin)).toBe("/editorial");
+  });
+});

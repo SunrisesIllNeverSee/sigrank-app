@@ -12,6 +12,12 @@ export function reviewPath(value: string, origin: string): string | null {
   }
   if (url.origin !== origin) return null;
   const pathname = "/" + url.pathname.replace(/^\/+/, "");
-  if (pathname.startsWith("/editor")) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname).toLowerCase();
+  } catch {
+    return null;
+  }
+  if (decoded === "/editor" || decoded.startsWith("/editor/")) return null;
   return pathname + url.search + url.hash;
 }

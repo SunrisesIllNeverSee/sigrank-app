@@ -24,6 +24,13 @@ describe("apiKeyValid", () => {
     expect(apiKeyValid(req())).toBe(false);
   });
 
+  it("rejects values longer than the compare window", () => {
+    const key = "k".repeat(600);
+    vi.stubEnv("SIGRANK_API_KEY", key);
+    expect(apiKeyValid(req(key))).toBe(false);
+    expect(apiKeyValid(req("k".repeat(512) + "x".repeat(88)))).toBe(false);
+  });
+
   it("rejects every request when no key is configured", () => {
     vi.stubEnv("SIGRANK_API_KEY", "");
     expect(apiKeyValid(req(""))).toBe(false);

@@ -10,21 +10,22 @@ import { problemResponse } from "@/lib/infra/problem";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 
 /**
- * Length-safe constant-time string comparison for API key validation.
- * Both inputs are zero-padded to the same length before timingSafeEqual, so
- * comparison time does not depend on where they differ or on a length
- * mismatch; equal padded bytes only count as a match when the original
- * lengths are equal too. No hashing is involved: nothing here is stored.
+ * Constant-time string comparison for API key validation. Both values are
+ * copied into fixed-size zero-filled buffers, so the compare always covers
+ * the same number of bytes whatever the input lengths; the length check then
+ * rejects values that only match after padding. No hashing is involved:
+ * nothing here is stored.
  */
+const COMPARE_BYTES = 512;
 function safeEqualStrings(a: string, b: string): boolean {
   const ba = Buffer.from(a, "utf8");
   const bb = Buffer.from(b, "utf8");
-  const len = Math.max(ba.length, bb.length);
-  const pa = Buffer.alloc(len);
-  const pb = Buffer.alloc(len);
-  ba.copy(pa);
-  bb.copy(pb);
-  return timingSafeEqual(pa, pb) && ba.length === bb.length;
+  const pa = Buffer.alloc(COMPARE_BYTES);
+  const pb = Buffer.alloc(COMPARE_BYTES);
+  ba.copy(pa, 0, 0, COMPARE_BYTES);
+  bb.copy(pb, 0, 0, COMPARE_BYTES);
+  const same = timingSafeEqual(pa, pb);
+  return same && ba.length === bb.length && ba.length <= COMPARE_BYTES;
 }
 
 /** Max entries an unauthenticated caller may read (the public "top N"). */
