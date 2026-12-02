@@ -888,6 +888,8 @@ export async function recordVerification(input: {
     attempt_id: input.attemptId,
     verification_id: verificationId,
     outcome: input.status,
+    run_number: runNumber,
+    repeat: attempt.status === "verified",
     traffic_class: signalTrafficClass(attempt.actor_id, input.trafficClass),
   });
 
@@ -1055,13 +1057,18 @@ export async function recordProposalOrigin(input: {
   });
 
   if (input.originKind === "exchange_signal") {
+    let actorId: string | null = null;
+    if (input.attemptId) {
+      const { data } = await db.from("signal_attempts").select("actor_id").eq("id", input.attemptId).maybeSingle();
+      actorId = typeof data?.actor_id === "string" ? data.actor_id : null;
+    }
     await recordSignalLifecycle("proposal_linked", {
       signal_id: input.signalId ?? null,
       signal_revision: input.signalRevision ?? null,
       attempt_id: input.attemptId ?? null,
       verification_id: input.verificationId ?? null,
       proposal_id: input.proposalId,
-      traffic_class: "unclassified",
+      traffic_class: signalTrafficClass(actorId),
     });
   }
 }

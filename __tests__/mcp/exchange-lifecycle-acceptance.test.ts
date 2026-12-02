@@ -178,6 +178,7 @@ describe("EX-10 isolated end-to-end participation",()=>{
     expect((await verifier(vr,"other.example",otherKey)).status).toBe(403);
     expect((await verifier({...vr,signal_revision_hash:revision2.revision_hash})).status).toBe(409);
     expect((await verifier({...vr,verifier:{...original.verification.verifier,digest:"wrong"}})).status).toBe(409);
+    expect((await verifier({...vr,traffic_class:"internal"})).status).toBe(400);
     const approved=await verifier(vr);
     expect(approved.status).toBe(201);
     const verification=await approved.json();
