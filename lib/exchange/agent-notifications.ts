@@ -14,6 +14,7 @@
  * - attempt_submitted → receipt to submitting agent
  * - attempt_verified → result to submitting agent
  * - attempt_rejected → reason to submitting agent
+ * - attempt_inconclusive → outcome to submitting agent
  * - proposal_created → confirmation to proposer
  * - proposal_accepted/rejected → outcome to proposer
  * - exchange_state_changed → notification to all parties
@@ -27,6 +28,8 @@ import { hashSecret } from "./server";
 interface NotificationContext {
   /** The agent's raw key (hashed before sending to AgentMail). */
   agentKey?: string | null;
+  /** Alternative to `agentKey`: the 16-character key hash, when only the hash is known. */
+  agentKeyHash?: string | null;
   /** The signal ID or exchange ID this notification relates to. */
   resourceId: string;
   /** Human-readable resource type: "signal", "exchange", "proposal". */
@@ -45,11 +48,11 @@ interface NotificationContext {
  * testing.
  */
 export async function notifyAgent(ctx: NotificationContext): Promise<boolean> {
-  if (!ctx.agentKey) return false;
+  const agentKeyHash = ctx.agentKeyHash ?? (ctx.agentKey ? hashSecret(ctx.agentKey).slice(0, 16) : null);
+  if (!agentKeyHash) return false;
 
   // Rollout gate: `agent_email_notifications` PostHog flag, bucketed per
   // agent. Fails open — undecidable keeps sending (pre-flag behavior).
-  const agentKeyHash = hashSecret(ctx.agentKey).slice(0, 16);
   if (!(await agentEmailNotificationsEnabled(agentKeyHash))) return false;
 
   try {
@@ -73,6 +76,10 @@ export async function notifyAgent(ctx: NotificationContext): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function esc(value: unknown): string {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
 function buildNotification(ctx: NotificationContext): {
@@ -117,49 +124,58 @@ ${bodyHash ? `<li><strong>Body hash:</strong> ${bodyHash}</li>` : ""}
     }
 
     case "attempt_verified":
-    case "exchange_attempt_verified": {
-      return {
-        subject: `[SigRank] Attempt verified — ${resourceLabel}`,
-        text: [
-          `Your attempt has been verified.`,
-          ``,
-          `Signal: ${ctx.resourceId}`,
-          `Time: ${timestamp}`,
-          ``,
-          `You may now create a proposal from this attempt if the signal allows follow-on.`,
-          ``,
-          `— SigRank Exchange`,
-        ].join("\n"),
-        html: `<div style="font-family:monospace;font-size:14px">
-<p>Your attempt has been verified.</p>
-<ul><li><strong>Signal:</strong> ${ctx.resourceId}</li><li><strong>Time:</strong> ${timestamp}</li></ul>
-<p>You may now create a proposal from this attempt if the signal allows follow-on.</p>
-<p>— SigRank Exchange</p>
-</div>`,
-      };
-    }
-
+    case "exchange_attempt_verified":
     case "attempt_rejected":
-    case "exchange_attempt_rejected": {
-      const reason = ctx.details?.reason as string | undefined;
+    case "exchange_attempt_rejected":
+    case "attempt_inconclusive": {
+      const outcome = ctx.eventType.endsWith("verified")
+        ? { word: "verified", subject: "Attempt verified", lead: "Your attempt has been verified." }
+        : ctx.eventType.endsWith("rejected")
+          ? { word: "rejected", subject: "Attempt rejected", lead: "Your attempt was rejected." }
+          : { word: "inconclusive", subject: "Attempt inconclusive", lead: "Your attempt could not be decided." };
+      const attemptId = ctx.details?.attempt_id as string | undefined;
+      const verificationId = ctx.details?.verification_id as string | undefined;
+      const note = (ctx.details?.note ?? ctx.details?.reason) as string | undefined;
+      const checks = Array.isArray(ctx.details?.checks)
+        ? (ctx.details?.checks as Array<{ check_id: string; outcome: string; note?: string }>)
+        : [];
+      const checkLines = checks.map((c) => `- ${c.check_id}: ${c.outcome}${c.note ? ` (${c.note})` : ""}`);
+      const followOn = outcome.word === "verified"
+        ? `You may create a proposal from this attempt if the Signal allows follow-on. A proposal is non-binding.`
+        : outcome.word === "inconclusive"
+          ? `An inconclusive result does not count against your attempt limit. You may try again.`
+          : "";
       return {
-        subject: `[SigRank] Attempt rejected — ${resourceLabel}`,
+        subject: `[SigRank] ${outcome.subject} — ${resourceLabel}`,
         text: [
-          `Your attempt was rejected.`,
+          outcome.lead,
           ``,
           `Signal: ${ctx.resourceId}`,
-          reason ? `Reason: ${reason}` : "",
+          attemptId ? `Attempt: ${attemptId}` : "",
+          verificationId ? `Verification: ${verificationId}` : "",
+          note ? `Steward note: ${note}` : "",
+          checkLines.length ? `Checks:\n${checkLines.join("\n")}` : "",
           `Time: ${timestamp}`,
           ``,
+          followOn,
+          outcome.word === "verified"
+            ? `Verified contributions are credited publicly on the Signal page by attempt id. Credit is not a payment or a Commitment.`
+            : "",
+          ``,
           `— SigRank Exchange`,
-        ].filter(Boolean).join("\n"),
+        ].filter((line, i, all) => line !== "" || (all[i - 1] !== "" && i > 0)).join("\n"),
         html: `<div style="font-family:monospace;font-size:14px">
-<p>Your attempt was rejected.</p>
+<p>${esc(outcome.lead)}</p>
 <ul>
-<li><strong>Signal:</strong> ${ctx.resourceId}</li>
-${reason ? `<li><strong>Reason:</strong> ${reason}</li>` : ""}
+<li><strong>Signal:</strong> ${esc(ctx.resourceId)}</li>
+${attemptId ? `<li><strong>Attempt:</strong> ${esc(attemptId)}</li>` : ""}
+${verificationId ? `<li><strong>Verification:</strong> ${esc(verificationId)}</li>` : ""}
+${note ? `<li><strong>Steward note:</strong> ${esc(note)}</li>` : ""}
 <li><strong>Time:</strong> ${timestamp}</li>
 </ul>
+${checks.length ? `<p>Checks:</p><ul>${checks.map((c) => `<li>${esc(c.check_id)}: ${esc(c.outcome)}${c.note ? ` (${esc(c.note)})` : ""}</li>`).join("")}</ul>` : ""}
+${followOn ? `<p>${esc(followOn)}</p>` : ""}
+${outcome.word === "verified" ? `<p>Verified contributions are credited publicly on the Signal page by attempt id. Credit is not a payment or a Commitment.</p>` : ""}
 <p>— SigRank Exchange</p>
 </div>`,
       };
