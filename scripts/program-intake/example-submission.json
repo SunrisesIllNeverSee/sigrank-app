@@ -1,0 +1,12 @@
+{
+  "name": "Northwind Accelerator Spring 2027",
+  "organization": "Northwind Ventures",
+  "canonical_url": "https://northwind.example/apply",
+  "host_domain": "northwind.example",
+  "description": "A twelve week accelerator for early stage hardware founders with a stipend and a demo day.",
+  "classification": { "kind": "accelerator", "vertical": "tech" },
+  "why_catalogue": "Open to first-time founders and not yet covered by common application banks.",
+  "supporting_source_url": "https://news.example/northwind-spring-2027",
+  "discovered_at": "2026-12-01",
+  "notes": "Applications close in March."
+}
