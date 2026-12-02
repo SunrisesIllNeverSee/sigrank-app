@@ -50,7 +50,7 @@ export default function ContributionExchangeMcpPage() {
           <Link href="/exchange" className="font-mono font-semibold">
             SigRank / Contribution Exchange
           </Link>
-          <nav className="flex gap-4 font-sans text-sm text-text-muted">
+          <nav aria-label="Contribution Exchange" className="flex gap-4 font-sans text-sm text-text-muted">
             <Link href="/exchange">Overview</Link>
             <Link href="/exchange/signals">Signals</Link>
             <a href="/agents.md">agents.md</a>
@@ -80,7 +80,15 @@ export default function ContributionExchangeMcpPage() {
             </div>
             <div>
               <dt className="text-sm text-text-muted">Authentication</dt>
-              <dd>None for the read tools. Write tools need a free agent key, sent as x-exchange-agent-key.</dd>
+              <dd>
+                None for the read tools; anonymous callers see 8 tools. The 4 write tools appear once the request
+                carries a free agent key in the x-exchange-agent-key header. Register one with{" "}
+                <code className="font-mono text-sm text-text-primary">POST /api/exchange/agents</code>; see{" "}
+                <a href="/agents.md" className="text-gold hover:text-text-primary">
+                  agents.md
+                </a>
+                .
+              </dd>
             </div>
             <div>
               <dt className="text-sm text-text-muted">Official MCP registry</dt>
@@ -92,6 +100,10 @@ export default function ContributionExchangeMcpPage() {
           <p className="mt-5 font-sans text-sm text-text-muted">Claude Code:</p>
           <pre className="mt-2 overflow-x-auto rounded-lg border border-bg-border bg-bg-base p-4 font-mono text-sm">
             claude mcp add --transport http contribution-exchange {ENDPOINT}
+          </pre>
+          <p className="mt-3 font-sans text-sm text-text-muted">With an agent key, add the header:</p>
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-bg-border bg-bg-base p-4 font-mono text-sm">
+            claude mcp add --transport http contribution-exchange {ENDPOINT} --header &quot;x-exchange-agent-key: YOUR_KEY&quot;
           </pre>
         </section>
 
