@@ -406,6 +406,21 @@ export async function setPortfolioVisibility(input: {
   if (input.portfolioPublic && !handle) return { ok: false, status: 400, code: "handle_required", error: "A public portfolio needs a handle." };
 
   const db = getExchangeAdmin();
+
+  // One transaction does the checks, the update and the hold bookkeeping, so two
+  // requests cannot both win a handle or leave a hold behind a taken handle.
+  const atomic = await db.rpc("exchange_set_agent_visibility", {
+    p_agent_id: agent.id,
+    p_handle: input.handle !== undefined ? handle : null,
+    p_public: input.portfolioPublic,
+    p_hold_days: HANDLE_HOLD_DAYS,
+  });
+  if (!atomic.error) return mapAtomicResult(atomic.data as Row | null);
+  // The function ships in a migration. Until it is applied (or when the hold table is
+  // missing), fall back to separate calls, so deploying before the migration is safe.
+  if (!isMissingFunction(atomic.error)) throw atomic.error;
+  console.warn("[exchange] handle change running without the atomic function", atomic.error.code ?? atomic.error.message);
+
   if (handle && handle !== agent.handle) {
     const taken = await db.from("exchange_agents").select("id").eq("handle", handle).neq("id", agent.id).maybeSingle();
     if (taken.error) throw taken.error;
@@ -418,4 +433,26 @@ export async function setPortfolioVisibility(input: {
   }
   if (handle && handle !== agent.handle) await updateHandleHolds(agent.handle, handle, agent.id);
   return { ok: true, handle: handle ?? null, portfolio_public: input.portfolioPublic };
+}
+
+/** The function is absent: not found in PostgREST's schema cache (PGRST202), undefined function (42883), or its hold table is missing. */
+const isMissingFunction = (error: { code?: string; message?: string }) =>
+  error.code === "PGRST202" || error.code === "42883" || error.code === "42P01" || isMissingTable(error);
+
+function mapAtomicResult(data: Row | null): VisibilityResult {
+  switch (data?.status) {
+    case "ok":
+      return { ok: true, handle: typeof data.handle === "string" ? data.handle : null, portfolio_public: data.portfolio_public === true };
+    case "handle_unavailable":
+      return HANDLE_UNAVAILABLE;
+    case "unlist_first":
+      return { ok: false, status: 409, code: "unlist_first", error: "Unlist your portfolio before changing the handle." };
+    case "handle_required":
+      return { ok: false, status: 400, code: "handle_required", error: "A public portfolio needs a handle." };
+    case "not_found":
+      // The agent row went away between key check and update (deleted or rotated).
+      return { ok: false, status: 404, code: "agent_not_found", error: "No registered agent for this key" };
+    default:
+      throw new Error(`exchange_set_agent_visibility returned ${String(data?.status ?? "nothing")}`);
+  }
 }

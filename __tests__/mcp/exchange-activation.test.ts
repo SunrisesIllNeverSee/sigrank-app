@@ -17,7 +17,7 @@ vi.mock("@/lib/infra/distributed-rate-limit", () => ({
 
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
-  return { createClient: () => ({ from: memoryDb.from }) };
+  return { createClient: () => ({ from: memoryDb.from, rpc: memoryDb.rpc }) };
 });
 vi.mock("@/lib/exchange/server", async (orig) => ({
   ...(await orig<typeof import("@/lib/exchange/server")>()),

@@ -16,7 +16,7 @@ vi.mock("posthog-node", () => ({
 }));
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
-  return { createClient: () => ({ from: memoryDb.from }) };
+  return { createClient: () => ({ from: memoryDb.from, rpc: memoryDb.rpc }) };
 });
 
 import { memoryDb } from "./helpers/memory-db";

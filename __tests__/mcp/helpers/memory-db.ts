@@ -118,13 +118,27 @@ export const memoryDb = (() => {
     };
     return q;
   }
+  // Stored procedures a test provides. A name with no handler answers as PostgREST does for a function that does not exist.
+  const rpcHandlers = new Map<string, (args: Row) => Row | Promise<Row>>();
+  const rpcCalls: Array<{ name: string; args: Row }> = [];
+  function rpc(name: string, args: Row = {}) {
+    return Promise.resolve().then(async () => {
+      rpcCalls.push({ name, args });
+      const handler = rpcHandlers.get(name);
+      if (!handler) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${name} in the schema cache` } };
+      return handler(args);
+    });
+  }
   return {
     tables,
     rows,
     from,
+    rpc,
+    rpcHandlers,
+    rpcCalls,
     writes,
     /** Make the next matching call on `table` (optionally one operation) answer with this error. */
     fail(table: string, error: Row, opts: { op?: string; sticky?: boolean; columns?: RegExp } = {}) { faults.push({ table, op: opts.op, error, sticky: !!opts.sticky, columns: opts.columns }); },
-    reset() { tables.clear(); writes.length = 0; faults.length = 0; n = 0; },
+    reset() { rpcHandlers.clear(); rpcCalls.length = 0; tables.clear(); writes.length = 0; faults.length = 0; n = 0; },
   };
 })();

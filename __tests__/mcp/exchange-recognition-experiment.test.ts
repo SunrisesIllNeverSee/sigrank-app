@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 const state = vi.hoisted(() => ({ recognition: false, notices: [] as Array<Record<string, any>>, events: [] as Array<Record<string, any>> }));
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
-  return { createClient: () => ({ from: memoryDb.from }) };
+  return { createClient: () => ({ from: memoryDb.from, rpc: memoryDb.rpc }) };
 });
 vi.mock("@/lib/infra/posthog/server", () => ({
   captureServer: vi.fn(async (_id: string, event: string, props: Record<string, any>) => { state.events.push({ event, ...props }); }),
