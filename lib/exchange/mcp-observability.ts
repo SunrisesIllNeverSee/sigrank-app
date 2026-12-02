@@ -140,6 +140,9 @@ export function boundTargetDomain(v: unknown): string | null {
 export function boundRequestId(v: unknown): string | null {
   return typeof v === "string" && /^[A-Za-z0-9._:-]{1,64}$/.test(v) ? v : null;
 }
+export function boundResourceId(v: unknown): string | null {
+  return typeof v === "string" && /^[A-Za-z0-9_.:-]{1,200}$/.test(v) ? v : null;
+}
 export function boundAgentIdentity(v: unknown): string | null {
   return typeof v === "string" && /^key_[0-9a-f]{12}$/.test(v) ? v : null;
 }
@@ -292,8 +295,8 @@ export async function recordMcpCall(record: McpCallRecord): Promise<void> {
       error_code: record.error_code ?? null,
       duration_ms: record.duration_ms ?? null,
       idempotent_replay: record.idempotent_replay ?? false,
-      signal_id: record.signal_id ?? null,
-      attempt_id: record.attempt_id ?? null,
+      signal_id: boundResourceId(record.signal_id),
+      attempt_id: boundResourceId(record.attempt_id),
       proposal_id: record.proposal_id ?? null,
       ip_hash: record.ip_hash ?? null,
       metadata: {

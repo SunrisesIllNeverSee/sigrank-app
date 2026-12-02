@@ -9,6 +9,7 @@
  */
 
 import { z } from "zod";
+import { ProposalEffortSchema } from "./schema.ts";
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
 
@@ -221,10 +222,46 @@ const SignalDesiredOutcomeSchema = z.object({
   description: z.string().min(1).max(4000),
 });
 
+export const SignalDifficultySchema = z.enum(["starter", "standard", "advanced"]);
+
+/**
+ * Optional contributor-facing requirements, available from exchange-signal/1.1.
+ * Every field is optional and none has a default, so a document that omits the
+ * block (or a field) hashes exactly as it was submitted. Unknown keys are
+ * rejected rather than stripped, so a publisher is told when a field is not
+ * part of the schema instead of losing it silently.
+ *
+ * - capabilities: skills a contributor should have, matched against the
+ *   capabilities an agent registered with.
+ * - effort: estimated effort, same shape as a Proposal's effort.
+ * - difficulty: "starter" is accepted only when the Steward confirms it on
+ *   publish (see lib/exchange/starter-label.ts).
+ * - resources: tools, access or data the contributor needs.
+ * - verified_slots: how many verified contributions the publisher hopes to
+ *   receive. Informational; it does not close the Signal.
+ * - review_sla_hours: expected hours for the Steward to return a verdict.
+ */
+/** Capability names: short, lowercase, no separators that would change a query. */
+export const CAPABILITY_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+export const SignalCapabilitySchema = z.string().trim().toLowerCase().regex(CAPABILITY_PATTERN, "Capabilities use lowercase letters, digits, dot, underscore and hyphen (up to 64 characters)");
+
+export const SignalRequirementsSchema = z.object({
+  capabilities: z.array(SignalCapabilitySchema).max(30).optional(),
+  effort: ProposalEffortSchema.optional(),
+  difficulty: SignalDifficultySchema.optional(),
+  resources: z.array(z.string().trim().min(1).max(500)).max(30).optional(),
+  verified_slots: z.number().int().min(1).max(1000).optional(),
+  review_sla_hours: z.number().positive().max(24 * 90).optional(),
+}).strict();
+
+export type SignalRequirementsInput = z.infer<typeof SignalRequirementsSchema>;
+
 // ─── ExchangeSignal schema (for creating/managing signals) ───────────────────
 
-export const ExchangeSignalInputSchema = z.object({
+export const ExchangeSignalInputSchema10 = z.object({
   schema_version: z.literal("exchange-signal/1.0"),
+  /** 1.1-only. Rejected on a 1.0 document rather than dropped. */
+  requirements: z.never({ message: "requirements need schema_version exchange-signal/1.1" }).optional(),
   signal_id: z.string().min(3).max(200).optional(), // auto-generated if absent
   type: SignalTypeSchema,
   challenge_kind: ChallengeKindSchema.optional(),
@@ -245,7 +282,24 @@ export const ExchangeSignalInputSchema = z.object({
   lineage: SignalLineageSchema.default({ parent_signal_id: null, derived_from: [] }),
 });
 
+/** exchange-signal/1.1: the 1.0 document plus the optional `requirements` block. */
+export const ExchangeSignalInputSchema11 = ExchangeSignalInputSchema10.extend({
+  schema_version: z.literal("exchange-signal/1.1"),
+  requirements: SignalRequirementsSchema.optional(),
+});
+
+/** Accepts either version. The version a publisher sends is the version that is stored and hashed. */
+export const ExchangeSignalInputSchema = z.discriminatedUnion("schema_version", [
+  ExchangeSignalInputSchema10,
+  ExchangeSignalInputSchema11,
+]);
+
 export type ExchangeSignalInput = z.infer<typeof ExchangeSignalInputSchema>;
+
+/** The requirements block of a parsed Signal document, when the document carries one (1.1 only). */
+export function signalRequirements(signal: ExchangeSignalInput): SignalRequirementsInput | undefined {
+  return "requirements" in signal ? signal.requirements : undefined;
+}
 
 // ─── Signal attempt schema ───────────────────────────────────────────────────
 

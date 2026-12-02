@@ -119,6 +119,12 @@ export async function PATCH(
     );
   }
 
+  const { declaresStarter, stewardConfirmsRequest, STARTER_LABEL_ERROR } = await import("@/lib/exchange/starter-label");
+  const stewardConfirmed = stewardConfirmsRequest(domain);
+  if (declaresStarter(parsed.data) && !stewardConfirmed) {
+    return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
+  }
+
   // For draft signals, PATCH publishes (draft → published). For already-
   // published/paused signals, PATCH creates a new immutable revision without
   // changing the status (§3.3). Terminal states (closed/withdrawn/expired)
@@ -146,6 +152,7 @@ export async function PATCH(
     const result = usePublish
       ? await publishSignal({
           signalId: signal_id,
+          stewardConfirmed,
           signal: parsed.data,
           publisherDomain: domain,
           stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",
@@ -153,6 +160,7 @@ export async function PATCH(
         })
       : await createRevision({
           signalId: signal_id,
+          stewardConfirmed,
           signal: parsed.data,
           publisherDomain: domain,
           stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAttemptSignal, recordVerification } from "@/lib/exchange/signal-server";
 import { notifyAttemptVerdict } from "@/lib/exchange/contribution-return";
-import { authenticateCompany, getExchangeAdmin, normalizeDomain } from "@/lib/exchange/server";
+import { authenticateCompany, getExchangeAdmin, normalizeDomain, referenceDomain } from "@/lib/exchange/server";
 
 /**
  * POST /internal/exchange/signal-verifications — internal verification route (§10.3).
@@ -77,7 +77,9 @@ export async function POST(req: NextRequest) {
       issuerSignature: body.signature ?? "",
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
-      trafficClass: body.traffic_class,
+      // Only the Signal's Steward may classify traffic; a publisher's value is ignored.
+      trafficClass:
+        normalized === referenceDomain() && normalized === normalizeDomain(signal.publisher.steward ?? "") ? body.traffic_class : undefined,
     });
 
     // Tell the submitting agent the outcome. Best-effort: never fails this request.

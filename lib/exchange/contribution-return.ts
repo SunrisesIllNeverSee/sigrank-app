@@ -17,6 +17,7 @@ import "server-only";
 import { notifyAgent } from "./agent-notifications";
 import { getExchangeAdmin } from "./server";
 import { getAttemptSignal, listSignals } from "./signal-server";
+import { controlledActorIds } from "./signal-telemetry";
 import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
 const MAX_CHECKS = 50;
@@ -192,42 +193,72 @@ export interface PublicVerifiedContributions {
   attempts: Array<{ attempt_id: string; verified_at: string | null; revision: number | null }>;
 }
 
+const PAGE = 1000;
+const ID_CHUNK = 200;
+
+type VerifiedAttemptRow = { id: string; actor_id: string | null; signal_revision: number | null; updated_at: string };
+type RunRow = { attempt_id: string; status: string; run_number: number; completed_at: string | null; traffic_class?: string | null };
+
+const missingTrafficClass = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || /traffic_class/.test(e.message ?? ""));
+
 /**
  * Public record of passed attempts on a Signal. Attempt id, date and revision only.
+ * Attempts classed `controlled` (our own test runs) are left out of both the count
+ * and the list, so the public number is outside participation only. The rule is
+ * the activation readout's: an attempt is controlled when its actor is on the
+ * configured controlled list or its latest verification run carries a Steward
+ * traffic_class of "controlled". Everything is read for this Signal only, paged,
+ * so the count is exact with no row cap and no long filter URLs.
  * Throws when the data cannot be read, so callers can say "unavailable" rather than
  * showing a false zero.
  */
 export async function getPublicVerifiedContributions(signalId: string): Promise<PublicVerifiedContributions> {
-  const empty = { count: 0, attempts: [] };
-  {
-    const db = getExchangeAdmin();
-    const { data: attempts, count, error } = await db
+  const db = getExchangeAdmin();
+  const controlledActors = controlledActorIds();
+
+  const attempts: VerifiedAttemptRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await db
       .from("signal_attempts")
-      .select("id, signal_revision, updated_at", { count: "exact" })
+      .select("id, actor_id, signal_revision, updated_at")
       .eq("signal_id", signalId)
       .eq("status", "verified")
       .order("updated_at", { ascending: false })
-      .limit(MAX_PUBLIC_LIST);
-    if (error) throw error;
-    if (!attempts?.length) return empty;
-
-    const { data: verifications, error: verificationError } = await db
-      .from("signal_verifications")
-      .select("attempt_id, completed_at")
-      .in("attempt_id", attempts.map((a: { id: string }) => a.id))
-      .eq("status", "passed")
-      .order("run_number", { ascending: false });
-    if (verificationError) throw verificationError;
-    const verifiedAt = new Map<string, string>();
-    for (const v of verifications ?? []) if (!verifiedAt.has(v.attempt_id)) verifiedAt.set(v.attempt_id, v.completed_at);
-
-    return {
-      count: typeof count === "number" ? count : attempts.length,
-      attempts: attempts.map((a: { id: string; signal_revision: number | null; updated_at: string }) => ({
-        attempt_id: a.id,
-        verified_at: verifiedAt.get(a.id) ?? null,
-        revision: a.signal_revision ?? null,
-      })),
-    };
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (page.error) throw page.error;
+    const data = (page.data ?? []) as VerifiedAttemptRow[];
+    attempts.push(...data);
+    if (data.length < PAGE) break;
   }
+  if (attempts.length === 0) return { count: 0, attempts: [] };
+
+  // Latest run per attempt (highest run_number), read in id chunks.
+  const latest = new Map<string, RunRow>();
+  const latestPassedAt = new Map<string, string>();
+  for (let i = 0; i < attempts.length; i += ID_CHUNK) {
+    const ids = attempts.slice(i, i + ID_CHUNK).map((a) => a.id);
+    const read = (columns: string) =>
+      db.from("signal_verifications").select(columns).in("attempt_id", ids).order("run_number", { ascending: false });
+    let runs = await read("attempt_id, status, run_number, completed_at, traffic_class");
+    if (missingTrafficClass(runs.error)) runs = await read("attempt_id, status, run_number, completed_at");
+    if (runs.error) throw runs.error;
+    for (const v of (runs.data ?? []) as unknown as RunRow[]) {
+      if (!latest.has(v.attempt_id)) latest.set(v.attempt_id, v);
+      if (v.status === "passed" && v.completed_at && !latestPassedAt.has(v.attempt_id)) latestPassedAt.set(v.attempt_id, v.completed_at);
+    }
+  }
+
+  const outside = attempts.filter(
+    (a) => !(a.actor_id && controlledActors.has(a.actor_id)) && latest.get(a.id)?.traffic_class !== "controlled",
+  );
+  return {
+    count: outside.length,
+    attempts: outside.slice(0, MAX_PUBLIC_LIST).map((a) => ({
+      attempt_id: a.id,
+      verified_at: latestPassedAt.get(a.id) ?? null,
+      revision: a.signal_revision ?? null,
+    })),
+  };
 }

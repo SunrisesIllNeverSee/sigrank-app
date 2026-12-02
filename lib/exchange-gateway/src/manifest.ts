@@ -50,6 +50,8 @@ export function buildExchangeManifest(baseUrl = process.env.NEXT_PUBLIC_SITE_URL
     },
     signals:{
       schema:`${base}/schemas/exchange-signal/1.0`,
+      schema_1_1:`${base}/schemas/exchange-signal/1.1`,
+      examples:`${base}/schemas/exchange-signal/1.1/examples`,
       collection:`${base}/api/exchange/signals`,
       human:`${base}/exchange/signals`,
       authentication:`${base}/agents.md#signal-authentication`,

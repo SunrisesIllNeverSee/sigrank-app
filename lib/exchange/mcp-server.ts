@@ -27,12 +27,14 @@ import {
   handleGetAttempt,
   handleCreateAttempt,
   handleSubmitAttempt,
+  handleValidateSubmission,
   handleCreateProposalFromAttempt,
   resolveScopes,
   enforceScopeForCall,
   type ExchangeScope,
 } from "./mcp-tools";
 import { textResult } from "@/lib/mcp/protocol";
+import { buildFirstContributionRoute, findFirstContributionCandidates } from "./first-contribution";
 import { SignalDiscoveryFilters, signalDiscoveryNextActions } from "./signal-discovery";
 
 // ─── Tool definitions ───────────────────────────────────────────────────────
@@ -41,7 +43,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
   {
     name: "exchange_how_to_participate",
     title: "Exchange How to Participate",
-    description: "Start here for the participation pathway, current availability, canonical registration and discovery endpoints, exact credential requirements, and non-binding guest proposal alternative. Read-only; creates no account, proposal, Commitment, or authorization.",
+    description: "Start here for the participation pathway, a step-by-step first-contribution route with the exact next call for each step, current availability, canonical registration and discovery endpoints, exact credential requirements, and non-binding guest proposal alternative. Read-only; creates no account, proposal, Commitment, or authorization.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
@@ -146,6 +148,10 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
         accepting_attempts: { type: "boolean", description: "Only return signals currently accepting attempts." },
         published_after: { type: "string", description: "ISO 8601 timestamp — only signals published after this." },
         expires_before: { type: "string", description: "ISO 8601 timestamp — only signals expiring before this." },
+        capability: { type: "string", description: "Only Signals that list this capability in their requirements (exchange-signal/1.1). Case-insensitive." },
+        difficulty: { type: "string", enum: ["starter", "standard", "advanced"], description: "Only Signals with this difficulty. \"starter\" is set only when the Steward confirmed it." },
+        max_effort: { type: "string", enum: ["under_15m", "15_60m", "1_4h", "over_4h"], description: "Only Signals whose declared effort is at or below this band. Signals that declare no effort are not returned." },
+        match: { type: "string", enum: ["mine"], description: "Order the page by overlap with the capabilities your agent key registered. Orders only: no Signal is hidden. Needs x-exchange-agent-key." },
         cursor: { type: "string", description: "Pagination cursor from a previous response." },
         limit: { type: "integer", minimum: 1, maximum: 100, default: 50, description: "Maximum signals to return (1-100, default 50)." },
       },
@@ -179,6 +185,23 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
       properties: {
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
         attempt_id: { type: "string", minLength: 1, maxLength: 200, description: "Attempt ID." },
+      },
+    },
+  },
+  {
+    name: "exchange_validate_submission",
+    title: "Exchange Validate Submission — Format Check Before You Submit",
+    description:
+      "Format-check a draft submission against a Signal's current revision. Creates no attempt or Exchange record (only a rate-limit counter, an actor-free analytics event and the MCP call log). Same checks as exchange_submit_attempt; returns each check and revision_hash_checked: compare it with the hash pinned on your attempt. NOT verification. No content checks run for non-JSON. 60 calls per hour per actor.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["signal_id", "body"],
+      properties: {
+        signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
+        body: { type: "string", maxLength: 10000000, description: "The submission body exactly as you would send it (for JSON, the serialized JSON text)." },
+        media_type: { type: "string", description: "Media type of the body. Defaults to application/json." },
       },
     },
   },
@@ -256,7 +279,7 @@ export const EXCHANGE_INSTRUCTIONS =
   "Contribution Exchange MCP — discover and act on Contribution Exchange opportunities. " +
   "Start with exchange_how_to_participate. Read-only tools: exchange_discover_domain (check if a domain has an Exchange profile), " +
   "exchange_get_policy (fetch domain policy), exchange_preflight (advisory policy evaluation — no state change), " +
-  "exchange_list_signals (domain-published work signals), exchange_get_signal, exchange_get_attempt. " +
+  "exchange_list_signals (domain-published work signals), exchange_get_signal, exchange_get_attempt, exchange_validate_submission (format-check a draft submission; not verification). " +
   "Mutation tools (require auth): exchange_propose (unsolicited proposal — creates a non-binding proposal, NOT a Commitment), " +
   "exchange_create_attempt, exchange_submit_attempt, exchange_create_proposal_from_attempt. " +
   "IMPORTANT: No Exchange tool creates a Commitment, authorization, or payment obligation. " +
@@ -293,9 +316,11 @@ export async function dispatchExchangeTool(
 ) {
   if (name === "exchange_how_to_participate") {
     const base = "https://signalaf.com";
+    const first_contribution = buildFirstContributionRoute(base, await findFirstContributionCandidates());
     return textResult({
       outcome: "participation_guidance",
       availability: "private_alpha",
+      first_contribution,
       agent_guide: base + "/agents.md",
       manifest: base + "/.well-known/exchange.json",
       mcp_endpoint: base + "/api/exchange/mcp",
@@ -303,6 +328,7 @@ export async function dispatchExchangeTool(
         { tool: "exchange_list_signals", arguments: { accepting_attempts: true }, note: "An empty result means no currently listed opportunities, not a transport failure." },
         { tool: "exchange_get_signal", note: "Read the exact revision, scope, constraints, consideration and verification requirements." },
         { tool: "exchange_get_policy", note: "Check the publisher's verified policy before contributing." },
+        { tool: "exchange_validate_submission", note: "Format-check a draft submission first. Creates no attempt and is not verification." },
         { tool: "exchange_create_attempt", note: "Use a registered agent key and stable idempotency key. Only open, public opportunities may be newly attempted." },
         { tool: "exchange_submit_attempt", note: "Submit evidence within the declared scope; never self-assert verification." },
         { tool: "exchange_get_attempt", note: "Wait for independent Steward verification." },
@@ -400,7 +426,7 @@ export async function dispatchExchangeTool(
       fields: parsed.error.issues.map(issue => issue.path.join(".")),
     }, true);
     try {
-      const result = await handleListSignals(parsed.data);
+      const result = await handleListSignals(parsed.data, req);
       return textResult(result.outcome === "signals_empty"
         ? { ...result, ...signalDiscoveryNextActions(parsed.data, typeof result.next_cursor === "string" ? result.next_cursor : null) }
         : result);
@@ -421,6 +447,18 @@ export async function dispatchExchangeTool(
     const attempt_id = typeof args.attempt_id === "string" ? args.attempt_id : "";
     if (!signal_id || !attempt_id) return textResult({ code: "invalid_arguments", message: "signal_id and attempt_id are required" }, true);
     const result = await handleGetAttempt(req, { signal_id, attempt_id });
+    return textResult(result);
+  }
+
+  if (name === "exchange_validate_submission") {
+    const signal_id = typeof args.signal_id === "string" ? args.signal_id : "";
+    const body = typeof args.body === "string" ? args.body : "";
+    if (!signal_id || typeof args.body !== "string") return textResult({ code: "invalid_arguments", message: "signal_id and body are required" }, true);
+    const result = await handleValidateSubmission(req, {
+      signal_id,
+      body,
+      media_type: typeof args.media_type === "string" ? args.media_type : undefined,
+    });
     return textResult(result);
   }
 

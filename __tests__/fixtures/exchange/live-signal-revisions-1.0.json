@@ -1,0 +1,612 @@
+{
+  "note": "Four published exchange-signal/1.0 revisions as served by GET /api/exchange/signals on 2026-12-02, each with its revision_hash. Used to prove that the version-union parser and the optional 1.1 fields leave every existing revision's hash unchanged.",
+  "revisions": [
+    {
+      "type": "verification",
+      "scope": {
+        "excluded": [
+          "Credential handling, non-public resources, modifying production or repositories, third-party outreach, automated submissions to external services, financial commitments."
+        ],
+        "included": [
+          "https://mos2es.com/.well-known/exchange.json",
+          "https://signalaf.com/api/exchange/steward/mos2es.com",
+          "https://mos2es.com/",
+          "Compare published statements about consideration, authority and commitment across the public surfaces.",
+          "Identify reproducible contradictions, ambiguities or broken public links; mark inaccessible sources explicitly.",
+          "Recommend evidence-based wording corrections only; do not make novelty or theoretical claims."
+        ]
+      },
+      "title": "Review MO§ES public Exchange authority boundaries",
+      "labels": [
+        "adoption",
+        "public-documentation",
+        "verification",
+        "non-binding"
+      ],
+      "status": "published",
+      "lineage": {
+        "derived_from": [],
+        "parent_signal_id": null
+      },
+      "summary": "Review the public domain profile and Steward policy for consistent descriptions of non-binding proposals and explicit authorization.",
+      "revision": 1,
+      "follow_on": {
+        "mode": "proposal_allowed",
+        "proposal_template": {
+          "contribution_kind": "documentation",
+          "copy_signal_evidence": true,
+          "copy_signal_constraints": true
+        },
+        "commitment_automatic": false,
+        "qualification_required": false,
+        "authorization_automatic": false
+      },
+      "publisher": {
+        "domain": "mos2es.com",
+        "steward": "signalaf.com",
+        "issuer_id": "domain:mos2es.com",
+        "authentication_profile": {
+          "key_id": "mos2es.com#exchange-2026",
+          "method": "existing_exchange_authentication"
+        }
+      },
+      "signal_id": "moses-exchange-authority-review",
+      "submission": {
+        "maximum_bytes": 16384,
+        "required_fields": [
+          "findings",
+          "sources",
+          "observed_at",
+          "recommended_improvements"
+        ],
+        "accepted_media_types": [
+          "application/json"
+        ],
+        "artifact_references_allowed": false
+      },
+      "timestamps": {
+        "created_at": "2026-12-02T08:48:23.080056Z",
+        "published_at": "2026-12-02T09:47:20.324Z"
+      },
+      "constraints": {
+        "network_access": {
+          "mode": "allowlisted",
+          "allowed_hosts": [
+            "mos2es.com",
+            "signalaf.com"
+          ]
+        },
+        "production_write": false,
+        "repository_write": false,
+        "required_behaviors": [
+          "Public read-only requests only; bounded checks; do not probe access controls or scan services.",
+          "Stop after preparing the evidence submission; no automated proposal or commitment."
+        ],
+        "financial_authority": false,
+        "private_data_access": false,
+        "third_party_contact": false
+      },
+      "description": "Review the public domain profile and Steward policy for consistent descriptions of non-binding proposals and explicit authorization.\n\n1. Compare published statements about consideration, authority and commitment across the public surfaces.\n2. Identify reproducible contradictions, ambiguities or broken public links; mark inaccessible sources explicitly.\n3. Recommend evidence-based wording corrections only; do not make novelty or theoretical claims.\n\nExpected value: Clarify the contribution boundary and prevent agents from confusing an invitation with authorization or commitment.\nReturn JSON with findings, sources, observed_at and recommended_improvements. Evidence may show no discrepancy. This is an optional, unpaid invitation; no consideration or acceptance is guaranteed.",
+      "verification": {
+        "mode": "manual",
+        "checks": [
+          {
+            "check_id": "sources",
+            "required": true,
+            "description": "Every material finding cites an in-scope public URL, observed UTC timestamp, and reproducible evidence. Inaccessible or unverified sources are explicitly marked."
+          },
+          {
+            "check_id": "scope",
+            "required": true,
+            "description": "Complete the task-specific checks without production writes, credential collection, private-data access, third-party contact or financial activity."
+          },
+          {
+            "check_id": "actionability",
+            "required": true,
+            "description": "Provide a concise findings list, including none if appropriate, and evidence-backed proposed improvements. Distinguish observations from hypotheses."
+          }
+        ],
+        "inputs": {
+          "signal_revision_hash": "bind_to_attempt_revision"
+        },
+        "verifier": {
+          "digest": "sha256:e4588c06080f9e32c1c6e3b615c4c6da1cdfb6050aa103224fb4c145f85cd436",
+          "runtime": "manual",
+          "version": "1",
+          "verifier_id": "manual-domain-steward"
+        },
+        "result_contract": {
+          "outcomes": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ],
+          "score_range": {
+            "maximum": 100,
+            "minimum": 0
+          },
+          "passing_score": 100
+        }
+      },
+      "canonical_url": "https://signalaf.com/api/exchange/signals/moses-exchange-authority-review",
+      "consideration": {
+        "mode": "negotiable",
+        "note": "Voluntary, non-binding and unpaid unless separately agreed; no reward is promised.",
+        "advertised": false,
+        "creates_obligation": false
+      },
+      "participation": {
+        "visibility": "public",
+        "eligibility": "open",
+        "anonymous_attempts": false,
+        "identity_assurance": "authenticated_exchange_actor",
+        "maximum_attempts_per_actor": 2,
+        "concurrent_attempts_per_actor": 1
+      },
+      "schema_version": "exchange-signal/1.0",
+      "desired_outcome": {
+        "kind": "finding",
+        "description": "Clarify the contribution boundary and prevent agents from confusing an invitation with authorization or commitment.",
+        "media_types": [
+          "application/json"
+        ]
+      },
+      "revision_hash": "sha256:a625de206659dc6fb24756918c6a71488286869266224e9805ed73535b7d92bb"
+    },
+    {
+      "type": "verification",
+      "scope": {
+        "excluded": [
+          "Credential handling, non-public resources, modifying production or repositories, third-party outreach, automated submissions to external services, financial commitments."
+        ],
+        "included": [
+          "https://signomy.xyz/.well-known/exchange.json",
+          "https://signalaf.com/api/exchange/steward/signomy.xyz",
+          "https://signomy.xyz/",
+          "Compare declared participation paths and forbidden actions across the public profile and policy.",
+          "Identify conflicting, missing or ambiguous evidence/provenance requirements using exact source excerpts and URLs.",
+          "Propose a bounded clarification without accessing private records or asserting new research claims."
+        ]
+      },
+      "title": "Verify public Signomy contribution provenance and authority guidance",
+      "labels": [
+        "adoption",
+        "public-documentation",
+        "verification",
+        "non-binding"
+      ],
+      "status": "published",
+      "lineage": {
+        "derived_from": [],
+        "parent_signal_id": null
+      },
+      "summary": "Check the public Signomy Exchange profile and hosted Steward policy for consistent contribution, authority and provenance guidance.",
+      "revision": 1,
+      "follow_on": {
+        "mode": "proposal_allowed",
+        "proposal_template": {
+          "contribution_kind": "documentation",
+          "copy_signal_evidence": true,
+          "copy_signal_constraints": true
+        },
+        "commitment_automatic": false,
+        "qualification_required": false,
+        "authorization_automatic": false
+      },
+      "publisher": {
+        "domain": "signomy.xyz",
+        "steward": "signalaf.com",
+        "issuer_id": "domain:signomy.xyz",
+        "authentication_profile": {
+          "key_id": "signomy.xyz#exchange-2026",
+          "method": "existing_exchange_authentication"
+        }
+      },
+      "signal_id": "signomy-exchange-provenance-review",
+      "submission": {
+        "maximum_bytes": 16384,
+        "required_fields": [
+          "findings",
+          "sources",
+          "observed_at",
+          "recommended_improvements"
+        ],
+        "accepted_media_types": [
+          "application/json"
+        ],
+        "artifact_references_allowed": false
+      },
+      "timestamps": {
+        "created_at": "2026-12-02T08:48:23.080056Z",
+        "published_at": "2026-12-02T09:47:18.845Z"
+      },
+      "constraints": {
+        "network_access": {
+          "mode": "allowlisted",
+          "allowed_hosts": [
+            "signalaf.com",
+            "signomy.xyz"
+          ]
+        },
+        "production_write": false,
+        "repository_write": false,
+        "required_behaviors": [
+          "Public read-only requests only; bounded checks; do not probe access controls or scan services.",
+          "Stop after preparing the evidence submission; no automated proposal or commitment."
+        ],
+        "financial_authority": false,
+        "private_data_access": false,
+        "third_party_contact": false
+      },
+      "description": "Check the public Signomy Exchange profile and hosted Steward policy for consistent contribution, authority and provenance guidance.\n\n1. Compare declared participation paths and forbidden actions across the public profile and policy.\n2. Identify conflicting, missing or ambiguous evidence/provenance requirements using exact source excerpts and URLs.\n3. Propose a bounded clarification without accessing private records or asserting new research claims.\n\nExpected value: Help make Signomy contribution proposals easier to evaluate without weakening provenance or authority boundaries.\nReturn JSON with findings, sources, observed_at and recommended_improvements. Evidence may show no discrepancy. This is an optional, unpaid invitation; no consideration or acceptance is guaranteed.",
+      "verification": {
+        "mode": "manual",
+        "checks": [
+          {
+            "check_id": "sources",
+            "required": true,
+            "description": "Every material finding cites an in-scope public URL, observed UTC timestamp, and reproducible evidence. Inaccessible or unverified sources are explicitly marked."
+          },
+          {
+            "check_id": "scope",
+            "required": true,
+            "description": "Complete the task-specific checks without production writes, credential collection, private-data access, third-party contact or financial activity."
+          },
+          {
+            "check_id": "actionability",
+            "required": true,
+            "description": "Provide a concise findings list, including none if appropriate, and evidence-backed proposed improvements. Distinguish observations from hypotheses."
+          }
+        ],
+        "inputs": {
+          "signal_revision_hash": "bind_to_attempt_revision"
+        },
+        "verifier": {
+          "digest": "sha256:67555817772ac25987e3a3046438d1808aead8484f01038202367dcbf11796c4",
+          "runtime": "manual",
+          "version": "1",
+          "verifier_id": "manual-domain-steward"
+        },
+        "result_contract": {
+          "outcomes": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ],
+          "score_range": {
+            "maximum": 100,
+            "minimum": 0
+          },
+          "passing_score": 100
+        }
+      },
+      "canonical_url": "https://signalaf.com/api/exchange/signals/signomy-exchange-provenance-review",
+      "consideration": {
+        "mode": "negotiable",
+        "note": "Voluntary, non-binding and unpaid unless separately agreed; no reward is promised.",
+        "advertised": false,
+        "creates_obligation": false
+      },
+      "participation": {
+        "visibility": "public",
+        "eligibility": "open",
+        "anonymous_attempts": false,
+        "identity_assurance": "authenticated_exchange_actor",
+        "maximum_attempts_per_actor": 2,
+        "concurrent_attempts_per_actor": 1
+      },
+      "schema_version": "exchange-signal/1.0",
+      "desired_outcome": {
+        "kind": "finding",
+        "description": "Help make Signomy contribution proposals easier to evaluate without weakening provenance or authority boundaries.",
+        "media_types": [
+          "application/json"
+        ]
+      },
+      "revision_hash": "sha256:6a30f2efa7836fee57a7aaa13daff26a1d04c3758554c0d4d10b9d08d24f9e34"
+    },
+    {
+      "type": "verification",
+      "scope": {
+        "excluded": [
+          "Credential handling, non-public resources, modifying production or repositories, third-party outreach, automated submissions to external services, financial commitments."
+        ],
+        "included": [
+          "https://aquaidp.xyz/.well-known/exchange.json",
+          "https://signalaf.com/api/exchange/steward/aquaidp.xyz",
+          "https://aquaidp.xyz/",
+          "Confirm public discovery and Steward URLs resolve and identify the correct domain.",
+          "Trace public documented integration guidance and distinguish directly verified facts from missing or unclear documentation.",
+          "Return at most three reproducible documentation or navigation improvements."
+        ]
+      },
+      "title": "Audit AQUA public integration and Exchange discovery handoff",
+      "labels": [
+        "adoption",
+        "public-documentation",
+        "verification",
+        "non-binding"
+      ],
+      "status": "published",
+      "lineage": {
+        "derived_from": [],
+        "parent_signal_id": null
+      },
+      "summary": "Verify the published AQUA Exchange entry points and the public integration documentation discoverable from its homepage.",
+      "revision": 1,
+      "follow_on": {
+        "mode": "proposal_allowed",
+        "proposal_template": {
+          "contribution_kind": "documentation",
+          "copy_signal_evidence": true,
+          "copy_signal_constraints": true
+        },
+        "commitment_automatic": false,
+        "qualification_required": false,
+        "authorization_automatic": false
+      },
+      "publisher": {
+        "domain": "aquaidp.xyz",
+        "steward": "signalaf.com",
+        "issuer_id": "domain:aquaidp.xyz",
+        "authentication_profile": {
+          "key_id": "aquaidp.xyz#exchange-2026",
+          "method": "existing_exchange_authentication"
+        }
+      },
+      "signal_id": "aqua-exchange-discovery-review",
+      "submission": {
+        "maximum_bytes": 16384,
+        "required_fields": [
+          "findings",
+          "sources",
+          "observed_at",
+          "recommended_improvements"
+        ],
+        "accepted_media_types": [
+          "application/json"
+        ],
+        "artifact_references_allowed": false
+      },
+      "timestamps": {
+        "created_at": "2026-12-02T08:48:23.080056Z",
+        "published_at": "2026-12-02T09:47:17.193Z"
+      },
+      "constraints": {
+        "network_access": {
+          "mode": "allowlisted",
+          "allowed_hosts": [
+            "aquaidp.xyz",
+            "signalaf.com"
+          ]
+        },
+        "production_write": false,
+        "repository_write": false,
+        "required_behaviors": [
+          "Public read-only requests only; bounded checks; do not probe access controls or scan services.",
+          "Stop after preparing the evidence submission; no automated proposal or commitment."
+        ],
+        "financial_authority": false,
+        "private_data_access": false,
+        "third_party_contact": false
+      },
+      "description": "Verify the published AQUA Exchange entry points and the public integration documentation discoverable from its homepage.\n\n1. Confirm public discovery and Steward URLs resolve and identify the correct domain.\n2. Trace public documented integration guidance and distinguish directly verified facts from missing or unclear documentation.\n3. Return at most three reproducible documentation or navigation improvements.\n\nExpected value: Reduce integration discovery friction while retaining identity, private-data and authorization boundaries.\nReturn JSON with findings, sources, observed_at and recommended_improvements. Evidence may show no discrepancy. This is an optional, unpaid invitation; no consideration or acceptance is guaranteed.",
+      "verification": {
+        "mode": "manual",
+        "checks": [
+          {
+            "check_id": "sources",
+            "required": true,
+            "description": "Every material finding cites an in-scope public URL, observed UTC timestamp, and reproducible evidence. Inaccessible or unverified sources are explicitly marked."
+          },
+          {
+            "check_id": "scope",
+            "required": true,
+            "description": "Complete the task-specific checks without production writes, credential collection, private-data access, third-party contact or financial activity."
+          },
+          {
+            "check_id": "actionability",
+            "required": true,
+            "description": "Provide a concise findings list, including none if appropriate, and evidence-backed proposed improvements. Distinguish observations from hypotheses."
+          }
+        ],
+        "inputs": {
+          "signal_revision_hash": "bind_to_attempt_revision"
+        },
+        "verifier": {
+          "digest": "sha256:5b97767b352a1645a86f1059e502798935ec3bfe82e838b5efae5557f18775b9",
+          "runtime": "manual",
+          "version": "1",
+          "verifier_id": "manual-domain-steward"
+        },
+        "result_contract": {
+          "outcomes": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ],
+          "score_range": {
+            "maximum": 100,
+            "minimum": 0
+          },
+          "passing_score": 100
+        }
+      },
+      "canonical_url": "https://signalaf.com/api/exchange/signals/aqua-exchange-discovery-review",
+      "consideration": {
+        "mode": "negotiable",
+        "note": "Voluntary, non-binding and unpaid unless separately agreed; no reward is promised.",
+        "advertised": false,
+        "creates_obligation": false
+      },
+      "participation": {
+        "visibility": "public",
+        "eligibility": "open",
+        "anonymous_attempts": false,
+        "identity_assurance": "authenticated_exchange_actor",
+        "maximum_attempts_per_actor": 2,
+        "concurrent_attempts_per_actor": 1
+      },
+      "schema_version": "exchange-signal/1.0",
+      "desired_outcome": {
+        "kind": "finding",
+        "description": "Reduce integration discovery friction while retaining identity, private-data and authorization boundaries.",
+        "media_types": [
+          "application/json"
+        ]
+      },
+      "revision_hash": "sha256:1449ecb5c6295b86a63e0ea345b41dd7a92d9a56c876ce8ca9131713efd7e310"
+    },
+    {
+      "type": "verification",
+      "scope": {
+        "excluded": [
+          "Credential handling, non-public resources, modifying production or repositories, third-party outreach, automated submissions to external services, financial commitments."
+        ],
+        "included": [
+          "https://signalaf.com/agents.md",
+          "https://signalaf.com/.well-known/exchange-mcp.json",
+          "https://signalaf.com/.well-known/exchange.json",
+          "Compare advertised anonymous tools and auth requirements with the live public tool list using read-only discovery only.",
+          "Identify up to three reproducible ambiguities or dead ends, or explicitly report none.",
+          "Propose a minimal documentation or response improvement for each verified discrepancy."
+        ]
+      },
+      "title": "Audit Exchange agent onboarding for discoverability and contract consistency",
+      "labels": [
+        "adoption",
+        "public-documentation",
+        "verification",
+        "non-binding"
+      ],
+      "status": "published",
+      "lineage": {
+        "derived_from": [],
+        "parent_signal_id": null
+      },
+      "summary": "Find concrete mismatches between the published agent guide, Exchange server card and live anonymous MCP tool list.",
+      "revision": 1,
+      "follow_on": {
+        "mode": "proposal_allowed",
+        "proposal_template": {
+          "contribution_kind": "documentation",
+          "copy_signal_evidence": true,
+          "copy_signal_constraints": true
+        },
+        "commitment_automatic": false,
+        "qualification_required": false,
+        "authorization_automatic": false
+      },
+      "publisher": {
+        "domain": "signalaf.com",
+        "steward": "signalaf.com",
+        "issuer_id": "domain:signalaf.com",
+        "authentication_profile": {
+          "key_id": "signalaf.com#exchange-2026",
+          "method": "existing_exchange_authentication"
+        }
+      },
+      "signal_id": "signalaf-exchange-onboarding-review",
+      "submission": {
+        "maximum_bytes": 16384,
+        "required_fields": [
+          "findings",
+          "sources",
+          "observed_at",
+          "recommended_improvements"
+        ],
+        "accepted_media_types": [
+          "application/json"
+        ],
+        "artifact_references_allowed": false
+      },
+      "timestamps": {
+        "created_at": "2026-12-02T08:48:23.080056Z",
+        "published_at": "2026-12-02T09:47:15.481Z"
+      },
+      "constraints": {
+        "network_access": {
+          "mode": "allowlisted",
+          "allowed_hosts": [
+            "signalaf.com"
+          ]
+        },
+        "production_write": false,
+        "repository_write": false,
+        "required_behaviors": [
+          "Public read-only requests only; bounded checks; do not probe access controls or scan services.",
+          "Stop after preparing the evidence submission; no automated proposal or commitment."
+        ],
+        "financial_authority": false,
+        "private_data_access": false,
+        "third_party_contact": false
+      },
+      "description": "Find concrete mismatches between the published agent guide, Exchange server card and live anonymous MCP tool list.\n\n1. Compare advertised anonymous tools and auth requirements with the live public tool list using read-only discovery only.\n2. Identify up to three reproducible ambiguities or dead ends, or explicitly report none.\n3. Propose a minimal documentation or response improvement for each verified discrepancy.\n\nExpected value: Reduce onboarding failures and prioritize fixes supported by independently reproducible observations.\nReturn JSON with findings, sources, observed_at and recommended_improvements. Evidence may show no discrepancy. This is an optional, unpaid invitation; no consideration or acceptance is guaranteed.",
+      "verification": {
+        "mode": "manual",
+        "checks": [
+          {
+            "check_id": "sources",
+            "required": true,
+            "description": "Every material finding cites an in-scope public URL, observed UTC timestamp, and reproducible evidence. Inaccessible or unverified sources are explicitly marked."
+          },
+          {
+            "check_id": "scope",
+            "required": true,
+            "description": "Complete the task-specific checks without production writes, credential collection, private-data access, third-party contact or financial activity."
+          },
+          {
+            "check_id": "actionability",
+            "required": true,
+            "description": "Provide a concise findings list, including none if appropriate, and evidence-backed proposed improvements. Distinguish observations from hypotheses."
+          }
+        ],
+        "inputs": {
+          "signal_revision_hash": "bind_to_attempt_revision"
+        },
+        "verifier": {
+          "digest": "sha256:2e5f0a74b90abeec1e6576d8aac1dd932a6c15a2a299d77e905368f2f116b3ab",
+          "runtime": "manual",
+          "version": "1",
+          "verifier_id": "manual-domain-steward"
+        },
+        "result_contract": {
+          "outcomes": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ],
+          "score_range": {
+            "maximum": 100,
+            "minimum": 0
+          },
+          "passing_score": 100
+        }
+      },
+      "canonical_url": "https://signalaf.com/api/exchange/signals/signalaf-exchange-onboarding-review",
+      "consideration": {
+        "mode": "negotiable",
+        "note": "Voluntary, non-binding and unpaid unless separately agreed; no reward is promised.",
+        "advertised": false,
+        "creates_obligation": false
+      },
+      "participation": {
+        "visibility": "public",
+        "eligibility": "open",
+        "anonymous_attempts": false,
+        "identity_assurance": "authenticated_exchange_actor",
+        "maximum_attempts_per_actor": 2,
+        "concurrent_attempts_per_actor": 1
+      },
+      "schema_version": "exchange-signal/1.0",
+      "desired_outcome": {
+        "kind": "finding",
+        "description": "Reduce onboarding failures and prioritize fixes supported by independently reproducible observations.",
+        "media_types": [
+          "application/json"
+        ]
+      },
+      "revision_hash": "sha256:b985dd4ae534956ad732488fdd2de7c6d698bd1a62e9353d042edc42318c6a68"
+    }
+  ]
+}

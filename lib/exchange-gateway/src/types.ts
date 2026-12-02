@@ -219,6 +219,8 @@ export interface ExchangeManifest {
   }
   signals?: {
     schema: string
+    schema_1_1?: string
+    examples?: string
     collection: string
     human: string
     authentication: string
