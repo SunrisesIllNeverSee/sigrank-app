@@ -3,6 +3,7 @@
 // Run after `next build`: scans .next/server/app/**/*.html.
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { decodeEntities } from "./html-entities.mjs";
 
 const BUDGET = 60;
 const root = join(process.cwd(), ".next", "server", "app");
@@ -10,9 +11,7 @@ if (!existsSync(root)) {
   console.error("check-title-budget: .next/server/app not found; run `next build` first");
   process.exit(2);
 }
-const decode = (s) =>
-  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'");
+const decode = decodeEntities;
 const bad = [];
 let n = 0;
 const walk = (d) => {
