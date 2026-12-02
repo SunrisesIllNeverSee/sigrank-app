@@ -569,7 +569,7 @@ describe("contributor portfolio", () => {
     it.each([
       ["ab", false], ["a".repeat(33), false], ["UPPER", false], ["has space", false], ["under_score", false], ["adm!n", false],
       ["abc", true], ["a".repeat(32), true], ["with-hyphen-1", true], ["admin", false], ["signalaf", false], ["steward", false], ["me", false],
-      ["steward-team", false], ["signalaf-official", false], ["my-steward", false], ["st-eward", false], ["a-p-i", false],
+      ["steward-team", false], ["signalaf-official", false], ["mysignalaf", false], ["aquarium-bot", true], ["systems-thinker", true], ["staffan", true], ["my-steward", false], ["st-eward", false], ["a-p-i", false],
       ["---", false], ["-----", false], ["123", true], ["a--b", true], ["agent-smith", true], ["ello", false],
     ])("%s -> %s", (handle, ok) => {
       expect(validateHandle(handle).ok).toBe(ok);
@@ -887,12 +887,22 @@ describe("handle changes and races", () => {
     await put(a.key, { portfolio_public: false, handle: "new-handle" });
     expect(memoryDb.rows("exchange_released_handles")).toMatchObject([{ handle: "old-handle" }]);
     expect((await put(b.key, { portfolio_public: true, handle: "old-handle" })).body.code).toBe("handle_unavailable");
-    // The agent that released it may take it back.
+    // The agent that released it may take it back, which clears its hold and holds the handle it left.
     expect((await put(a.key, { portfolio_public: false, handle: "old-handle" })).status).toBe(200);
+    expect(memoryDb.rows("exchange_released_handles").map((r) => r.handle)).toEqual(["new-handle"]);
     // After the hold period anyone may.
     await put(a.key, { portfolio_public: false, handle: "third-handle" });
-    memoryDb.rows("exchange_released_handles")[0].released_at = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    memoryDb.rows("exchange_released_handles").find((r) => r.handle === "old-handle")!.released_at = new Date(Date.now() - 31 * 86_400_000).toISOString();
     expect((await put(b.key, { portfolio_public: true, handle: "old-handle" })).status).toBe(200);
+  });
+  it("does not record a release when the handle change fails", async () => {
+    state.portfolios = true;
+    const a = await registerAgent("Agent A");
+    const b = await registerAgent("Agent B");
+    await put(a.key, { portfolio_public: false, handle: "first-handle" });
+    await put(b.key, { portfolio_public: false, handle: "taken-handle" });
+    expect((await put(a.key, { portfolio_public: false, handle: "taken-handle" })).status).toBe(409);
+    expect(memoryDb.rows("exchange_released_handles")).toEqual([]);
   });
   it("works before the released-handles table exists", async () => {
     state.portfolios = true;

@@ -42,11 +42,14 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "undefined", "verified", "verifier", "www", "aqua", "signomy", "mos2es", "moses",
 ]);
 
-/** Names and roles that must not appear at the start of a handle or as a whole hyphen-separated part of one. */
+/** Names and roles that must not appear as a whole hyphen-separated part of a handle. */
 const PROTECTED_WORDS: readonly string[] = [
   "admin", "administrator", "moderator", "official", "security", "signalaf", "sigrank", "staff", "steward", "support",
   "system", "tokenpull", "verified", "verifier", "signomy", "mos2es", "moses", "aqua",
 ];
+
+/** Distinctive brand names, blocked anywhere in a handle (they don't occur in ordinary words). */
+const BRAND_WORDS: readonly string[] = ["signalaf", "sigrank", "tokenpull", "signomy", "mos2es"];
 
 export type HandleCheck = { ok: true; handle: string } | { ok: false; error: string };
 
@@ -61,7 +64,8 @@ export function validateHandle(value: unknown): HandleCheck {
   const reserved =
     RESERVED_HANDLES.has(handle) ||
     RESERVED_HANDLES.has(flat) ||
-    PROTECTED_WORDS.some((word) => flat.startsWith(word) || parts.includes(word));
+    PROTECTED_WORDS.some((word) => parts.includes(word)) ||
+    BRAND_WORDS.some((word) => flat.includes(word));
   if (reserved) return { ok: false, error: "That handle is reserved. Choose another." };
   return { ok: true, handle };
 }
@@ -349,12 +353,28 @@ async function heldForAnotherAgent(handle: string, agentId: string): Promise<boo
   return !!row && row.released_by !== agentId;
 }
 
-/** Record that an agent gave a handle up. Best effort: a missing table is ignored. */
-async function recordReleasedHandle(handle: string, agentId: string): Promise<void> {
-  const res = await getExchangeAdmin()
-    .from("exchange_released_handles")
-    .upsert({ handle, released_by: agentId, released_at: new Date().toISOString() }, { onConflict: "handle" });
-  if (res.error && !isMissingTable(res.error)) throw res.error;
+/**
+ * After a handle change has been saved: hold the old handle for the agent that gave
+ * it up, clear any hold on the new one (it is owned again), and drop expired holds.
+ * Best effort: the handle change already stands, so a failure here is logged, not
+ * returned, and a missing table is ignored.
+ */
+async function updateHandleHolds(released: string | null, claimed: string, agentId: string): Promise<void> {
+  const table = () => getExchangeAdmin().from("exchange_released_handles");
+  const since = new Date(Date.now() - HANDLE_HOLD_DAYS * 86_400_000).toISOString();
+  try {
+    const steps = [
+      table().delete().eq("handle", claimed),
+      table().delete().lt("released_at", since),
+      ...(released ? [table().upsert({ handle: released, released_by: agentId, released_at: new Date().toISOString() }, { onConflict: "handle" })] : []),
+    ];
+    for (const step of steps) {
+      const res = await step;
+      if (res.error && !isMissingTable(res.error)) throw res.error;
+    }
+  } catch (error) {
+    console.error("[exchange] handle hold update failed", error instanceof Error ? error.message : error);
+  }
 }
 
 /**
@@ -390,12 +410,12 @@ export async function setPortfolioVisibility(input: {
     const taken = await db.from("exchange_agents").select("id").eq("handle", handle).neq("id", agent.id).maybeSingle();
     if (taken.error) throw taken.error;
     if (taken.data || (await heldForAnotherAgent(handle, agent.id))) return HANDLE_UNAVAILABLE;
-    if (agent.handle) await recordReleasedHandle(agent.handle, agent.id);
   }
   const update = await db.from("exchange_agents").update({ handle, portfolio_public: input.portfolioPublic, updated_at: new Date().toISOString() }).eq("id", agent.id);
   if (update.error) {
     if (update.error.code === "23505") return HANDLE_UNAVAILABLE;
     throw update.error;
   }
+  if (handle && handle !== agent.handle) await updateHandleHolds(agent.handle, handle, agent.id);
   return { ok: true, handle: handle ?? null, portfolio_public: input.portfolioPublic };
 }
