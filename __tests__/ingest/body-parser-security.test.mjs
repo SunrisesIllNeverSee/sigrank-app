@@ -8,6 +8,7 @@ import bodyParser from 'body-parser';
 async function withParser(parser, run) {
   const server = http.createServer((req, res) => {
     parser(req, res, (err) => {
+      res.setHeader('Content-Type', 'application/json');
       res.statusCode = err?.status ?? 200;
       res.end(JSON.stringify(err ? { error: err.type } : req.body));
     });
