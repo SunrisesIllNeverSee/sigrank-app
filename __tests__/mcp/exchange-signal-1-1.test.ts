@@ -64,9 +64,11 @@ describe("version union", () => {
     expect(Object.keys(parsed)).not.toContain("requirements");
   });
 
-  it("ignores requirements on a 1.0 document: 1.0 never carries the block", () => {
-    const parsed = ExchangeSignalInputSchema10.parse({ ...core, schema_version: "exchange-signal/1.0", requirements });
-    expect("requirements" in parsed).toBe(false);
+  it("rejects requirements on a 1.0 document instead of dropping them", () => {
+    const result = ExchangeSignalInputSchema10.safeParse({ ...core, schema_version: "exchange-signal/1.0", requirements });
+    expect(result.success).toBe(false);
+    expect(ExchangeSignalInputSchema.safeParse({ ...core, schema_version: "exchange-signal/1.0", requirements }).success).toBe(false);
+    expect("requirements" in ExchangeSignalInputSchema10.parse({ ...core, schema_version: "exchange-signal/1.0" })).toBe(false);
   });
 
   it("accepts 1.1 with no requirements, and does not invent a default", () => {

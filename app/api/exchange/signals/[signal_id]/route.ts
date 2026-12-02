@@ -120,7 +120,7 @@ export async function PATCH(
   }
 
   const { declaresStarter, stewardConfirmsRequest, STARTER_LABEL_ERROR } = await import("@/lib/exchange/starter-label");
-  const stewardConfirmed = await stewardConfirmsRequest(req, domain);
+  const stewardConfirmed = stewardConfirmsRequest(domain);
   if (declaresStarter(parsed.data) && !stewardConfirmed) {
     return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
   }

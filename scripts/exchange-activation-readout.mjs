@@ -142,11 +142,11 @@ export function computeReadout({ attempts, verifications, signals, controlledAct
   };
 }
 
-async function fetchAll(client, table, columns, fallbackColumns) {
+async function fetchAll(client, table, columns, fallbackColumns, orderBy) {
   const pageSize = 1000;
   const rows = [];
   for (let from = 0; ; from += pageSize) {
-    let { data, error } = await client.from(table).select(columns).range(from, from + pageSize - 1);
+    let { data, error } = await client.from(table).select(columns).order(orderBy[0]).order(orderBy[1] ?? orderBy[0]).range(from, from + pageSize - 1);
     if (error && fallbackColumns && (error.code === "42703" || /traffic_class/.test(error.message ?? ""))) {
       ({ data, error } = await client.from(table).select(fallbackColumns).range(from, from + pageSize - 1));
     }
@@ -167,9 +167,9 @@ async function main() {
   const { createClient } = await import("@supabase/supabase-js");
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const [attempts, verifications, signals] = await Promise.all([
-    fetchAll(client, "signal_attempts", "id, signal_id, actor_id, status, created_at, submitted_at"),
-    fetchAll(client, "signal_verifications", "attempt_id, status, run_number, completed_at, traffic_class", "attempt_id, status, run_number, completed_at"),
-    fetchAll(client, "exchange_signals", "id, publisher_domain, type, labels"),
+    fetchAll(client, "signal_attempts", "id, signal_id, actor_id, status, created_at, submitted_at", undefined, ["id"]),
+    fetchAll(client, "signal_verifications", "attempt_id, status, run_number, completed_at, traffic_class", "attempt_id, status, run_number, completed_at", ["attempt_id", "run_number"]),
+    fetchAll(client, "exchange_signals", "id, publisher_domain, type, labels", undefined, ["id"]),
   ]);
   const controlledActorIds = (process.env.EXCHANGE_CONTROLLED_ACTOR_IDS ?? "").split(",").map((v) => v.trim()).filter(Boolean);
   const result = computeReadout({ attempts, verifications, signals, controlledActorIds });

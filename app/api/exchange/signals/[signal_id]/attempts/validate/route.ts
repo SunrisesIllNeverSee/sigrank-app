@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSignal } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
+import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkValidateRateLimit, validateAgainstSignal } from "@/lib/exchange/submission-validate-server";
 import { maxValidationBodyBytes, VALIDATION_NOTICE } from "@/lib/exchange/submission-validation";
@@ -12,11 +13,13 @@ import { maxValidationBodyBytes, VALIDATION_NOTICE } from "@/lib/exchange/submis
  * exactly as POST .../attempts/{attempt_id}/submit takes it. The response lists
  * each format check, the Signal revision and hash it checked against, and says
  * plainly that this is not verification. Nothing is created or stored: no
- * attempt, no submission, no log row. Status codes match what submit would
+ * attempt, no submission and no Exchange record (a rate-limit counter and an
+ * actor-free analytics event are still recorded). Status codes match what submit would
  * answer (200 valid, 400/413/415 invalid), and every body carries
  * `not_verification: true`.
  *
- * Limited to 60 calls per hour per actor; the limiter is fail-closed.
+ * Limited per network address (before the key is checked) and to 60 calls per
+ * hour per actor; both limiters are fail-closed.
  */
 export async function POST(
   req: NextRequest,
@@ -25,6 +28,19 @@ export async function POST(
   const { signal_id } = await params;
   const ip = requestIdentity(req);
   const notVerification = { not_verification: true, notice: VALIDATION_NOTICE };
+
+  // Per-address limit first, before any key lookup, like submit.
+  try {
+    const rl = await checkDistributedRateLimit(["signal-validate-ip", ip], { windowMs: 60 * 60 * 1000, max: 120 }, true);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Rate limited", retry_after: rl.retryAfter, ...notVerification },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: "Validation is temporarily unavailable", ...notVerification }, { status: 503 });
+  }
 
   const actor = await resolveValidatedActor(req, ip);
   if (!actor.ok) return NextResponse.json({ error: actor.error, ...notVerification }, { status: actor.status });

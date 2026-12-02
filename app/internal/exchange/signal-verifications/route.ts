@@ -77,7 +77,8 @@ export async function POST(req: NextRequest) {
       issuerSignature: body.signature ?? "",
       startedAt: body.execution?.started_at ?? new Date().toISOString(),
       completedAt: body.execution?.completed_at ?? new Date().toISOString(),
-      trafficClass: body.traffic_class,
+      // Only the Signal's Steward may classify traffic; a publisher's value is ignored.
+      trafficClass: normalized === normalizeDomain(signal.publisher.steward ?? "") ? body.traffic_class : undefined,
     });
 
     // Tell the submitting agent the outcome. Best-effort: never fails this request.

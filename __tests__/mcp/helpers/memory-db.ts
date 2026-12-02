@@ -60,6 +60,11 @@ export const memoryDb = (() => {
       gte: (k: string, v: any) => { predicates.push((r) => r[k] >= v); return q; },
       lte: (k: string, v: any) => { predicates.push((r) => r[k] <= v); return q; },
       lt: (k: string, v: any) => { predicates.push((r) => r[k] < v); return q; },
+      not: (k: string, op: string, v: string) => {
+        const list = op === "in" ? v.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")) : [];
+        predicates.push((r) => !list.includes(r[k]));
+        return q;
+      },
       or: () => q,
       order: (key: string, o?: { ascending?: boolean }) => { order.push({ key, ascending: o?.ascending !== false }); return q; },
       limit: (v: number) => { max = v; return q; },

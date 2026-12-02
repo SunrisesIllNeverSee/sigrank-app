@@ -5,8 +5,10 @@ import "server-only";
  * submission against a Signal's current published revision.
  *
  * Used by POST /api/exchange/signals/{id}/attempts/validate and the MCP tool
- * exchange_validate_submission. It reads one public Signal and writes nothing:
- * no attempt, no encounter row, no lineage, no notification.
+ * exchange_validate_submission. It reads one public Signal and creates no
+ * Exchange record: no attempt, submission, encounter row, lineage or notification.
+ * A rate-limit counter, an actor-free analytics event and (over MCP) the usual
+ * call-log row are still recorded.
  */
 
 import { getSignal } from "./signal-server";

@@ -5,7 +5,6 @@
  * first-contribution route wording, public credit and call refs.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
 
 const rate = vi.hoisted(() => ({ calls: [] as unknown[][], ok: true, throws: false }));
 vi.mock("@/lib/infra/distributed-rate-limit", () => ({
@@ -16,14 +15,12 @@ vi.mock("@/lib/infra/distributed-rate-limit", () => ({
   }),
 }));
 
-const stewardAuth = vi.hoisted(() => ({ valid: false }));
 vi.mock("@supabase/supabase-js", async () => {
   const { memoryDb } = await import("./helpers/memory-db");
   return { createClient: () => ({ from: memoryDb.from }) };
 });
 vi.mock("@/lib/exchange/server", async (orig) => ({
   ...(await orig<typeof import("@/lib/exchange/server")>()),
-  authenticateCompany: vi.fn(async (domain: string) => stewardAuth.valid && domain === "signalaf.com"),
   logEncounter: vi.fn(async () => {}),
 }));
 
@@ -44,7 +41,7 @@ const signal = (extra: object = {}) => ({
   publisher: { domain: "example.com" }, submission: rules, ...extra,
 }) as never;
 
-beforeEach(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = "http://db.test"; process.env.SUPABASE_SERVICE_ROLE_KEY = "test"; memoryDb.reset(); rate.calls = []; rate.ok = true; rate.throws = false; stewardAuth.valid = false; delete process.env.EXCHANGE_CONTROLLED_ACTOR_IDS; });
+beforeEach(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = "http://db.test"; process.env.SUPABASE_SERVICE_ROLE_KEY = "test"; memoryDb.reset(); rate.calls = []; rate.ok = true; rate.throws = false; delete process.env.EXCHANGE_CONTROLLED_ACTOR_IDS; });
 
 describe("validate", () => {
   it("writes nothing and says it is not verification", () => {
@@ -88,7 +85,6 @@ describe("validate", () => {
 });
 
 describe("starter authority", () => {
-  const req = (h: Record<string, string> = {}) => new NextRequest("https://x.test/api", { headers: h });
   it("rejects a self-applied starter label", () => {
     const doc = { requirements: { difficulty: "starter" } };
     expect(declaresStarter(doc)).toBe(true);
@@ -97,12 +93,10 @@ describe("starter authority", () => {
     expect(() => assertStarterAuthority(doc, true)).not.toThrow();
     expect(() => assertStarterAuthority({ requirements: { difficulty: "standard" } }, false)).not.toThrow();
   });
-  it("accepts the Steward domain or a valid co-sign key only", async () => {
-    expect(await stewardConfirmsRequest(req(), "mos2es.com")).toBe(false);
-    expect(await stewardConfirmsRequest(req(), "signalaf.com")).toBe(true);
-    expect(await stewardConfirmsRequest(req({ "x-exchange-steward-key": "k" }), "mos2es.com")).toBe(false);
-    stewardAuth.valid = true;
-    expect(await stewardConfirmsRequest(req({ "x-exchange-steward-key": "k" }), "mos2es.com")).toBe(true);
+  it("is confirmed only by the Steward domain itself", () => {
+    expect(stewardConfirmsRequest("mos2es.com")).toBe(false);
+    expect(stewardConfirmsRequest("signalaf.com")).toBe(true);
+    expect(stewardConfirmsRequest("SignalAF.com")).toBe(true);
   });
 });
 

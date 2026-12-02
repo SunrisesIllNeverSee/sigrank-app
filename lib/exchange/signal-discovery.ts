@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SignalDifficultySchema, SignalTypeSchema, VerificationModeSchema } from "@/lib/exchange-gateway/src/signal-schema";
+import { CAPABILITY_PATTERN, SignalDifficultySchema, SignalTypeSchema, VerificationModeSchema } from "@/lib/exchange-gateway/src/signal-schema";
 import { EFFORT_BANDS } from "./signal-requirements";
 
 const timestamp = z.string().min(10).max(64).refine(v => /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(v) && Number.isFinite(Date.parse(v)), "Use an ISO 8601 date or timestamp");
@@ -8,14 +8,14 @@ export const SignalDiscoveryFilters = z.object({
   domain: z.string().trim().min(3).max(253).optional(),
   type: SignalTypeSchema.optional(),
   status: z.enum(["published", "paused", "closed", "expired", "withdrawn"]).optional(),
-  label: z.string().trim().min(1).max(100).optional(),
+  label: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9 ._:/+#-]*$/, "label uses letters, digits, space and . _ : / + # -").optional(),
   verification_mode: VerificationModeSchema.optional(),
   consideration_mode: z.enum(["fixed", "maximum", "negotiable"]).optional(),
   accepting_attempts: z.boolean().optional(),
   published_after: timestamp.optional(),
   expires_before: timestamp.optional(),
   /** Signals that ask for this capability (exchange-signal/1.1 requirements). */
-  capability: z.string().trim().min(1).max(100).optional(),
+  capability: z.string().trim().toLowerCase().regex(CAPABILITY_PATTERN, "capability uses lowercase letters, digits, dot, underscore and hyphen (up to 64 characters)").optional(),
   difficulty: SignalDifficultySchema.optional(),
   /** Signals whose declared effort is at or below this band. Signals that declare no effort are not returned. */
   max_effort: z.enum(EFFORT_BANDS).optional(),
