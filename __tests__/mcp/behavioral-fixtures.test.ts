@@ -427,6 +427,7 @@ describe("Prompt behavioral fixtures", () => {
     for (const tool of ["rank_paste", "benchmark_me", "rank_windows"]) expect(text).toContain(tool);
     for (const key of ["input", "output", "cache_read", "cache_write"]) expect(text).toContain(key);
     expect(text).toContain("cache_write: unknown");
+    expect(getPrompt("measure-yourself", { input: " 5 ", output: "abc", cache_read: null as never })!.messages[0].content.text).toMatch(/input: 5\n  output: unknown\n  cache_read: unknown/);
     expect(text).toMatch(/no install/i);
     expect(text).toMatch(/no device enrollment/i);
     expect(text).toMatch(/no telemetry/i);
@@ -453,15 +454,26 @@ describe("Prompt behavioral fixtures", () => {
 // ── benchmark_me: thin field ────────────────────────────────────────────────
 
 describe("benchmark_me thin field", () => {
-  it("says the personal metrics are valid and the field comparison is unavailable, with the count", async () => {
-    const result = await callTool("benchmark_me", MOSES, {} as never);
-    const data = JSON.parse(result.content[0].text as string);
+  async function thin(window: string, rows: number) {
+    const { getLeaderboard } = await import("@/lib/board");
+    vi.mocked(getLeaderboard).mockResolvedValueOnce(Array.from({ length: rows }, () => mockRow) as never);
+    const result = await callTool("benchmark_me", { ...MOSES, window }, {} as never);
+    return JSON.parse(result.content[0].text as string);
+  }
+
+  it("plural: states personal metrics are valid, comparison unavailable, with the exact count", async () => {
+    const data = await thin("90d", 3);
     expect(data.code).toBe("insufficient_field");
     expect(data.cascade.yield_).toBeCloseTo(18436.98, 0);
     expect(data.message).toMatch(/personal metrics .*valid/i);
     expect(data.message).toMatch(/field comparison is unavailable/i);
-    expect(data.message).toMatch(/too few operators/i);
-    expect(data.message).toMatch(/\b[0-4] compounding operators?\b/);
+    expect(data.message).toMatch(/too few operators are on the 90d board: 3 compounding operators \(at least 5/);
+  });
+
+  it("singular: one operator reads '1 compounding operator'", async () => {
+    const data = await thin("7d", 1);
+    expect(data.message).toMatch(/: 1 compounding operator \(at least 5/);
+    expect(data.message).not.toMatch(/1 compounding operators/);
   });
 });
 

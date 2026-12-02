@@ -93,6 +93,13 @@ export default function RulesOfEngagementPage() {
             >
               Email the maintainer →
             </a>
+            <a
+              className="mt-2 block font-sans text-gold hover:text-text-primary"
+              href="https://github.com/SunrisesIllNeverSee/sigrank-app/security/advisories/new"
+              rel="noopener"
+            >
+              Open a private security advisory →
+            </a>
           </section>
         </div>
         <div className="mt-8 flex flex-wrap gap-4 font-sans text-sm">

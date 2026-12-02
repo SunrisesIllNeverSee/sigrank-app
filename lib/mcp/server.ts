@@ -36,6 +36,7 @@ import {
   type ToolCallObservability,
 } from "@/lib/mcp/telemetry";
 import type { NextRequest } from "next/server";
+import { z } from "zod";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
 
 // MCP analytics client: shared with the Analyst plugin server (lib/mcp/posthog.ts).
@@ -179,9 +180,17 @@ export function createSigrankServer(req?: NextRequest): McpServer {
   // ── Register all prompts ─────────────────────────────────────────────
   for (const prompt of PROMPTS) {
     const promptName = prompt.name;
+    // Declare each argument (as an optional string) so the SDK parses the
+    // request's arguments and hands them to the handler. Without a schema the
+    // arguments are dropped.
+    const argShape: Record<string, z.ZodOptional<z.ZodString>> = {};
+    for (const arg of prompt.arguments ?? []) {
+      argShape[arg.name] = z.string().optional().describe(arg.description);
+    }
     const promptConfig = {
       title: prompt.title,
       description: prompt.description,
+      ...(Object.keys(argShape).length ? { argsSchema: z.object(argShape) } : {}),
     };
 
     const promptHandler: PromptCallback<StandardSchemaWithJSON> = (args) => {

@@ -76,7 +76,17 @@ export const PROMPTS = [
 ];
 
 function measureYourselfText(promptArgs: Record<string, string | number>): string {
-  const v = (key: string) => (promptArgs[key] === undefined || promptArgs[key] === "" ? "unknown" : String(promptArgs[key]));
+  // Only a finite, non-negative number counts as known; null, blank and
+  // non-numeric values are reported as unknown.
+  const v = (key: string) => {
+    const raw = promptArgs[key];
+    if (raw === undefined || raw === null) return "unknown";
+    const t = String(raw).trim();
+    if (t === "" || !Number.isFinite(Number(t)) || Number(t) < 0) return "unknown";
+    return t;
+  };
+  const sourceRaw = promptArgs.source;
+  const source = typeof sourceRaw === "string" && sourceRaw.trim() ? sourceRaw.trim() : "unknown";
   return [
     "Measure yourself with your own token counts. Use only the stateless SigRank tools rank_paste, benchmark_me and rank_windows.",
     "",
@@ -85,17 +95,17 @@ function measureYourselfText(promptArgs: Record<string, string | number>): strin
     `  output: ${v("output")}`,
     `  cache_read: ${v("cache_read")}`,
     `  cache_write: ${v("cache_write")}`,
-    `  source: ${v("source")}`,
+    `  source: ${source}`,
     "",
     "Where to find the numbers: your harness or API usage fields. Most model APIs return input, output, cache-read and cache-write token counts with each response; sum them over the window you want to measure. Use your own counts, not an estimate of someone else's.",
     "",
     "Rules:",
     "1. Declare the source of every number (for example \"API usage fields, summed over this session\"). If you estimated a number, say so.",
-    "2. If a count is unknown, record it as \"unknown\". Do not guess it and do not substitute zero. The tools need all four counts, so if any is unknown, report which metrics could not be computed instead of calling the tool with a made-up value.",
+    "2. If input or output is unknown, stop and report that the metrics cannot be computed. Do not guess them. If your harness does not expose cache read or cache write, pass 0 for those two, declare their source as \"not reported by harness\", and note that Leverage, Yield and other cache-dependent metrics are then not meaningful.",
     "3. No install, no device enrollment and no telemetry is needed. These tools are stateless: nothing you send is stored and nothing is submitted to the board.",
     "",
     "Steps:",
-    "1. Call rank_paste with the four counts to get your Υ Yield, SNR, Leverage, Velocity and 10xDEV.",
+    "1. Once input and output are known (with cache counts as described in rule 2), call rank_paste with the four counts to get your Υ Yield, SNR, Leverage, Velocity and 10xDEV.",
     "2. Call benchmark_me with the same four counts to compare against the live field. If it reports insufficient_field, your personal metrics are still valid; only the field comparison is unavailable.",
     "3. If you have counts for more than one window, call rank_windows (windows 7d, 30d, 90d, all) and compare the windows.",
     "",
