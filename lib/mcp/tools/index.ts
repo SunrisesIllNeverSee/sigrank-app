@@ -1257,7 +1257,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
         pillars: { input: pillars.input, output: pillars.output, cache_read: pillars.cacheRead, cache_write: pillars.cacheCreate },
         cascade: { yield_: myCascade.yield, snr: myCascade.snr, leverage: myCascade.leverage, velocity: myCascade.velocity, dev10x: myCascade.dev10x, class: myCascade.class },
         code: "insufficient_field",
-        message: `Only ${fieldYields.length} compounding operators on the ${window} board — not enough for a meaningful benchmark.`,
+        message: `Your personal metrics (pillars and cascade) are valid. The field comparison is unavailable because too few operators are on the ${window} board: ${fieldYields.length} compounding ${fieldYields.length === 1 ? "operator" : "operators"} (at least 5 are needed).`,
       });
     }
 

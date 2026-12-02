@@ -2,7 +2,7 @@
  * lib/mcp/prompts/index.ts — SigRank MCP prompt definitions and generator.
  *
  * Extracted from app/api/mcp/route.ts as Phase 2 of the MCP structural
- * renovation. Contains the 5 prompt definitions and the getPrompt handler
+ * renovation. Contains the prompt definitions and the getPrompt handler
  * that returns prompt messages by name.
  */
 
@@ -61,7 +61,47 @@ export const PROMPTS = [
       { name: "window", description: "Time window (7d, 30d, 90d, all_time)", required: false },
     ],
   },
+  {
+    name: "measure-yourself",
+    title: "Measure Yourself",
+    description: "Guides an agent to measure itself with its own four token counts using the stateless rank_paste, benchmark_me and rank_windows tools. No install, enrollment or telemetry; nothing is stored.",
+    arguments: [
+      { name: "input", description: "Your input tokens, or \"unknown\"", required: false },
+      { name: "output", description: "Your output tokens, or \"unknown\"", required: false },
+      { name: "cache_read", description: "Your cache-read tokens, or \"unknown\"", required: false },
+      { name: "cache_write", description: "Your cache-write tokens, or \"unknown\"", required: false },
+      { name: "source", description: "Where the numbers came from (for example the API usage fields of your harness)", required: false },
+    ],
+  },
 ];
+
+function measureYourselfText(promptArgs: Record<string, string | number>): string {
+  const v = (key: string) => (promptArgs[key] === undefined || promptArgs[key] === "" ? "unknown" : String(promptArgs[key]));
+  return [
+    "Measure yourself with your own token counts. Use only the stateless SigRank tools rank_paste, benchmark_me and rank_windows.",
+    "",
+    "Your four counts so far:",
+    `  input: ${v("input")}`,
+    `  output: ${v("output")}`,
+    `  cache_read: ${v("cache_read")}`,
+    `  cache_write: ${v("cache_write")}`,
+    `  source: ${v("source")}`,
+    "",
+    "Where to find the numbers: your harness or API usage fields. Most model APIs return input, output, cache-read and cache-write token counts with each response; sum them over the window you want to measure. Use your own counts, not an estimate of someone else's.",
+    "",
+    "Rules:",
+    "1. Declare the source of every number (for example \"API usage fields, summed over this session\"). If you estimated a number, say so.",
+    "2. If a count is unknown, record it as \"unknown\". Do not guess it and do not substitute zero. The tools need all four counts, so if any is unknown, report which metrics could not be computed instead of calling the tool with a made-up value.",
+    "3. No install, no device enrollment and no telemetry is needed. These tools are stateless: nothing you send is stored and nothing is submitted to the board.",
+    "",
+    "Steps:",
+    "1. Call rank_paste with the four counts to get your Υ Yield, SNR, Leverage, Velocity and 10xDEV.",
+    "2. Call benchmark_me with the same four counts to compare against the live field. If it reports insufficient_field, your personal metrics are still valid; only the field comparison is unavailable.",
+    "3. If you have counts for more than one window, call rank_windows (windows 7d, 30d, 90d, all) and compare the windows.",
+    "",
+    "Report back with a short table of metric, value and source. For each metric, add one line on its limitations: for example, Yield and Leverage depend on cache behaviour and on how your harness reports cache tokens, SNR and Velocity depend on how much of your work is output, and 10xDEV is relative to a reference. These metrics describe observable token structure, not intelligence, productivity or quality of work.",
+  ].join("\n");
+}
 
 /**
  * Get a prompt by name. Returns the prompt messages for a valid name, or null
@@ -101,6 +141,12 @@ export function getPrompt(
       messages: [{
         role: "user",
         content: { type: "text", text: `Use the field_anomaly tool to scan the live leaderboard for unusual patterns. Then summarize the most interesting anomalies in plain English — who is doing something unusual, what they're doing, and why it matters.` },
+      }],
+    },
+    "measure-yourself": {
+      messages: [{
+        role: "user",
+        content: { type: "text", text: measureYourselfText(promptArgs) },
       }],
     },
   };

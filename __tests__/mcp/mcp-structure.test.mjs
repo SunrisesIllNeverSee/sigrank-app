@@ -246,6 +246,7 @@ const EXPECTED_PROMPTS = [
   "explain-my-signature",
   "diagnose-inefficiency",
   "field-anomaly-report",
+  "measure-yourself",
 ];
 
 for (const promptName of EXPECTED_PROMPTS) {

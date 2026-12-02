@@ -34,6 +34,7 @@ export default function ExchangePage() {
             <Link href="/exchange/agent">Agents</Link>
             <Link href="/exchange/control">Control</Link>
             <Link href="/exchange/propose">Propose</Link>
+            <Link href="/exchange/rules-of-engagement">Rules</Link>
           </nav>
         </div>
       </header>

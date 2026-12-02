@@ -628,7 +628,7 @@ describe("Resources", () => {
 // ── Prompts ─────────────────────────────────────────────────────────────────
 
 describe("Prompts", () => {
-  it("prompts/list returns all 5 prompts", async () => {
+  it("prompts/list returns all 6 prompts", async () => {
     const res = await POST(
       makePostRequest(makeJsonRpc("prompts/list", undefined, 20)),
     );
@@ -639,7 +639,7 @@ describe("Prompts", () => {
 
     const result = body.result as Record<string, unknown>;
     const prompts = result.prompts as Array<Record<string, unknown>>;
-    expect(prompts.length).toBe(5);
+    expect(prompts.length).toBe(6);
 
     const names = prompts.map((p) => p.name);
     expect(names).toContain("benchmark-my-operator");
@@ -647,6 +647,7 @@ describe("Prompts", () => {
     expect(names).toContain("explain-my-signature");
     expect(names).toContain("diagnose-inefficiency");
     expect(names).toContain("field-anomaly-report");
+    expect(names).toContain("measure-yourself");
   });
 
   it("prompts/get returns messages for benchmark-my-operator", async () => {

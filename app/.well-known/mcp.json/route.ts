@@ -50,6 +50,7 @@ export async function GET() {
       "explain-my-signature",
       "diagnose-inefficiency",
       "field-anomaly-report",
+      "measure-yourself",
     ],
     install: "npx sigrank",
     docs: `${SITE_ORIGIN}/developers`,
