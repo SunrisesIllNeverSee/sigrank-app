@@ -58,7 +58,12 @@ export async function POST(
     );
   }
 
-  const signal = await getSignal(signal_id, { publicOnly: true }).catch(() => null);
+  let signal: Awaited<ReturnType<typeof getSignal>>;
+  try {
+    signal = await getSignal(signal_id, { publicOnly: true });
+  } catch {
+    return NextResponse.json({ error: "Validation is temporarily unavailable", ...notVerification }, { status: 503 });
+  }
   if (!signal) return NextResponse.json({ error: "Signal not found", ...notVerification }, { status: 404 });
 
   // The Signal's own size limit bounds what is read; nothing is parsed before the size check.

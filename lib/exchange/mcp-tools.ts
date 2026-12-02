@@ -1124,7 +1124,18 @@ export async function handleValidateSubmission(
   const actor = await resolveValidatedActor(req, ip);
   if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
 
-  const limit = await checkValidateRateLimit(actor.actorId);
+  const unavailable = {
+    outcome: "upstream_unavailable",
+    error: "Validation is temporarily unavailable. Retry shortly.",
+    not_verification: true,
+    authoritative_exchange_state_advanced: false,
+  };
+  let limit: Awaited<ReturnType<typeof checkValidateRateLimit>>;
+  try {
+    limit = await checkValidateRateLimit(actor.actorId);
+  } catch {
+    return unavailable;
+  }
   if (limit.limited) {
     return {
       rate_limited: true,
@@ -1134,11 +1145,16 @@ export async function handleValidateSubmission(
     };
   }
 
-  const validated = await validateForSignal(args.signal_id, {
-    mediaType: args.media_type ?? "application/json",
-    body: args.body,
-    actorId: actor.actorId,
-  });
+  let validated: Awaited<ReturnType<typeof validateForSignal>>;
+  try {
+    validated = await validateForSignal(args.signal_id, {
+      mediaType: args.media_type ?? "application/json",
+      body: args.body,
+      actorId: actor.actorId,
+    });
+  } catch {
+    return unavailable;
+  }
   if (!validated.found) return { outcome: "not_found", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
 
   return {
