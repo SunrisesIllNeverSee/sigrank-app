@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const h = vi.hoisted(() => ({
   send: vi.fn(async (..._a: unknown[]): Promise<{ error: unknown }> => ({ error: null })),
@@ -14,9 +14,12 @@ const ok = (results: unknown) => vi.fn(async () => new Response(JSON.stringify({
 
 describe("fetchPostHogCounts / HogQL", () => {
   beforeEach(() => {
-    process.env.POSTHOG_PERSONAL_API_KEY = "k";
-    process.env.POSTHOG_PROJECT_ID = "123";
+    vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "key-do-not-log");
+    vi.stubEnv("POSTHOG_PROJECT_ID", "123");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
+
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
   it("query is bounded and explicit: ORDER BY, LIMIT, production hosts only, monitored servers only, no client_unconfigured", () => {
     const q = buildHogql(0, 3_600_000);
@@ -48,6 +51,38 @@ describe("fetchPostHogCounts / HogQL", () => {
     expect(await fetchPostHogCounts(0, 1, vi.fn(async () => { throw new Error("x"); }) as unknown as typeof fetch)).toBeNull();
     delete process.env.POSTHOG_PERSONAL_API_KEY;
     expect(await fetchPostHogCounts(0, 1, ok([]))).toBeNull();
+  });
+
+  it("retries one transient 503 and never logs credentials or the upstream body", async () => {
+    const f = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("private upstream body", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: [] }), { status: 200 }));
+    expect((await fetchPostHogCounts(0, 1, f))?.calls.size).toBe(0);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    const [label, data] = vi.mocked(console.warn).mock.calls[0];
+    expect(label).toContain("PostHog read failed");
+    expect(JSON.parse(data)).toMatchObject({ reason: "http_error", status: 503, attempt: 1 });
+    expect(data).not.toMatch(/key-do-not-log|private upstream body|Bearer|SELECT/);
+  });
+
+  it("bounds retries to two attempts and does not retry authentication errors", async () => {
+    const limited = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 429 }));
+    expect(await fetchPostHogCounts(0, 1, limited)).toBeNull();
+    expect(limited).toHaveBeenCalledTimes(2);
+    const denied = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 401 }));
+    expect(await fetchPostHogCounts(0, 1, denied)).toBeNull();
+    expect(denied).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a transport failure without logging the exception message", async () => {
+    const f = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("private transport message"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: [] }), { status: 200 }));
+    expect(await fetchPostHogCounts(0, 1, f)).not.toBeNull();
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(console.warn).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('"reason":"network_error"'));
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain("private transport message");
   });
 
   it("an empty complete result is a true zero (empty maps), not an error", async () => {

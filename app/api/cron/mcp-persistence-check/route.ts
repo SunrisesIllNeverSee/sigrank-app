@@ -73,6 +73,7 @@ export async function GET(request: Request) {
 
   const out: Record<string, unknown> = {};
   const serverHealth: Record<string, { unavailableHours: number; stateAvailable: boolean; action: string }> = {};
+  const unverifiedDrops: string[] = [];
   let deliveryFailed = false;
   for (const serverId of MCP_SERVERS) {
     const supa: Array<number | null> = [];
@@ -95,7 +96,17 @@ export async function GET(request: Request) {
 
     const state = await loadState(db, serverId);
     if (state === "unavailable" && !degraded.includes("incident_state_unavailable")) degraded.push("incident_state_unavailable");
-    const decision = decide({ serverId, windows, state, nowMs, config: cfg });
+    const evaluated = decide({ serverId, windows, state, nowMs, config: cfg });
+    const baselineDrop = evaluated.action === "alert" && evaluated.evidence.length > 0 &&
+      evaluated.evidence.every((item) => item === "baseline_drop") ? evaluated : null;
+    if (baselineDrop) {
+      unverifiedDrops.push(`${serverId}: Supabase volume fell below its recent baseline in ${baselineDrop.badWindows} rolling windows. PostHog was unreadable; this does not establish lost calls.`);
+    }
+    // Keep a baseline-only signal out of incident state. Do not close an
+    // existing incident while the comparison source is unavailable.
+    const decision = baselineDrop || (ph === null && evaluated.action === "recover")
+      ? { action: "none" as const, reason: baselineDrop ? "unverified_baseline_drop" : "recovery_unverified" }
+      : evaluated;
     const delivered: DeliveryResult | null =
       decision.action === "none" ? null : await sendFor(decision, serverId, windows, cfg.fallbackDedupHours, state !== "unavailable");
 
@@ -147,9 +158,10 @@ export async function GET(request: Request) {
       text: [
         "The MCP persistence monitor cannot see everything it needs, so an incident could go unnoticed.",
         `Degraded: ${degraded.join(", ")}.`,
-        "posthog_reader_unavailable: POSTHOG_PERSONAL_API_KEY / POSTHOG_PROJECT_ID missing or the HogQL read failed or was truncated.",
-        "supabase_unconfigured: no Supabase service credentials in this environment.",
-        "incident_state_unavailable: mcp_persistence_monitor_state unreadable (migration 0061 not applied or Supabase down); falling back to provider-side dedup.",
+        ...(degraded.includes("posthog_reader_unavailable") ? ["PostHog counts were unavailable; see the monitor runtime logs for the failure type."] : []),
+        ...(degraded.includes("supabase_unconfigured") ? ["Supabase service credentials are unavailable in this environment."] : []),
+        ...(degraded.includes("incident_state_unavailable") ? ["Incident state was unreadable; falling back to email provider deduplication."] : []),
+        ...unverifiedDrops.map((drop) => `Unverified baseline drop: ${drop}`),
         "",
         "This notice is sent at most once per UTC day while the condition lasts.",
       ].join("\n"),
