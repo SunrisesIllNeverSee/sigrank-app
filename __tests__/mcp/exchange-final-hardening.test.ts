@@ -340,6 +340,34 @@ describe("EX-H04 discovery events", () => {
     expect(lifecycleEvents("signal_retrieved")).toEqual([]);
   });
 
+  it("sends no retrieval for a probe reading an existing Signal over HTTP or MCP", async () => {
+    const id = await publish();
+    ph.captureServer.mockClear();
+    const http = await detailRoute(jreq("GET", `/api/exchange/signals/${id}`, undefined, { "user-agent": "uptime-monitor/1.0" }), sid(id));
+    expect(http.status).toBe(200);
+    expect(await mcp("exchange_get_signal", { signal_id: id }, { "mcp-client-name": "registry-scanner" })).toMatchObject({ outcome: "signal_found" });
+    expect(await mcp("exchange_get_signal", { signal_id: id }, { "user-agent": "uptime-monitor/1.0" })).toMatchObject({ outcome: "signal_found" });
+    expect(lifecycleEvents("signal_retrieved")).toEqual([]);
+    // The same reads from an ordinary client are recorded, so the guard is what drops them.
+    await detailRoute(jreq("GET", `/api/exchange/signals/${id}`, undefined, { "user-agent": "Mozilla/5.0" }), sid(id));
+    await mcp("exchange_get_signal", { signal_id: id });
+    expect(lifecycleEvents("signal_retrieved").map((e) => e.surface)).toEqual(["http", "mcp"]);
+  });
+
+  it("still records a controlled key's retrieval even with a monitor user agent", async () => {
+    const id = await publish();
+    const { key, actorId } = await agent();
+    process.env.EXCHANGE_CONTROLLED_ACTOR_IDS = actorId;
+    ph.captureServer.mockClear();
+    await detailRoute(jreq("GET", `/api/exchange/signals/${id}`, undefined, { "user-agent": "uptime-monitor/1.0", "x-exchange-agent-key": key }), sid(id));
+    expect(lifecycleEvents("signal_retrieved")).toEqual([expect.objectContaining({ traffic_class: "controlled", surface: "http" })]);
+  });
+
+  it("drops a probe retrieval at the recorder", async () => {
+    await recordSignalRetrieved({ surface: "mcp", traffic_class: "probe", signal_id: "s" });
+    expect(lifecycleEvents("signal_retrieved")).toEqual([]);
+  });
+
   it("bounds the ids sent with one listing", async () => {
     const signals = Array.from({ length: MAX_LISTED_IDS + 5 }, (_, i) => ({ signal_id: `sig_${i}`, revision: 1 }));
     await recordSignalListed({ surface: "mcp", traffic_class: "controlled", signals, accepting_filter: false });
