@@ -23,6 +23,7 @@ export const FLAG_AGENT_EMAIL_NOTIFICATIONS = "agent_email_notifications";
 export const FLAG_FIELDHUB_PAGE = "fieldhub-page";
 export const FLAG_EXCHANGE_PUBLIC_PORTFOLIOS = "exchange_public_portfolios";
 export const FLAG_EXCHANGE_EXPERIMENT_RECOGNITION = "exchange_experiment_recognition";
+export const FLAG_INTEGRITY_MARK = "integrity_mark";
 
 /**
  * Site-wide gates are not personalized: a fixed distinctId keeps every
@@ -84,4 +85,14 @@ export function exchangePublicPortfoliosEnabled(): Promise<boolean> {
  */
 export function exchangeRecognitionExperimentEnabled(): Promise<boolean> {
   return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_EXCHANGE_EXPERIMENT_RECOGNITION, false);
+}
+
+/**
+ * integrity_mark — gates the small "integrity checked" mark on board and
+ * leaderboard rows. Fails CLOSED and stays off until the false-alarm rate of
+ * the checks on real operators is known; the full Integrity panel on the
+ * profile is not behind this flag (it only renders when a signed block exists).
+ */
+export function integrityMarkEnabled(): Promise<boolean> {
+  return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_INTEGRITY_MARK, false);
 }

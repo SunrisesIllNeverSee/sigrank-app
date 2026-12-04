@@ -42,6 +42,7 @@ import {
   getOperatorSubmissions as _getOperatorSubmissions,
   getOperatorHistory as _getOperatorHistory,
   getOperatorSnapshotRecords as _getOperatorSnapshotRecords,
+  getOperatorIntegrity as _getOperatorIntegrity,
   getOperatorWatchCount as _getOperatorWatchCount,
   getMetricLeaders as _getMetricLeaders,
   getHallOfSignal as _getHallOfSignal,
@@ -236,6 +237,12 @@ export const getOperatorHistory = unstable_cache(
 export const getOperatorSnapshotRecords = unstable_cache(
   _getOperatorSnapshotRecords,
   ["operator-snapshot-records"],
+  { revalidate: 150, tags: ["operator"] },
+);
+
+export const getOperatorIntegrity = unstable_cache(
+  _getOperatorIntegrity,
+  ["operator-integrity"],
   { revalidate: 150, tags: ["operator"] },
 );
 

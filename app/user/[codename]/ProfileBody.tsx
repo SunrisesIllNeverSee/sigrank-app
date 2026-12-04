@@ -24,6 +24,7 @@ import {
   getOperatorHistory,
   getOperatorSubmissions,
   getOperatorSnapshotRecords,
+  getOperatorIntegrity,
   getOperatorWatchCount,
   getOperatorReport,
   getLeaderboard,
@@ -48,6 +49,7 @@ import { OverviewView } from "@/components/profile-v2/OverviewView";
 import StatsView from "@/components/profile-v2/StatsView";
 import { AnalysisView } from "@/components/profile-v2/AnalysisView";
 import { SubmissionsView } from "@/components/profile-v2/SubmissionsView";
+import { IntegrityPanel } from "@/components/profile-v2/IntegrityPanel";
 import { SocialView } from "@/components/profile-v2/SocialView";
 import { BadgesView } from "@/components/profile-v2/BadgesView";
 
@@ -82,6 +84,7 @@ export async function ProfileBody({
     hallRecords,
     watchCount,
     markPreferences,
+    integrity,
   ] = await Promise.all([
     getOperatorHistory(codename),
     getOperatorSubmissions(codename),
@@ -91,6 +94,7 @@ export async function ProfileBody({
     getHallOfSignal(),
     getOperatorWatchCount(codename),
     markPreferencesPromise,
+    getOperatorIntegrity(codename),
   ]);
 
   // Auth state resolved client-side so this stays ISR-cached.
@@ -266,12 +270,15 @@ export async function ProfileBody({
             ) : undefined
           }
           submissions={
-            <SubmissionsView
-              operator={operator}
-              submissions={submissions}
-              history={history}
-              snapshotRecords={snapshotRecords}
-            />
+            <>
+              <SubmissionsView
+                operator={operator}
+                submissions={submissions}
+                history={history}
+                snapshotRecords={snapshotRecords}
+              />
+              <IntegrityPanel entries={integrity} />
+            </>
           }
           social={
             <SocialView

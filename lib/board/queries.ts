@@ -70,6 +70,11 @@ import {
 import { fallbackRows, filterMockBoard, sortValue } from "@/lib/board/fallback";
 import { memoize } from "@/lib/board/memo";
 import { snapshotThroughput } from "@/lib/board/throughput";
+import {
+  latestIntegrityPerWindow,
+  parseIntegrityBlock,
+  type IntegrityEntry,
+} from "@/lib/integrity/model";
 import { recordValue } from "@/lib/analytics/record-value";
 import { computeCascadeMetrics } from "@/lib/analytics/cascade";
 
@@ -1738,5 +1743,65 @@ export async function getOperatorWatchCount(
     return count ?? 0;
   } catch {
     return 0;
+  }
+}
+
+/** Small read bound: one row per window is shown, a few per platform may carry a block. */
+const INTEGRITY_ROW_LIMIT = 12;
+
+/**
+ * Latest signed Tokenpull Integrity block per window for ONE operator (profile
+ * path only — never call this from a leaderboard-wide query). Reads only the
+ * `integrity` sub-document of payload_json for rows that carry one, newest
+ * first, bounded. Same public-visibility contract as getOperatorSnapshotRecords.
+ * Returns [] when no block exists (the panel then renders nothing) and on any
+ * read error. No migration: payload_json already stores the whole signed payload.
+ */
+export async function getOperatorIntegrity(
+  codename: string,
+): Promise<IntegrityEntry[]> {
+  const sb = getSupabaseServer();
+  if (!sb) return [];
+  try {
+    const { data: opData, error: opError } = await sb
+      .from("operators_public")
+      .select("operator_id, claimed, status, profile_visibility")
+      .ilike("codename", escapeLike(codename))
+      .limit(1)
+      .maybeSingle();
+    if (opError) throw opError;
+    const op = asDb<{
+      operator_id: string;
+      claimed: boolean | null;
+      status: string | null;
+      profile_visibility: string | null;
+    } | null>(opData);
+    if (
+      !op ||
+      !op.claimed ||
+      op.status === "retired" ||
+      op.profile_visibility === "private"
+    ) {
+      return [];
+    }
+    const { data, error } = await sb
+      .from("snapshot_submissions")
+      .select("submitted_at, integrity:payload_json->integrity")
+      .eq("operator_id", op.operator_id)
+      .eq("status", "scored")
+      .not("payload_json->integrity", "is", null)
+      .order("submitted_at", { ascending: false })
+      .limit(INTEGRITY_ROW_LIMIT);
+    if (error) throw error;
+    const rows =
+      asDb<Array<{ submitted_at: string | null; integrity: unknown }> | null>(data) ?? [];
+    return latestIntegrityPerWindow(
+      rows.map((r) => ({
+        submittedAt: r.submitted_at ?? "",
+        block: parseIntegrityBlock(r.integrity),
+      })),
+    );
+  } catch {
+    return [];
   }
 }

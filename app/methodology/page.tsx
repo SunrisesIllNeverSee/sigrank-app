@@ -507,6 +507,81 @@ export default async function MethodologyPage() {
         </p>
       </section>
 
+      {/* ── Integrity checks ────────────────────────────────────────────── */}
+      <section id="integrity" className="flex flex-col gap-3">
+        <h2 className="font-mono text-xs uppercase tracking-[0.14em] text-text-dim">
+          Integrity checks
+        </h2>
+        <p className="text-base text-text-secondary">
+          A signature shows which machine sent a window and that the counts were
+          read correctly. It does not show that the activity behind them is
+          genuine. Tokenpull Integrity is an optional, read-only tool that runs
+          on the operator&rsquo;s own machine and reports evidence about the
+          same transcripts and telemetry the snapshot was built from. When an
+          operator publishes the result, a summary is signed with the snapshot
+          and shown on their profile as a status block. It is not a metric: it
+          is not scored, does not change rank, and no row is hidden or
+          reordered because of it.
+        </p>
+        <ul className="list-inside list-disc space-y-1 text-base text-text-secondary">
+          <li>
+            <span className="text-text-primary">Record integrity.</span>{" "}
+            Malformed or reused ids, unknown models, timestamps running
+            backwards, broken parent chains, and per-request token numbers that
+            are impossible.
+          </li>
+          <li>
+            <span className="text-text-primary">Source agreement.</span>{" "}
+            Transcripts compared with live OpenTelemetry: requests one record
+            has and the other lacks while telemetry was running, and totals
+            that diverge.
+          </li>
+          <li>
+            <span className="text-text-primary">Cache pumping.</span>{" "}
+            Yield inflation: the same large context re-sent with tiny output,
+            or cache-read ratios far outside the operator&rsquo;s own range.
+          </li>
+          <li>
+            <span className="text-text-primary">Human-operator likelihood.</span>{" "}
+            A probability, from session behaviour such as reply timing,
+            interruptions, queued prompts and permission decisions, that a
+            person operated the session.
+          </li>
+          <li>
+            <span className="text-text-primary">Cross-adapter conformance.</span>{" "}
+            The same input gives the same extracted count through the Claude
+            Code, Codex and Devin readers.
+          </li>
+          <li>
+            <span className="text-text-primary">Double counting.</span>{" "}
+            The same request stored more than once, or the same sessions in
+            overlapping windows or on more than one device.
+          </li>
+        </ul>
+        <p className="text-base text-text-secondary">
+          Each check reports a flag count and a score. A flag means worth a
+          look, not cheating: on genuine data, flags are mostly data quirks such
+          as a resumed session with out-of-order timestamps. The checks cannot
+          prove that a person typed something. They make gaming detectable and
+          expensive, because faking every signal consistently over hundreds of
+          turns costs more than one faked number.
+        </p>
+        <p className="text-base text-text-secondary">
+          What leaves the machine: scores, counts, the tool version, a short
+          hash and the window. No prompt or response text, file paths, line
+          numbers, session ids or user ids are read into the summary or
+          transmitted. Block names and counts are bounded and checked on
+          receipt.
+        </p>
+        <p className="text-base text-text-secondary">
+          The thresholds were tuned on one operator&rsquo;s data, so the
+          false-alarm rate on other operators is not yet known. A small
+          &ldquo;integrity checked&rdquo; mark on board rows will appear only
+          after that rate has been measured on real operators; until then the
+          full detail is on the profile of each operator who publishes it.
+        </p>
+      </section>
+
       {/* ── Protocol authority ──────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <h2 className="font-mono text-xs uppercase tracking-[0.14em] text-text-dim">

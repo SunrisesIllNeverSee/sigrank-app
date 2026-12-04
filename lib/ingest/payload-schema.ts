@@ -66,6 +66,35 @@ export const sourceAttestationSchema = z
   })
   .strict();
 
+/**
+ * Optional Tokenpull Integrity block (signed with the snapshot). Evidence summary
+ * only: scores and counts, never text, line numbers or session ids. Check and
+ * code names are free-form lowercase identifiers so new checks need no deploy;
+ * the shape is bounded so the block cannot be used to smuggle free text.
+ */
+const integrityName = z.string().regex(/^[a-z0-9_]{1,48}$/);
+export const integrityCheckSchema = z
+  .object({
+    // flags and score are both null when the check did not run.
+    flags: z.number().int().min(0).max(1_000_000).nullable(),
+    score: z.number().min(-1_000_000).max(1_000_000).nullable(),
+    codes: z.record(integrityName, z.number().int().min(0).max(1_000_000)),
+  })
+  .strict()
+  .refine((c) => Object.keys(c.codes).length <= 40, "too many codes");
+export const integrityBlockSchema = z
+  .object({
+    tool: z.literal("tokenpull-integrity"),
+    version: z.string().regex(/^[0-9A-Za-z.+-]{1,32}$/),
+    hash: z.string().regex(/^[0-9a-f]{16}$/),
+    window: z.enum(["7d", "30d", "90d", "all"]),
+    checks: z
+      .record(integrityName, integrityCheckSchema)
+      .refine((c) => Object.keys(c).length <= 20, "too many checks"),
+    flagCount: z.number().int().min(0).max(10_000_000),
+  })
+  .strict();
+
 export const snapshotPayloadSchema = z
   .object({
     schema_version: z.union([z.literal("1.0"), z.literal("1.1")]),
@@ -177,6 +206,11 @@ export const snapshotPayloadSchema = z
     // When present, the server stores + cross-checks it across submissions to detect
     // log tampering (a file whose content_hash changed but timestamps didn't = edited).
     source_attestation: z.array(sourceAttestationSchema).optional(),
+
+    // Optional Tokenpull Integrity summary (signed with the snapshot, stored in
+    // payload_json, shown on the single-operator profile only). Not a metric and
+    // never used in scoring or ranking.
+    integrity: integrityBlockSchema.optional(),
   })
   .strict();
 

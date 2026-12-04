@@ -102,6 +102,10 @@ export interface LeaderboardEntry {
    *  the "off" board so an operator's per-(platform, window) rows read as intentional
    *  breakouts, not duplicates. Undefined on single-window boards (redundant there). */
   window?: string;
+  /** Window of the operator's signed integrity block, when the (flag-gated)
+   *  "integrity checked" mark should show. Nothing populates this until the
+   *  mark ships; never affects order or visibility. */
+  integrityWindow?: string | null;
   signalClass: SignalClass;
   /** Υ Yield = leverage × velocity. Primary rank metric. null = non-compounding platform. */
   yield_?: number | null;
