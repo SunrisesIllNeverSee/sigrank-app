@@ -390,12 +390,18 @@ export async function transitionSignalStatus(input: {
  * The stored revision is immutable and its revision_hash covers the document
  * as published, including status "published". Lifecycle changes after
  * publication (pause, close, withdraw, expire) are recorded on the signal row
- * only. Current-revision reads report that live status so readers never see a
- * closed Signal as published; revision_hash still identifies the stored
- * revision (status as published).
+ * only. Current-revision reads attach that live state as `lifecycle`, outside
+ * the hashed content, so the served document still hashes to revision_hash.
  */
-function withLiveStatus(document: ExchangeSignal, row: { status?: unknown }): ExchangeSignal {
-  return typeof row.status === "string" ? { ...document, status: row.status as SignalStatus } : document;
+function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }): ExchangeSignal {
+  if (typeof row.status !== "string") return document;
+  return {
+    ...document,
+    lifecycle: {
+      status: row.status as SignalStatus,
+      closed_at: typeof row.closed_at === "string" ? row.closed_at : null,
+    },
+  };
 }
 
 export async function getSignal(signalId: string, options: { publicOnly?: boolean; revision?: number; revisionHash?: string } = {}): Promise<ExchangeSignal | null> {
@@ -422,7 +428,7 @@ export async function getSignal(signalId: string, options: { publicOnly?: boolea
   const stored = { ...revision.canonical_document, revision_hash: revision.revision_hash } as ExchangeSignal;
   if (options.publicOnly && stored.participation?.visibility !== "public") return null;
   // Reads pinned to a specific revision (attempt verification) keep the stored document.
-  return options.revision === undefined ? withLiveStatus(stored, signal) : stored;
+  return options.revision === undefined ? withLifecycle(stored, signal) : stored;
 }
 
 /** Only call after authenticating the attempt owner or Steward. */
@@ -572,9 +578,9 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   }
 
   const signals = pageRows
-    .map((r: { id: string; status?: unknown }) => {
+    .map((r: { id: string; status?: unknown; closed_at?: unknown }) => {
       const document = visibleBySignal.get(r.id);
-      return document ? withLiveStatus(document, r) : undefined;
+      return document ? withLifecycle(document, r) : undefined;
     })
     .filter((s): s is ExchangeSignal => s !== undefined);
 
