@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
         signals: ordered ? ordered.signals : result.signals,
         next_cursor: result.next_cursor,
         ...(ordered ? { match: ordered.match } : {}),
-        ...(result.signals.length === 0 ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
+        ...(result.signals.length === 0 && !result.next_cursor ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
       },
       {
         headers: {

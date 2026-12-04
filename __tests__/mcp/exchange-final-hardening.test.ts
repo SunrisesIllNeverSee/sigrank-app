@@ -183,6 +183,15 @@ describe("EX-H01 every surface applies the same rule", () => {
     expect(created).toEqual({ outcome: "not_accepting", signal_id: id, participation_reason: "expired", message: PARTICIPATION_MESSAGES.expired, authoritative_exchange_state_advanced: false });
   });
 
+  it("carries the reason when the write-time check refuses", async () => {
+    const id = await publish({ accepts_attempts_until: T });
+    const { actorId } = await agent();
+    vi.setSystemTime(at(T));
+    await expect(open(id, actorId)).rejects.toMatchObject({ name: "SignalNotAcceptingError", reason: "attempt_window_closed" });
+    setStatus(id, "paused");
+    await expect(open(id, actorId)).rejects.toMatchObject({ name: "SignalNotAcceptingError", reason: "paused" });
+  });
+
   it("reports paused, closed, withdrawn and expired lifecycle states the same way everywhere", async () => {
     const id = await publish();
     const { actorId } = await agent();
@@ -204,7 +213,7 @@ describe("EX-H01 every surface applies the same rule", () => {
 
 describe("EX-H02 validation keeps format and participation apart", () => {
   const call = (id: string, key: string, body: string, attemptId?: string) =>
-    validateRoute(new NextRequest(base + "/x" + (attemptId ? `?attempt_id=${attemptId}` : ""), {
+    validateRoute(new NextRequest(base + "/x" + (attemptId !== undefined ? `?attempt_id=${attemptId}` : ""), {
       method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.71", "x-exchange-agent-key": key }, body,
     }), sid(id));
 
@@ -260,6 +269,10 @@ describe("EX-H02 validation keeps format and participation apart", () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ outcome: "attempt_not_found", format_checked: false });
     expect((await call(id, other.key, "{}", "../../etc")).status).toBe(404);
+    // Present but empty is a bad id, not a switch to the new-attempt path.
+    expect(await (await call(id, other.key, '{"findings":[]}', "")).json()).toMatchObject({ outcome: "attempt_not_found" });
+    expect(await mcp("exchange_validate_submission", { signal_id: id, body: "{}", attempt_id: "" }, { "x-exchange-agent-key": other.key }))
+      .toMatchObject({ outcome: "attempt_not_found" });
   });
 
   it("marks a validation on an open Signal as a new-attempt check", async () => {
@@ -279,7 +292,8 @@ describe("EX-H03 discovery traffic class", () => {
     expect(discoveryTrafficClass(headers({ "x-exchange-agent-key": key }))).toBe("unclassified");
     process.env.EXCHANGE_CONTROLLED_ACTOR_IDS = actorId;
     expect(discoveryTrafficClass(headers({ "x-exchange-agent-key": key }))).toBe("controlled");
-    expect(discoveryTrafficClass(headers({ "x-exchange-traffic": "controlled" }))).toBe("controlled");
+    // A self-declared header is not evidence.
+    expect(discoveryTrafficClass(headers({ "x-exchange-traffic": "controlled" }))).toBe("unclassified");
     expect(discoveryTrafficClass(headers({ "user-agent": "uptime-monitor/1.0" }))).toBe("probe");
     expect(discoveryTrafficClass(headers({ "mcp-client-name": "registry-scanner" }))).toBe("probe");
     expect(discoveryTrafficClass(headers({ "user-agent": "Mozilla/5.0" }))).toBe("unclassified");

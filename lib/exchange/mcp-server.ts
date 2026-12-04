@@ -486,7 +486,7 @@ export async function dispatchExchangeTool(
       signal_id,
       body,
       media_type: typeof args.media_type === "string" ? args.media_type : undefined,
-      attempt_id: typeof args.attempt_id === "string" && args.attempt_id ? args.attempt_id : undefined,
+      attempt_id: typeof args.attempt_id === "string" ? args.attempt_id : undefined,
     });
     return textResult(result);
   }

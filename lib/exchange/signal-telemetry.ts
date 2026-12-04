@@ -124,9 +124,9 @@ export async function recordSignalLifecycle(
 //
 // Discovery is anonymous, so it is never `external`. The class is only what the
 // request itself reliably says:
-// - `controlled`: an agent key whose actor id is on EXCHANGE_CONTROLLED_ACTOR_IDS,
-//   or the request declares `x-exchange-traffic: controlled` (our own scripts and
-//   tests; declaring it can only remove a read from external counts).
+// - `controlled`: an agent key whose actor id is on EXCHANGE_CONTROLLED_ACTOR_IDS.
+//   A self-declared header is not accepted: anyone could send it and drop their
+//   reads out of the unclassified exposure count.
 // - `probe`: the client name, user agent or tool name marks a scanner or monitor
 //   (the same test as the MCP call log).
 // - `unclassified`: everything else, including the owner browsing without a key.
@@ -144,7 +144,6 @@ type HeaderReader = { get(name: string): string | null };
 export function discoveryTrafficClass(headers: HeaderReader, toolName = ""): DiscoveryTrafficClass {
   const key = headers.get("x-exchange-agent-key") ?? headers.get("x-exchange-proposer-key");
   if (key && controlledActorIds().has(`actor:${hashSecret(key).slice(0, 16)}`)) return "controlled";
-  if ((headers.get("x-exchange-traffic") ?? "").trim().toLowerCase() === "controlled") return "controlled";
   if (isProbeRequest(headers.get("mcp-client-name") ?? "", headers.get("user-agent") ?? "", toolName)) return "probe";
   return "unclassified";
 }

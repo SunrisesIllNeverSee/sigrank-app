@@ -61,7 +61,8 @@ export async function resolveValidationTarget(
   signalId: string,
   input: { actorId: string; attemptId?: string | null },
 ): Promise<ValidationTarget> {
-  if (input.attemptId) {
+  // Present but empty or malformed is a bad id, never a silent switch to the new-attempt path.
+  if (input.attemptId !== null && input.attemptId !== undefined) {
     if (!ATTEMPT_ID.test(input.attemptId)) return { kind: "attempt_not_found", attempt_id: input.attemptId };
     const attempt = await getAttempt(signalId, input.attemptId, input.actorId);
     if (!attempt) return { kind: "attempt_not_found", attempt_id: input.attemptId };

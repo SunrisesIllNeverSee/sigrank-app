@@ -82,6 +82,16 @@ export function signalParticipation(input: ParticipationInput, now: Date = new D
   return { accepting_attempts: true, reason: "open" };
 }
 
+/** Thrown by attempt creation when the write-time check refuses, carrying the same reason the pre-checks return. */
+export class SignalNotAcceptingError extends Error {
+  readonly reason: ParticipationReason;
+  constructor(reason: ParticipationReason, message: string) {
+    super(message);
+    this.name = "SignalNotAcceptingError";
+    this.reason = reason;
+  }
+}
+
 /**
  * Participation for a served Signal document: the live status attached as
  * `lifecycle` when present (current-revision reads), else the document's own

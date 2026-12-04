@@ -14,7 +14,7 @@ import { effortBandsUpTo, normalizeCapability, requirementMirror, type EffortBan
 import { assertStarterAuthority } from "./starter-label";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
 import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
-import { signalParticipation, type SignalParticipation } from "./signal-eligibility";
+import { SignalNotAcceptingError, signalParticipation, type SignalParticipation } from "./signal-eligibility";
 import { assignExperimentArms, type ExperimentArms } from "./experiments";
 import { qualificationIdForAttempt, signQualification, verifyQualificationSignature } from "./qualification-signing";
 
@@ -394,13 +394,13 @@ export async function transitionSignalStatus(input: {
  * only. Current-revision reads attach that live state as `lifecycle`, outside
  * the hashed content, so the served document still hashes to revision_hash.
  */
-function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }): ExchangeSignal {
+function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }, now: Date = new Date()): ExchangeSignal {
   if (typeof row.status !== "string") return document;
   const participation = signalParticipation({
     status: row.status,
     expires_at: document.timestamps?.expires_at ?? null,
     accepts_attempts_until: document.timestamps?.accepts_attempts_until ?? null,
-  });
+  }, now);
   return {
     ...document,
     lifecycle: {
@@ -545,8 +545,10 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   // "accepting attempts" when: status is published, expires_at is in the
   // future (or null), AND accepts_attempts_until is in the future (or null).
   // Deadlines are exclusive (gt now), the same rule as signalParticipation().
+  // One clock for the SQL filter and the lifecycle attached below, so the two agree.
+  const now = new Date();
   if (filters.accepting_attempts) {
-    const nowIso = new Date().toISOString();
+    const nowIso = now.toISOString();
     query = query
       .eq("status", "published")
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
@@ -588,11 +590,13 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   const signals = pageRows
     .map((r: { id: string; status?: unknown; closed_at?: unknown }) => {
       const document = visibleBySignal.get(r.id);
-      return document ? withLifecycle(document, r) : undefined;
+      return document ? withLifecycle(document, r, now) : undefined;
     })
     .filter((s): s is ExchangeSignal => s !== undefined)
-    // The SQL filter above bounds the page; the shared rule has the last word
-    // (it also refuses deadlines that do not parse).
+    // The SQL filter above bounds the page with the same clock; the shared rule
+    // has the last word (it also refuses a document deadline that does not
+    // parse). A page can therefore come back short with a next_cursor:
+    // callers page on next_cursor, never on page length.
     .filter((s) => !filters.accepting_attempts || s.lifecycle?.accepting_attempts === true);
 
   return { signals, next_cursor: nextCursor };
@@ -698,7 +702,10 @@ export async function createAttempt(input: {
     .maybeSingle();
   if (sigError) throw sigError;
   if (!signal) throw new Error("Signal not found");
-  if (signal.status !== "published") throw new Error("Signal is not accepting attempts");
+  if (signal.status !== "published") {
+    const refused = signalParticipation({ status: signal.status });
+    throw new SignalNotAcceptingError(refused.reason, "Signal is not accepting attempts");
+  }
 
   const { data: revision, error: revError } = await db.from("exchange_signal_revisions")
     .select("revision, revision_hash, accepts_attempts_until, expires_at")
@@ -714,7 +721,10 @@ export async function createAttempt(input: {
     accepts_attempts_until: revision.accepts_attempts_until,
   });
   if (!participation.accepting_attempts) {
-    throw new Error(participation.reason === "expired" ? "Signal has expired" : "Signal is no longer accepting attempts");
+    throw new SignalNotAcceptingError(
+      participation.reason,
+      participation.reason === "expired" ? "Signal has expired" : "Signal is no longer accepting attempts",
+    );
   }
 
   // Check idempotency: same key + same request_hash = return existing.
