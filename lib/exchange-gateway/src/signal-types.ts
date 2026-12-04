@@ -231,7 +231,14 @@ export interface ExchangeSignal {
   /** Status as published in this revision (covered by revision_hash). */
   status: SignalStatus;
   /** Live state attached on current-revision reads; not part of the revision or its hash. */
-  lifecycle?: { status: SignalStatus; closed_at: string | null };
+  lifecycle?: {
+    status: SignalStatus;
+    closed_at: string | null;
+    /** Whether a new attempt is accepted now (lib/exchange/signal-eligibility.ts). */
+    accepting_attempts?: boolean;
+    /** Why, as a ParticipationReason: open, paused, closed, withdrawn, expired, attempt_window_closed, ... */
+    participation_reason?: string;
+  };
   challenge_kind?: ChallengeKind;
 
   title: string;

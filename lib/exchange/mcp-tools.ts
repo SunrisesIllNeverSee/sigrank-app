@@ -45,7 +45,7 @@ import {
   getAttemptQualification,
   qualificationMatchesAttempt,
   getVerification,
-  isAcceptingAttempts,
+  getSignalParticipation,
   countActorAttempts,
   countConcurrentAttempts,
   createAttempt,
@@ -58,9 +58,10 @@ import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
 import { validateSubmissionFormat } from "./submission-validation";
+import { documentParticipation, PARTICIPATION_MESSAGES } from "./signal-eligibility";
 import { applyMatchMine, type MatchSummary } from "./signal-matching";
 import type { EffortBand } from "./signal-requirements";
-import { checkValidateRateLimit, validateForSignal } from "./submission-validate-server";
+import { attemptRefusalBody, checkValidateRateLimit, notAcceptingBody, validateForSignal } from "./submission-validate-server";
 import { isProhibitedHostSync, isProhibitedHostResolved, pinnedExchangeFetch } from "./ssrf";
 
 // ─── Authorization scopes ────────────────────────────────────────────────────
@@ -1046,7 +1047,10 @@ export async function handleListSignals(args: {
       consideration_creates_obligation: s.consideration.creates_obligation,
       follow_on_mode: s.follow_on.mode,
       follow_on_qualification_required: s.follow_on.qualification_required,
-      accepting_attempts: (s.lifecycle?.status ?? s.status) === "published",
+      // One rule with attempt creation: live status and both deadlines (signal-eligibility.ts).
+      accepting_attempts: documentParticipation(s).accepting_attempts,
+      participation_reason: documentParticipation(s).reason,
+      accepts_attempts_until: s.timestamps.accepts_attempts_until ?? null,
       expires_at: s.timestamps.expires_at ?? null,
       labels: s.labels ?? [],
       schema_version: s.schema_version,
@@ -1123,7 +1127,7 @@ export async function handleGetAttempt(
  */
 export async function handleValidateSubmission(
   req: NextRequest,
-  args: { signal_id: string; body: string; media_type?: string },
+  args: { signal_id: string; body: string; media_type?: string; attempt_id?: string },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
   const actor = await resolveValidatedActor(req, ip);
@@ -1156,11 +1160,17 @@ export async function handleValidateSubmission(
       mediaType: args.media_type ?? "application/json",
       body: args.body,
       actorId: actor.actorId,
+      attemptId: args.attempt_id,
     });
   } catch {
     return unavailable;
   }
-  if (!validated.found) return { outcome: "not_found", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+  const noState = { not_verification: true, authoritative_exchange_state_advanced: false };
+  if (validated.kind === "not_found") return { outcome: "not_found", signal_id: args.signal_id, ...noState };
+  if (validated.kind === "not_accepting") return { ...notAcceptingBody(validated.signal, validated.participation), ...noState };
+  if (validated.kind === "attempt_not_found" || validated.kind === "attempt_not_submittable") {
+    return { ...attemptRefusalBody(validated), signal_id: args.signal_id, ...noState };
+  }
 
   return {
     operation: "submission_validated",
@@ -1220,9 +1230,15 @@ export async function handleCreateAttempt(
     };
   }
 
-  const accepting = await isAcceptingAttempts(args.signal_id);
-  if (!accepting) {
-    return { outcome: "not_accepting", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+  const participation = await getSignalParticipation(args.signal_id);
+  if (!participation.accepting_attempts) {
+    return {
+      outcome: "not_accepting",
+      signal_id: args.signal_id,
+      participation_reason: participation.reason,
+      message: PARTICIPATION_MESSAGES[participation.reason],
+      authoritative_exchange_state_advanced: false,
+    };
   }
 
   // Check attempt limits

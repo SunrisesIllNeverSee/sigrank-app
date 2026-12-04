@@ -27,11 +27,16 @@ import "server-only";
  * Best-effort: never throws, so analytics cannot fail the request it describes.
  */
 
+import { after } from "next/server";
 import { captureServer } from "@/lib/infra/posthog/server";
+import { isProbeRequest } from "@/lib/mcp/traffic";
 import { experimentTelemetry } from "./experiments";
+import { hashSecret } from "./server";
 
 export type SignalLifecycleStage =
   | "signal_published"
+  | "signal_listed"
+  | "signal_retrieved"
   | "attempt_started"
   | "attempt_submitted"
   | "submission_validated"
@@ -100,6 +105,109 @@ export async function recordSignalLifecycle(
       ...rest,
       ...experimentTelemetry(experiment_arms),
       accepted: stage === "verification_recorded" && properties.outcome === "passed" && properties.repeat !== true,
+      $process_person_profile: false,
+    });
+  } catch {
+    // Analytics must never fail the request it describes.
+  }
+}
+
+// ─── Discovery (listing exposure and deliberate retrieval) ───────────────────
+//
+// Two more stages of the same event separate seeing a Signal from asking for it:
+// - `signal_listed`: a list call returned these Signals (exposure). One event per
+//   call, carrying the page's ids and revisions; not sent for an empty page or
+//   for probe traffic (the MCP call log already records both).
+// - `signal_retrieved`: a caller asked for one Signal by id (deliberate read).
+// Web page views are not sent here: the site's existing `$pageview` on
+// /exchange/signals/{id} already records them, and a second event would double count.
+//
+// Discovery is anonymous, so it is never `external`. The class is only what the
+// request itself reliably says:
+// - `controlled`: an agent key whose actor id is on EXCHANGE_CONTROLLED_ACTOR_IDS,
+//   or the request declares `x-exchange-traffic: controlled` (our own scripts and
+//   tests; declaring it can only remove a read from external counts).
+// - `probe`: the client name, user agent or tool name marks a scanner or monitor
+//   (the same test as the MCP call log).
+// - `unclassified`: everything else, including the owner browsing without a key.
+// No IP, IP hash, user agent, cookie or actor id is sent, and nothing persists
+// across requests.
+
+export type DiscoverySurface = "http" | "mcp";
+export type DiscoveryTrafficClass = "controlled" | "probe" | "unclassified";
+
+/** Upper bound on ids sent with one `signal_listed` event (a list page is at most 100). */
+export const MAX_LISTED_IDS = 100;
+
+type HeaderReader = { get(name: string): string | null };
+
+export function discoveryTrafficClass(headers: HeaderReader, toolName = ""): DiscoveryTrafficClass {
+  const key = headers.get("x-exchange-agent-key") ?? headers.get("x-exchange-proposer-key");
+  if (key && controlledActorIds().has(`actor:${hashSecret(key).slice(0, 16)}`)) return "controlled";
+  if ((headers.get("x-exchange-traffic") ?? "").trim().toLowerCase() === "controlled") return "controlled";
+  if (isProbeRequest(headers.get("mcp-client-name") ?? "", headers.get("user-agent") ?? "", toolName)) return "probe";
+  return "unclassified";
+}
+
+/**
+ * Run a discovery event after the response is sent, so a PostHog flush never
+ * delays a read. Outside a request scope (tests, scripts) it runs at once.
+ */
+export function deferTelemetry(task: () => Promise<void>): void {
+  try {
+    after(task);
+  } catch {
+    void task().catch(() => {});
+  }
+}
+
+export async function recordSignalListed(input: {
+  surface: DiscoverySurface;
+  traffic_class: DiscoveryTrafficClass;
+  signals: Array<{ signal_id: string; revision?: number | null }>;
+  /** True when the caller asked only for Signals accepting attempts. */
+  accepting_filter: boolean;
+}): Promise<void> {
+  if (input.signals.length === 0 || input.traffic_class === "probe") return;
+  const page = input.signals.slice(0, MAX_LISTED_IDS);
+  try {
+    await captureServer("exchange-signals", "exchange_signal_lifecycle", {
+      stage: "signal_listed",
+      surface: input.surface,
+      traffic_class: input.traffic_class,
+      signal_ids: page.map((s) => s.signal_id),
+      signal_revisions: page.map((s) => s.revision ?? null),
+      listed_count: input.signals.length,
+      accepting_filter: input.accepting_filter,
+      accepted: false,
+      $process_person_profile: false,
+    });
+  } catch {
+    // Analytics must never fail the request it describes.
+  }
+}
+
+export async function recordSignalRetrieved(input: {
+  surface: DiscoverySurface;
+  traffic_class: DiscoveryTrafficClass;
+  signal_id: string;
+  signal_revision?: number | null;
+  revision_hash?: string | null;
+  publisher_domain?: string | null;
+  /** Live participation reason at read time (open, closed, expired, ...). */
+  participation_reason?: string | null;
+}): Promise<void> {
+  try {
+    await captureServer("exchange-signals", "exchange_signal_lifecycle", {
+      stage: "signal_retrieved",
+      surface: input.surface,
+      traffic_class: input.traffic_class,
+      signal_id: input.signal_id,
+      signal_revision: input.signal_revision ?? null,
+      revision_hash: input.revision_hash ?? null,
+      publisher_domain: input.publisher_domain ?? null,
+      participation_reason: input.participation_reason ?? null,
+      accepted: false,
       $process_person_profile: false,
     });
   } catch {

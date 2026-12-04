@@ -38,11 +38,11 @@ describe("public Exchange Signal discovery boundary", () => {
   beforeEach(() => { h.calls.length = 0; });
   it("returns only public documents, narrowed by an explicit published filter", async () => {
     expect((await listSignals({})).signals).toEqual([
-      { signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null } },
-      { signal_id: "closed", status: "published", revision_hash: "hash-closed", participation: { visibility: "public" }, lifecycle: { status: "closed", closed_at: "2026-12-04T09:25:17Z" } },
-      { signal_id: "paused", status: "published", revision_hash: "hash-paused", participation: { visibility: "public" }, lifecycle: { status: "paused", closed_at: null } },
+      { signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null, accepting_attempts: true, participation_reason: "open" } },
+      { signal_id: "closed", status: "published", revision_hash: "hash-closed", participation: { visibility: "public" }, lifecycle: { status: "closed", closed_at: "2026-12-04T09:25:17Z", accepting_attempts: false, participation_reason: "closed" } },
+      { signal_id: "paused", status: "published", revision_hash: "hash-paused", participation: { visibility: "public" }, lifecycle: { status: "paused", closed_at: null, accepting_attempts: false, participation_reason: "paused" } },
     ]);
-    expect((await listSignals({ status: "published" })).signals).toEqual([{ signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null } }]);
+    expect((await listSignals({ status: "published" })).signals).toEqual([{ signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null, accepting_attempts: true, participation_reason: "open" } }]);
   });
   it("attaches live lifecycle state without changing the published document", async () => {
     for (const id of ["closed", "paused"]) {
@@ -57,7 +57,7 @@ describe("public Exchange Signal discovery boundary", () => {
   });
   it("keeps a served document verifiable against its revision hash", async () => {
     const stored = { signal_id: "s", revision: 1, status: "published", title: "t" } as never;
-    const served = { ...(stored as object), canonical_url: "https://x", revision_hash: "h", lifecycle: { status: "closed", closed_at: "2026-12-04T09:25:17Z" } } as never;
+    const served = { ...(stored as object), canonical_url: "https://x", revision_hash: "h", lifecycle: { status: "closed", closed_at: "2026-12-04T09:25:17Z", accepting_attempts: false, participation_reason: "closed" } } as never;
     expect(computeRevisionHash(served)).toBe(computeRevisionHash(stored));
   });
   it("does not allow a draft status filter to override the public boundary", async () => {
@@ -69,9 +69,9 @@ describe("public Exchange Signal discovery boundary", () => {
       expect(await getSignal(id, { publicOnly: true })).toBeNull();
     }
     expect(h.calls).not.toContain("exchange_signal_revisions");
-    expect(await getSignal("public", { publicOnly: true })).toEqual({ signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null } });
+    expect(await getSignal("public", { publicOnly: true })).toEqual({ signal_id: "public", status: "published", revision_hash: "hash-public", participation: { visibility: "public" }, lifecycle: { status: "published", closed_at: null, accepting_attempts: true, participation_reason: "open" } });
   });
   it("preserves internal callers that independently enforce authorization", async () => {
-    expect(await getSignal("private")).toEqual({ signal_id: "private", status: "published", revision_hash: "hash-private", participation: { visibility: "private" }, lifecycle: { status: "published", closed_at: null } });
+    expect(await getSignal("private")).toEqual({ signal_id: "private", status: "published", revision_hash: "hash-private", participation: { visibility: "private" }, lifecycle: { status: "published", closed_at: null, accepting_attempts: true, participation_reason: "open" } });
   });
 });

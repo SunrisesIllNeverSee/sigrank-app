@@ -36,6 +36,8 @@ import {
 import { textResult } from "@/lib/mcp/protocol";
 import { buildFirstContributionRoute, findFirstContributionCandidates } from "./first-contribution";
 import { SignalDiscoveryFilters, signalDiscoveryNextActions } from "./signal-discovery";
+import { deferTelemetry, discoveryTrafficClass, recordSignalListed, recordSignalRetrieved } from "./signal-telemetry";
+import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
 // ─── Tool definitions ───────────────────────────────────────────────────────
 
@@ -192,7 +194,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
     name: "exchange_validate_submission",
     title: "Exchange Validate Submission — Format Check Before You Submit",
     description:
-      "Format-check a draft submission against a Signal's current revision. Creates no attempt or Exchange record (only a rate-limit counter, an actor-free analytics event and the MCP call log). Same checks as exchange_submit_attempt; returns each check and revision_hash_checked: compare it with the hash pinned on your attempt. NOT verification. No content checks run for non-JSON. 60 calls per hour per actor.",
+      "Format-check a draft submission. Without attempt_id it checks against the Signal's current revision and only while the Signal accepts new attempts (a paused, closed, withdrawn or expired Signal returns outcome signal_not_accepting_attempts with participation_reason). With attempt_id of your own attempt still in created, it checks against that attempt's pinned revision whatever the Signal's lifecycle is now. Creates no attempt or Exchange record (only a rate-limit counter, an actor-free analytics event and the MCP call log). Same checks as exchange_submit_attempt; returns each check and revision_hash_checked: compare it with the hash pinned on your attempt. NOT verification. No content checks run for non-JSON. 60 calls per hour per actor.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -202,6 +204,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
         body: { type: "string", maxLength: 10000000, description: "The submission body exactly as you would send it (for JSON, the serialized JSON text)." },
         media_type: { type: "string", description: "Media type of the body. Defaults to application/json." },
+        attempt_id: { type: "string", minLength: 1, maxLength: 64, description: "Optional. Your own attempt on this Signal, still in created: validates against its pinned revision, even if the Signal has since closed." },
       },
     },
   },
@@ -428,6 +431,17 @@ export async function dispatchExchangeTool(
     }, true);
     try {
       const result = await handleListSignals(parsed.data, req);
+      const listed = Array.isArray(result.signals)
+        ? (result.signals as Array<{ signal_id?: unknown; revision?: unknown }>).flatMap((s) =>
+            typeof s.signal_id === "string" ? [{ signal_id: s.signal_id, revision: typeof s.revision === "number" ? s.revision : null }] : [])
+        : [];
+      const listClass = discoveryTrafficClass(req.headers, name);
+      deferTelemetry(() => recordSignalListed({
+        surface: "mcp",
+        traffic_class: listClass,
+        signals: listed,
+        accepting_filter: parsed.data.accepting_attempts === true,
+      }));
       return textResult(result.outcome === "signals_empty"
         ? { ...result, ...signalDiscoveryNextActions(parsed.data, typeof result.next_cursor === "string" ? result.next_cursor : null) }
         : result);
@@ -440,6 +454,19 @@ export async function dispatchExchangeTool(
     const signal_id = typeof args.signal_id === "string" ? args.signal_id : "";
     if (!signal_id) return textResult({ code: "invalid_arguments", message: "signal_id is required" }, true);
     const result = await handleGetSignal({ signal_id });
+    const found = result.outcome === "signal_found" ? result.signal as ExchangeSignal : null;
+    if (found) {
+      const getClass = discoveryTrafficClass(req.headers, name);
+      deferTelemetry(() => recordSignalRetrieved({
+        surface: "mcp",
+        traffic_class: getClass,
+        signal_id: found.signal_id,
+        signal_revision: found.revision,
+        revision_hash: found.revision_hash,
+        publisher_domain: found.publisher.domain,
+        participation_reason: found.lifecycle?.participation_reason ?? null,
+      }));
+    }
     return textResult(result);
   }
 
@@ -459,6 +486,7 @@ export async function dispatchExchangeTool(
       signal_id,
       body,
       media_type: typeof args.media_type === "string" ? args.media_type : undefined,
+      attempt_id: typeof args.attempt_id === "string" && args.attempt_id ? args.attempt_id : undefined,
     });
     return textResult(result);
   }

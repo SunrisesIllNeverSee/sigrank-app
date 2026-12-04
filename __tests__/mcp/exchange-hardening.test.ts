@@ -45,7 +45,7 @@ vi.mock("@/lib/infra/distributed-rate-limit", () => ({
 }));
 
 const sig = vi.hoisted(() => ({
-  getSignal: vi.fn(), getAttemptSignal: vi.fn(), qualificationMatchesAttempt: vi.fn(), isAcceptingAttempts: vi.fn(), countActorAttempts: vi.fn(), countConcurrentAttempts: vi.fn(),
+  getSignal: vi.fn(), getAttemptSignal: vi.fn(), qualificationMatchesAttempt: vi.fn(), isAcceptingAttempts: vi.fn(), getSignalParticipation: vi.fn(), countActorAttempts: vi.fn(), countConcurrentAttempts: vi.fn(),
   createAttempt: vi.fn(), getAttempt: vi.fn(), getVerification: vi.fn(), getQualification: vi.fn(),
   consumeQualification: vi.fn(), recordProposalOrigin: vi.fn(), publishSignal: vi.fn(),
 }));
@@ -91,6 +91,7 @@ describe("E1 attempt routes validate the agent key", () => {
   beforeEach(() => {
     sig.getSignal.mockResolvedValue(signal(false));
     sig.isAcceptingAttempts.mockResolvedValue(true);
+    sig.getSignalParticipation.mockResolvedValue({ accepting_attempts: true, reason: "open" });
     sig.countActorAttempts.mockResolvedValue(0);
     sig.countConcurrentAttempts.mockResolvedValue(0);
     sig.createAttempt.mockResolvedValue({ attempt_id: "att_1", signal_revision: 1, signal_revision_hash: "h", status: "created" });

@@ -79,13 +79,15 @@ EXISTING PROPOSAL + COMMITMENT FLOW
 ### Attempt API
 
 \`\`\`
-POST ${base}/api/exchange/signals/{signal_id}/attempts/validate   — dry run: creates no attempt or Exchange record, not verification
+POST ${base}/api/exchange/signals/{signal_id}/attempts/validate   — dry run: creates no attempt or Exchange record, not verification; ?attempt_id= checks against your attempt's pinned revision
 POST ${base}/api/exchange/signals/{signal_id}/attempts
 POST ${base}/api/exchange/signals/{signal_id}/attempts/{attempt_id}/submit
 GET  ${base}/api/exchange/signals/{signal_id}/attempts/{attempt_id}
 POST ${base}/api/exchange/signals/{signal_id}/attempts/{attempt_id}/withdraw
 GET  ${base}/api/exchange/signals/{signal_id}/attempts/{attempt_id}/verification
 \`\`\`
+
+A Signal accepts a new attempt only while its live status is \`published\` and neither \`timestamps.expires_at\` nor \`timestamps.accepts_attempts_until\` has been reached (both are exclusive and compared in UTC: at the deadline itself the Signal is closed). Lists, detail reads, MCP and attempt creation all apply this one rule: Signal reads carry it as \`lifecycle.accepting_attempts\` and \`lifecycle.participation_reason\` (\`open\`, \`paused\`, \`closed\`, \`withdrawn\`, \`expired\`, \`attempt_window_closed\`, \`not_published\` or \`invalid_deadline\`), and a refused attempt returns 409 with the same \`participation_reason\`. An attempt you already opened keeps its rights: it can still be validated (with \`attempt_id\`) and submitted against its pinned revision after the Signal closes.
 
 To follow up an attempt whose verdict was not passing, create the new attempt with \`previous_attempt_id\` set to that attempt (body field over HTTP, argument in \`exchange_create_attempt\`). It must be your own attempt on the same Signal. Retry is still limited by the \`maximum_attempts_per_actor\` the Signal publishes, and verdicts are never rewritten.
 

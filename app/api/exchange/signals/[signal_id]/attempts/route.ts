@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAttempt, isAcceptingAttempts, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { createAttempt, getSignalParticipation, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { PARTICIPATION_MESSAGES } from "@/lib/exchange/signal-eligibility";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
@@ -53,10 +54,10 @@ export async function POST(
   }
 
   // Check if signal is accepting attempts
-  const accepting = await isAcceptingAttempts(signal_id);
-  if (!accepting) {
+  const participation = await getSignalParticipation(signal_id);
+  if (!participation.accepting_attempts) {
     return NextResponse.json(
-      { error: "Signal is not accepting attempts" },
+      { error: "Signal is not accepting attempts", participation_reason: participation.reason, message: PARTICIPATION_MESSAGES[participation.reason] },
       { status: 409, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   }

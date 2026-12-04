@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSignal } from "@/lib/exchange/signal-server";
 import { requestIdentity } from "@/lib/exchange/server";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
-import { checkValidateRateLimit, validateAgainstSignal } from "@/lib/exchange/submission-validate-server";
+import {
+  attemptRefusalBody,
+  checkValidateRateLimit,
+  notAcceptingBody,
+  resolveValidationTarget,
+  validateAgainstSignal,
+  type ValidationTarget,
+} from "@/lib/exchange/submission-validate-server";
 import { maxValidationBodyBytes, VALIDATION_NOTICE } from "@/lib/exchange/submission-validation";
 
 /**
@@ -17,6 +23,13 @@ import { maxValidationBodyBytes, VALIDATION_NOTICE } from "@/lib/exchange/submis
  * actor-free analytics event are still recorded). Status codes match what submit would
  * answer (200 valid, 400/413/415 invalid), and every body carries
  * `not_verification: true`.
+ *
+ * Without `?attempt_id=` the draft is for a new attempt, so the Signal must
+ * accept new attempts now (published, not expired, attempt window open); if it
+ * does not, the answer is 409 with `participation_reason` and no format check
+ * runs. With `?attempt_id=` of one of the caller's own attempts still in
+ * `created`, the body is checked against that attempt's pinned revision
+ * whatever the Signal's lifecycle is now, the same rule submit applies.
  *
  * Limited per network address (before the key is checked) and to 60 calls per
  * hour per actor; both limiters are fail-closed.
@@ -58,13 +71,24 @@ export async function POST(
     );
   }
 
-  let signal: Awaited<ReturnType<typeof getSignal>>;
+  const attemptId = req.nextUrl.searchParams.get("attempt_id");
+  let target: ValidationTarget;
   try {
-    signal = await getSignal(signal_id, { publicOnly: true });
+    target = await resolveValidationTarget(signal_id, { actorId: actor.actorId, attemptId });
   } catch {
     return NextResponse.json({ error: "Validation is temporarily unavailable", ...notVerification }, { status: 503 });
   }
-  if (!signal) return NextResponse.json({ error: "Signal not found", ...notVerification }, { status: 404 });
+  if (target.kind === "not_found") return NextResponse.json({ error: "Signal not found", ...notVerification }, { status: 404 });
+  if (target.kind === "not_accepting") {
+    return NextResponse.json({ ...notAcceptingBody(target.signal, target.participation), ...notVerification }, { status: 409 });
+  }
+  if (target.kind === "attempt_not_found" || target.kind === "attempt_not_submittable") {
+    return NextResponse.json(
+      { ...attemptRefusalBody(target), ...notVerification },
+      { status: target.kind === "attempt_not_found" ? 404 : 409 },
+    );
+  }
+  const signal = target.signal;
 
   // The Signal's own size limit bounds what is read; nothing is parsed before the size check.
   let body: string;
@@ -75,7 +99,7 @@ export async function POST(
   }
 
   const contentType = req.headers.get("content-type") ?? "";
-  const validated = validateAgainstSignal(signal, { mediaType: contentType, body, actorId: actor.actorId });
+  const validated = validateAgainstSignal(signal, { mediaType: contentType, body, actorId: actor.actorId }, target.context);
   return NextResponse.json(validated.report, {
     status: validated.http_status,
     headers: { "Cache-Control": "no-store" },
