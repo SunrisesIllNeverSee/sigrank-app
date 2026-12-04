@@ -39,6 +39,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getLiveBoardInitialState } from "@/lib/board";
 import { boardWindowByEnum, windowParamToEnum } from "@/lib/board/windows";
 import { LEADERBOARD_CACHE_CONTROL } from "@/lib/board/api-leaderboard";
+import { markLiveOperators } from "@/lib/board/integrity-marks";
 import {
   rateLimit,
   rateLimitHeaders,
@@ -82,7 +83,10 @@ export async function GET(req: NextRequest) {
   const state = await getLiveBoardInitialState(windowEnum, {
     pageSize: offset + limit,
   });
-  const operators = state.operators.slice(offset, offset + limit);
+  // Flag-gated integrity marks for exactly this slice (no query when off); always strips oid.
+  const { ops: operators, allFailed } = await markLiveOperators(
+    state.operators.slice(offset, offset + limit),
+  );
 
   return NextResponse.json(
     {
@@ -95,7 +99,7 @@ export async function GET(req: NextRequest) {
     },
     {
       headers: {
-        "Cache-Control": LEADERBOARD_CACHE_CONTROL,
+        "Cache-Control": allFailed ? "no-store" : LEADERBOARD_CACHE_CONTROL,
         ...rateLimitHeaders(rl),
       },
     },

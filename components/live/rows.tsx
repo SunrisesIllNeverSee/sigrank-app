@@ -40,6 +40,7 @@ import "./board-cols.css";
 import { PixelBadge, badgeForPct, BADGE_LABELS, type PixelBadgeName } from "./PixelBadge";
 import type { LiveOperator } from "@/lib/board/live-types";
 import { profileLinkRel } from "@/lib/seo/indexing-policy";
+import { IntegrityMark } from "@/components/sigrank/IntegrityMark";
 import {
   avatarStyle,
   isVerifiedOp,
@@ -350,6 +351,7 @@ export const BoardRow = memo(function BoardRow({
               >
                 {o.name}
               </a>
+              <IntegrityMark window={o.integrityWindow} flags={o.integrityFlags} />
               <WorkflowMark mode={o.wf === "hitl" || o.wf === "agentic" || o.wf === "hybrid" ? o.wf : null} size="icon" />
               {isVerifiedOp(o.verif) ? (
                 <>

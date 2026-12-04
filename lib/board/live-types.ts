@@ -29,6 +29,11 @@ export interface LiveOperator {
    *  On live data codenames are `signal-…` slugs, NOT human names — never
    *  render this as the primary identity. */
   codename: string;
+  /** operator_id, server-side only: used by the integrity-mark feed and stripped before the payload ships. */
+  oid?: string;
+  /** Window + flag count of the operator's latest signed integrity block (flag-gated; absent when off). */
+  integrityWindow?: string | null;
+  integrityFlags?: number | null;
   /** Share slug — identical to codename (API codename verbatim). */
   slug: string;
   /** Primary display identity — operatorDisplayName() (display_name ??

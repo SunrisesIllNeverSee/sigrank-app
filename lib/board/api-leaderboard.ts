@@ -15,6 +15,9 @@ import { snapshotThroughput } from "@/lib/board/throughput";
  * TTL increased from 300s to 1800s — on-demand revalidation via
  * revalidateTouchedWindows() busts caches on submission, so the TTL
  * is only a fallback for idle periods. */
+/** Max rows one /api/v1/leaderboard response may carry (also the integrity-mark id cap). */
+export const LEADERBOARD_MAX_LIMIT = 2000;
+
 export const LEADERBOARD_CACHE_CONTROL =
   "public, max-age=1800, s-maxage=1800, stale-while-revalidate=3600";
 

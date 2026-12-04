@@ -179,6 +179,7 @@ export function toLiveOperator(row: LeaderboardRow): LiveOperator {
 
   return {
     codename: operator.codename,
+    oid: operator.operator_id,
     slug: operator.codename, // share slug === API codename verbatim
     name: operatorDisplayName(row),
     handle: displayHandle(row),
