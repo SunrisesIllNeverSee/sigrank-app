@@ -30,6 +30,7 @@ export default async function SignalDetailPage({
   const { signal_id } = await params;
   const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) notFound();
+  const liveStatus = signal.lifecycle?.status ?? signal.status;
   const verified = await getPublicVerifiedContributions(signal.signal_id).catch(() => null);
   const day = (value: string | null) => {
     const t = value ? Date.parse(value) : NaN;
@@ -52,8 +53,8 @@ export default async function SignalDetailPage({
               {signal.challenge_kind}
             </span>
           )}
-          <span className={`text-xs font-mono px-2 py-0.5 rounded ${signal.status === "published" ? "bg-green-500/10 text-green-600" : "bg-bg-tertiary text-text-tertiary"}`}>
-            {signal.status}
+          <span className={`text-xs font-mono px-2 py-0.5 rounded ${liveStatus === "published" ? "bg-green-500/10 text-green-600" : "bg-bg-tertiary text-text-tertiary"}`}>
+            {liveStatus}
           </span>
         </div>
 

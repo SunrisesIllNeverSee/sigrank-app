@@ -386,6 +386,24 @@ export async function transitionSignalStatus(input: {
 
 // ─── Get a single signal (current published revision) ────────────────────────
 
+/**
+ * The stored revision is immutable and its revision_hash covers the document
+ * as published, including status "published". Lifecycle changes after
+ * publication (pause, close, withdraw, expire) are recorded on the signal row
+ * only. Current-revision reads attach that live state as `lifecycle`, outside
+ * the hashed content, so the served document still hashes to revision_hash.
+ */
+function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }): ExchangeSignal {
+  if (typeof row.status !== "string") return document;
+  return {
+    ...document,
+    lifecycle: {
+      status: row.status as SignalStatus,
+      closed_at: typeof row.closed_at === "string" ? row.closed_at : null,
+    },
+  };
+}
+
 export async function getSignal(signalId: string, options: { publicOnly?: boolean; revision?: number; revisionHash?: string } = {}): Promise<ExchangeSignal | null> {
   const db = admin();
   let query = db.from("exchange_signals").select("*").eq("id", signalId);
@@ -407,9 +425,10 @@ export async function getSignal(signalId: string, options: { publicOnly?: boolea
     .maybeSingle();
   if (revError || !revision || (options.revisionHash && revision.revision_hash !== options.revisionHash)) return null;
 
-  const document = { ...revision.canonical_document, revision_hash: revision.revision_hash } as ExchangeSignal;
-  if (options.publicOnly && document.participation?.visibility !== "public") return null;
-  return document;
+  const stored = { ...revision.canonical_document, revision_hash: revision.revision_hash } as ExchangeSignal;
+  if (options.publicOnly && stored.participation?.visibility !== "public") return null;
+  // Reads pinned to a specific revision (attempt verification) keep the stored document.
+  return options.revision === undefined ? withLifecycle(stored, signal) : stored;
 }
 
 /** Only call after authenticating the attempt owner or Steward. */
@@ -559,7 +578,10 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   }
 
   const signals = pageRows
-    .map((r: { id: string }) => visibleBySignal.get(r.id))
+    .map((r: { id: string; status?: unknown; closed_at?: unknown }) => {
+      const document = visibleBySignal.get(r.id);
+      return document ? withLifecycle(document, r) : undefined;
+    })
     .filter((s): s is ExchangeSignal => s !== undefined);
 
   return { signals, next_cursor: nextCursor };

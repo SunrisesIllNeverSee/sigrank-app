@@ -31,12 +31,14 @@ export function canonicalizeSignal(signal: ExchangeSignalInput & { signal_id: st
  * Compute the revision hash for a signal document.
  *
  * The hash covers the complete canonical signal content (excluding the
- * hash itself and the canonical_url, which are derived from the content).
+ * hash itself and the canonical_url, which are derived from the content, and the
+ * live lifecycle state attached on read).
  */
 export function computeRevisionHash(signal: ExchangeSignalInput & { signal_id: string; revision: number }): string {
   // Exclude revision_hash and canonical_url from the hash input — they are
-  // derived from the content, not part of it.
-  const { revision_hash: _rh, canonical_url: _cu, ...content } = signal as any;
+  // derived from the content, not part of it. lifecycle is live state the
+  // server attaches when reading, so a served document still verifies.
+  const { revision_hash: _rh, canonical_url: _cu, lifecycle: _lc, ...content } = signal as any;
   const canonical = canonicalizeSignal(content);
   return `sha256:${createHash("sha256").update(canonical).digest("hex")}`;
 }

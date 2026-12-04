@@ -228,7 +228,10 @@ export interface ExchangeSignal {
 
   publisher: SignalPublisher;
   type: SignalType;
+  /** Status as published in this revision (covered by revision_hash). */
   status: SignalStatus;
+  /** Live state attached on current-revision reads; not part of the revision or its hash. */
+  lifecycle?: { status: SignalStatus; closed_at: string | null };
   challenge_kind?: ChallengeKind;
 
   title: string;
