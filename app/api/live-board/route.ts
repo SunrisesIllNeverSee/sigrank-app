@@ -84,7 +84,9 @@ export async function GET(req: NextRequest) {
     pageSize: offset + limit,
   });
   // Flag-gated integrity marks for exactly this slice (no query when off); always strips oid.
-  const operators = await markLiveOperators(state.operators.slice(offset, offset + limit));
+  const { ops: operators, allFailed } = await markLiveOperators(
+    state.operators.slice(offset, offset + limit),
+  );
 
   return NextResponse.json(
     {
@@ -97,7 +99,7 @@ export async function GET(req: NextRequest) {
     },
     {
       headers: {
-        "Cache-Control": LEADERBOARD_CACHE_CONTROL,
+        "Cache-Control": allFailed ? "no-store" : LEADERBOARD_CACHE_CONTROL,
         ...rateLimitHeaders(rl),
       },
     },

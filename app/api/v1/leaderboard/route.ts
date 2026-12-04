@@ -5,11 +5,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLeaderboard } from "@/lib/board";
 import { windowParamToEnum } from "@/lib/board/windows";
-import { getIntegrityMarkWindows } from "@/lib/board/integrity-marks";
+import { getIntegrityMarks } from "@/lib/board/integrity-marks";
 import type { BoardMode } from "@/lib/board/workflow-mode";
 import { SORT_DEFAULT } from "@/lib/constants";
 import {
   LEADERBOARD_CACHE_CONTROL,
+  LEADERBOARD_MAX_LIMIT,
   serializeLeaderboardEntry,
 } from "@/lib/board/api-leaderboard";
 import {
@@ -20,7 +21,7 @@ import {
 } from "@/lib/infra/api-gate";
 
 const GATED_NOTE = "top N public; full corpus requires an API key";
-const MAX_LIMIT = 2000;
+const MAX_LIMIT = LEADERBOARD_MAX_LIMIT;
 const DEFAULT_LIMIT = 25;
 
 const METRIC_PARAM_TO_SORT: Record<string, string> = {
@@ -86,7 +87,10 @@ export async function GET(req: NextRequest) {
 
   // Flag-gated (integrity_mark, default off): no query when off; otherwise bounded to
   // exactly the operator ids in this response, fail-closed to no marks.
-  const marks = await getIntegrityMarkWindows(rows.map((r) => r.operator.operator_id));
+  const { marks, allFailed } = await getIntegrityMarks(
+    rows.map((r) => r.operator.operator_id),
+    { maxTotal: limit },
+  );
 
   const body = {
     metric: metricParam,
@@ -107,7 +111,8 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(body, {
     headers: {
-      "Cache-Control": LEADERBOARD_CACHE_CONTROL,
+      // A response whose mark lookups all failed must not be cached for the normal TTL.
+      "Cache-Control": allFailed ? "no-store" : LEADERBOARD_CACHE_CONTROL,
       ...rateLimitHeaders(rl),
     },
   });

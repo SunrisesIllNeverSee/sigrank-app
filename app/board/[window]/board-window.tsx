@@ -53,7 +53,7 @@ import Link from "next/link";
 import { getLeaderboard, getLeaderboardResult, getLiveBoardInitialState } from "@/lib/board";
 import { scoreRadarField } from "@/lib/radar/points";
 import { toEntry } from "@/lib/board/to-entry";
-import { withIntegrityMarks, markLiveOperators } from "@/lib/board/integrity-marks";
+import { getIntegrityMarkWindows, applyLiveMarks } from "@/lib/board/integrity-marks";
 import { boardWindowBySlug, BOARD_WINDOWS } from "@/lib/board/windows";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { VercelMarketplaceBadge } from "@/components/vercel/VercelMarketplaceBadge";
@@ -81,6 +81,8 @@ export function generateStaticParams() {
 
 /** Legacy surface SSR page depth — the documented BoardTableClient contract
  *  (first page + lazy fetch via /api/v1/leaderboard). */
+/** Rows getLiveBoardInitialState projects for the SSR page (LIVE_PAGE_SIZE). */
+const LIVE_FIRST_PAGE = 200;
 const LEGACY_SSR_ROWS = 25;
 
 /** Board H1s: the homepage and /board/all must not share one (search). */
@@ -178,9 +180,16 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
   // so this Promise.all shares a single cached read: the workspace gets the
   // typed LiveBoardInitialState (first page + full-scope aggregates); the
   // raw rows feed the legacy table's SSR page and the JsonLd item list.
-  const [initialState, liveResult, allTimeRows] = await Promise.all([
+  // Integrity marks (flag-gated, default off) start as soon as the rows are known and
+  // run in parallel with the projection: ids = the first page's operators (the same
+  // 200-row scope getLiveBoardInitialState projects), one bounded feed for both surfaces.
+  const liveResultP = readBoardResult(win.enum);
+  const marksP = liveResultP.then((r) =>
+    getIntegrityMarkWindows(r.rows.slice(0, LIVE_FIRST_PAGE).map((x) => x.operator.operator_id)),
+  );
+  const [initialState, liveResult, allTimeRows, marks] = await Promise.all([
     getLiveBoardInitialState(win.slug),
-    readBoardResult(win.enum),
+    liveResultP,
     // Radars score the all-time field on every window (owner 2026-10-22: no
     // window-filtered radars yet). Same param literal as /board/all, so it
     // shares that page's memoized read; skipped when this IS all-time.
@@ -193,6 +202,7 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
           claimedOnly: true,
           mode: "all",
         }).catch(() => null),
+    marksP,
   ]);
   const liveRows = liveResult.rows;
   // 2026-11-14 (Supabase egress block): distinguish "the database could not be
@@ -203,7 +213,8 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
   // on-demand revalidate; once Supabase answers, this is false and the board returns.
   const boardUnavailable = liveResult.unavailable;
   const radarRows = isAllTime ? liveRows : allTimeRows;
-  const marked = { ...initialState, operators: await markLiveOperators(initialState.operators) };
+  // applyLiveMarks is the serialize boundary: it attaches marks and drops the server-only oid.
+  const marked = { ...initialState, operators: applyLiveMarks(initialState.operators, marks) };
   const initial = radarRows?.length
     ? {
         ...marked,
@@ -237,7 +248,11 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
   const legacyRows = liveRows.slice(0, LEGACY_SSR_ROWS);
   // Flag-gated (integrity_mark, default off), one bounded read for this page's
   // operators; show-only, fails closed to no marks.
-  const legacyEntries = await withIntegrityMarks(legacyRows, legacyRows.map(toEntry));
+  const legacyEntries = legacyRows.map((r) => {
+    const m = marks.get(r.operator.operator_id);
+    const e = toEntry(r);
+    return m ? { ...e, integrityWindow: m.window, integrityFlags: m.flags } : e;
+  });
   // JsonLd: all_time keeps the top-100 slice (serialized size bound);
   // bounded windows serialize the whole (small) scope — unchanged.
   const jsonLdEntries = isAllTime
