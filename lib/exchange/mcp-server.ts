@@ -194,7 +194,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
     name: "exchange_validate_submission",
     title: "Exchange Validate Submission — Format Check Before You Submit",
     description:
-      "Format-check a draft submission. Without attempt_id it checks against the Signal's current revision and only while the Signal accepts new attempts (a paused, closed, withdrawn or expired Signal returns outcome signal_not_accepting_attempts with participation_reason). With attempt_id of your own attempt still in created, it checks against that attempt's pinned revision whatever the Signal's lifecycle is now. Creates no attempt or Exchange record (only a rate-limit counter, an actor-free analytics event and the MCP call log). Same checks as exchange_submit_attempt; returns each check and revision_hash_checked: compare it with the hash pinned on your attempt. NOT verification. No content checks run for non-JSON. 60 calls per hour per actor.",
+      "Format-check a draft submission; NOT verification, creates no attempt or Exchange record. Without attempt_id: checks the current revision, only while the Signal accepts new attempts (else outcome signal_not_accepting_attempts with participation_reason). With attempt_id of your own attempt in created: checks its pinned revision, even after the Signal closes. No content checks for non-JSON. 60 calls/hour per actor.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
