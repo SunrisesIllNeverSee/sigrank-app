@@ -5,6 +5,7 @@ import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { applyMatchMine } from "@/lib/exchange/signal-matching";
+import { deferTelemetry, discoveryTrafficClass, recordSignalListed } from "@/lib/exchange/signal-telemetry";
 
 /**
  * GET /api/exchange/signals — public discovery collection (§10.1).
@@ -54,13 +55,21 @@ export async function GET(req: NextRequest) {
       result: "ok",
       metadata: { count: result.signals.length, filters },
     });
+    const listed = result.signals.map((s) => ({ signal_id: s.signal_id, revision: s.revision }));
+    const trafficClass = discoveryTrafficClass(req.headers);
+    deferTelemetry(() => recordSignalListed({
+      surface: "http",
+      traffic_class: trafficClass,
+      signals: listed,
+      accepting_filter: filters.accepting_attempts === true,
+    }));
 
     return NextResponse.json(
       {
         signals: ordered ? ordered.signals : result.signals,
         next_cursor: result.next_cursor,
         ...(ordered ? { match: ordered.match } : {}),
-        ...(result.signals.length === 0 ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
+        ...(result.signals.length === 0 && !result.next_cursor ? { outcome: "signals_empty", ...signalDiscoveryNextActions(filters, result.next_cursor) } : {}),
       },
       {
         headers: {

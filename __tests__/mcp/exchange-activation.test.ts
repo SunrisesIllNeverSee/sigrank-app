@@ -41,11 +41,13 @@ const signal = (extra: object = {}) => ({
   publisher: { domain: "example.com" }, submission: rules, ...extra,
 }) as never;
 
+const ctx = { basis: "new_attempt", participation: { accepting_attempts: true, reason: "open" } } as const;
+
 beforeEach(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = "http://db.test"; process.env.SUPABASE_SERVICE_ROLE_KEY = "test"; memoryDb.reset(); rate.calls = []; rate.ok = true; rate.throws = false; delete process.env.EXCHANGE_CONTROLLED_ACTOR_IDS; });
 
 describe("validate", () => {
   it("writes nothing and says it is not verification", () => {
-    const out = validateAgainstSignal(signal(), { mediaType: "application/json", body: '{"summary":"x"}', actorId: "actor:a" });
+    const out = validateAgainstSignal(signal(), { mediaType: "application/json", body: '{"summary":"x"}', actorId: "actor:a" }, ctx);
     expect(out.http_status).toBe(200);
     expect(out.report).toMatchObject({ valid: true, not_verification: true, revision_hash_checked: "sha256:" + "a".repeat(64) });
     expect(out.report.format_checks.length).toBeGreaterThan(0);
@@ -53,9 +55,9 @@ describe("validate", () => {
   });
 
   it("reports missing fields and the right statuses", () => {
-    expect(validateAgainstSignal(signal(), { mediaType: "application/json", body: "{}", actorId: "a" }).http_status).toBe(400);
-    expect(validateAgainstSignal(signal(), { mediaType: "text/csv", body: "{}", actorId: "a" }).http_status).toBe(415);
-    expect(validateAgainstSignal(signal(), { mediaType: "application/json", body: "x".repeat(101), actorId: "a" }).http_status).toBe(413);
+    expect(validateAgainstSignal(signal(), { mediaType: "application/json", body: "{}", actorId: "a" }, ctx).http_status).toBe(400);
+    expect(validateAgainstSignal(signal(), { mediaType: "text/csv", body: "{}", actorId: "a" }, ctx).http_status).toBe(415);
+    expect(validateAgainstSignal(signal(), { mediaType: "application/json", body: "x".repeat(101), actorId: "a" }, ctx).http_status).toBe(413);
   });
 
   it("checks size before parsing", () => {
@@ -68,7 +70,7 @@ describe("validate", () => {
   });
 
   it("says no content checks ran for non-JSON", () => {
-    const rep = validateAgainstSignal(signal({ submission: { ...rules, accepted_media_types: ["text/markdown"] } }), { mediaType: "text/markdown", body: "# hi", actorId: "a" }).report;
+    const rep = validateAgainstSignal(signal({ submission: { ...rules, accepted_media_types: ["text/markdown"] } }), { mediaType: "text/markdown", body: "# hi", actorId: "a" }, ctx).report;
     expect(rep.content_checks_ran).toBe(false);
     expect(JSON.stringify(rep)).toMatch(/no content checks ran/i);
   });

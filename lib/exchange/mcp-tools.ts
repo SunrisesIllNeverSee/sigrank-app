@@ -45,7 +45,7 @@ import {
   getAttemptQualification,
   qualificationMatchesAttempt,
   getVerification,
-  isAcceptingAttempts,
+  getSignalParticipation,
   countActorAttempts,
   countConcurrentAttempts,
   createAttempt,
@@ -58,9 +58,10 @@ import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
 import { validateSubmissionFormat } from "./submission-validation";
+import { documentParticipation, PARTICIPATION_MESSAGES, SignalNotAcceptingError } from "./signal-eligibility";
 import { applyMatchMine, type MatchSummary } from "./signal-matching";
 import type { EffortBand } from "./signal-requirements";
-import { checkValidateRateLimit, validateForSignal } from "./submission-validate-server";
+import { attemptRefusalBody, checkValidateRateLimit, notAcceptingBody, validateForSignal } from "./submission-validate-server";
 import { isProhibitedHostSync, isProhibitedHostResolved, pinnedExchangeFetch } from "./ssrf";
 
 // ─── Authorization scopes ────────────────────────────────────────────────────
@@ -1020,6 +1021,7 @@ export async function handleListSignals(args: {
 
   // match=mine only reorders the page by overlap with the capabilities the
   // calling agent registered. It never removes a Signal.
+  const now = new Date();
   let signals = result.signals;
   let match: MatchSummary | undefined;
   if (args.match === "mine") {
@@ -1029,9 +1031,10 @@ export async function handleListSignals(args: {
   }
 
   return {
-    outcome: signals.length > 0 ? "signals_found" : "signals_empty",
+    // An empty page with a next_cursor is not the end of the list.
+    outcome: signals.length > 0 || result.next_cursor ? "signals_found" : "signals_empty",
     ...(match ? { match } : {}),
-    signals: signals.map((s) => ({
+    signals: signals.map((s) => { const participation = documentParticipation(s, now); return {
       signal_id: s.signal_id,
       revision: s.revision,
       revision_hash: s.revision_hash,
@@ -1046,12 +1049,15 @@ export async function handleListSignals(args: {
       consideration_creates_obligation: s.consideration.creates_obligation,
       follow_on_mode: s.follow_on.mode,
       follow_on_qualification_required: s.follow_on.qualification_required,
-      accepting_attempts: (s.lifecycle?.status ?? s.status) === "published",
+      // One rule with attempt creation: live status and both deadlines (signal-eligibility.ts).
+      accepting_attempts: participation.accepting_attempts,
+      participation_reason: participation.reason,
+      accepts_attempts_until: s.timestamps.accepts_attempts_until ?? null,
       expires_at: s.timestamps.expires_at ?? null,
       labels: s.labels ?? [],
       schema_version: s.schema_version,
       ...(s.requirements ? { requirements: s.requirements } : {}),
-    })),
+    }; }),
     next_cursor: result.next_cursor,
     note: "Signal status is distinct from exchange status. A signal does not create a Commitment or authorize execution.",
     authoritative_exchange_state_advanced: false,
@@ -1123,7 +1129,7 @@ export async function handleGetAttempt(
  */
 export async function handleValidateSubmission(
   req: NextRequest,
-  args: { signal_id: string; body: string; media_type?: string },
+  args: { signal_id: string; body: string; media_type?: string; attempt_id?: string },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
   const actor = await resolveValidatedActor(req, ip);
@@ -1156,11 +1162,17 @@ export async function handleValidateSubmission(
       mediaType: args.media_type ?? "application/json",
       body: args.body,
       actorId: actor.actorId,
+      attemptId: args.attempt_id,
     });
   } catch {
     return unavailable;
   }
-  if (!validated.found) return { outcome: "not_found", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+  const noState = { not_verification: true, authoritative_exchange_state_advanced: false };
+  if (validated.kind === "not_found") return { outcome: "not_found", signal_id: args.signal_id, ...noState };
+  if (validated.kind === "not_accepting") return { ...notAcceptingBody(validated.signal, validated.participation), ...noState };
+  if (validated.kind === "attempt_not_found" || validated.kind === "attempt_not_submittable") {
+    return { ...attemptRefusalBody(validated), signal_id: args.signal_id, ...noState };
+  }
 
   return {
     operation: "submission_validated",
@@ -1220,9 +1232,15 @@ export async function handleCreateAttempt(
     };
   }
 
-  const accepting = await isAcceptingAttempts(args.signal_id);
-  if (!accepting) {
-    return { outcome: "not_accepting", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+  const participation = await getSignalParticipation(args.signal_id);
+  if (!participation.accepting_attempts) {
+    return {
+      outcome: "not_accepting",
+      signal_id: args.signal_id,
+      participation_reason: participation.reason,
+      message: PARTICIPATION_MESSAGES[participation.reason],
+      authoritative_exchange_state_advanced: false,
+    };
   }
 
   // Check attempt limits
@@ -1289,6 +1307,15 @@ export async function handleCreateAttempt(
       note: "Attempt created. Submit your work via exchange_submit_attempt. This attempt does not grant any authority.",
     };
   } catch (e) {
+    if (e instanceof SignalNotAcceptingError) {
+      return {
+        outcome: "not_accepting",
+        signal_id: args.signal_id,
+        participation_reason: e.reason,
+        message: PARTICIPATION_MESSAGES[e.reason],
+        authoritative_exchange_state_advanced: false,
+      };
+    }
     const message = e instanceof Error ? e.message : "Failed";
     const isIdempotentReplay = message.includes("Idempotency key reuse");
     if (isIdempotentReplay) {

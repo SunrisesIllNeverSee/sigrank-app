@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAttempt, isAcceptingAttempts, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { createAttempt, getSignalParticipation, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { PARTICIPATION_MESSAGES, SignalNotAcceptingError } from "@/lib/exchange/signal-eligibility";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
@@ -53,10 +54,10 @@ export async function POST(
   }
 
   // Check if signal is accepting attempts
-  const accepting = await isAcceptingAttempts(signal_id);
-  if (!accepting) {
+  const participation = await getSignalParticipation(signal_id);
+  if (!participation.accepting_attempts) {
     return NextResponse.json(
-      { error: "Signal is not accepting attempts" },
+      { error: "Signal is not accepting attempts", participation_reason: participation.reason, message: PARTICIPATION_MESSAGES[participation.reason] },
       { status: 409, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   }
@@ -158,6 +159,13 @@ export async function POST(
       { status: 201, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   } catch (error) {
+    if (error instanceof SignalNotAcceptingError) {
+      // The write-time check refused after the pre-check passed (the Signal changed in between).
+      return NextResponse.json(
+        { error: "Signal is not accepting attempts", participation_reason: error.reason, message: PARTICIPATION_MESSAGES[error.reason] },
+        { status: 409, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
+      );
+    }
     const message = error instanceof Error ? error.message : "Failed";
     const status = message.includes("Idempotency key reuse") ? 409 : message.includes("not available yet") ? 503 : 500;
     await logEncounter({

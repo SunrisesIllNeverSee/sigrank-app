@@ -14,6 +14,7 @@ import { effortBandsUpTo, normalizeCapability, requirementMirror, type EffortBan
 import { assertStarterAuthority } from "./starter-label";
 import type { ExchangeSignal, SignalStatus, SignalType } from "@/lib/exchange-gateway/src/signal-types";
 import { recordSignalLifecycle, signalTrafficClass } from "./signal-telemetry";
+import { SignalNotAcceptingError, signalParticipation, type SignalParticipation } from "./signal-eligibility";
 import { assignExperimentArms, type ExperimentArms } from "./experiments";
 import { qualificationIdForAttempt, signQualification, verifyQualificationSignature } from "./qualification-signing";
 
@@ -393,13 +394,20 @@ export async function transitionSignalStatus(input: {
  * only. Current-revision reads attach that live state as `lifecycle`, outside
  * the hashed content, so the served document still hashes to revision_hash.
  */
-function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }): ExchangeSignal {
+function withLifecycle(document: ExchangeSignal, row: { status?: unknown; closed_at?: unknown }, now: Date = new Date()): ExchangeSignal {
   if (typeof row.status !== "string") return document;
+  const participation = signalParticipation({
+    status: row.status,
+    expires_at: document.timestamps?.expires_at ?? null,
+    accepts_attempts_until: document.timestamps?.accepts_attempts_until ?? null,
+  }, now);
   return {
     ...document,
     lifecycle: {
       status: row.status as SignalStatus,
       closed_at: typeof row.closed_at === "string" ? row.closed_at : null,
+      accepting_attempts: participation.accepting_attempts,
+      participation_reason: participation.reason,
     },
   };
 }
@@ -536,9 +544,11 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   // skipping signals that were filtered out post-fetch. A signal is
   // "accepting attempts" when: status is published, expires_at is in the
   // future (or null), AND accepts_attempts_until is in the future (or null).
-  // This matches the per-signal isAcceptingAttempts() check.
+  // Deadlines are exclusive (gt now), the same rule as signalParticipation().
+  // One clock for the SQL filter and the lifecycle attached below, so the two agree.
+  const now = new Date();
   if (filters.accepting_attempts) {
-    const nowIso = new Date().toISOString();
+    const nowIso = now.toISOString();
     query = query
       .eq("status", "published")
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
@@ -580,35 +590,44 @@ export async function listSignals(filters: SignalListFilters): Promise<{
   const signals = pageRows
     .map((r: { id: string; status?: unknown; closed_at?: unknown }) => {
       const document = visibleBySignal.get(r.id);
-      return document ? withLifecycle(document, r) : undefined;
+      return document ? withLifecycle(document, r, now) : undefined;
     })
-    .filter((s): s is ExchangeSignal => s !== undefined);
+    .filter((s): s is ExchangeSignal => s !== undefined)
+    // The SQL filter above bounds the page with the same clock; the shared rule
+    // has the last word (it also refuses a document deadline that does not
+    // parse). A page can therefore come back short with a next_cursor:
+    // callers page on next_cursor, never on page length.
+    .filter((s) => !filters.accepting_attempts || s.lifecycle?.accepting_attempts === true);
 
   return { signals, next_cursor: nextCursor };
 }
 
 // ─── Check if a signal is accepting attempts ─────────────────────────────────
 
-export async function isAcceptingAttempts(signalId: string): Promise<boolean> {
+/**
+ * Live participation state of a Signal's current revision, by the shared rule
+ * in signal-eligibility.ts. A missing Signal or revision is `not_published`.
+ */
+export async function getSignalParticipation(signalId: string): Promise<SignalParticipation> {
   const db = admin();
   const { data: signal, error } = await db.from("exchange_signals")
     .select("status, current_revision")
     .eq("id", signalId)
     .maybeSingle();
-  if (error || !signal) return false;
-  if (signal.status !== "published") return false;
+  if (error || !signal) return { accepting_attempts: false, reason: "not_published" };
+  if (signal.status !== "published") return signalParticipation({ status: signal.status });
 
   const { data: rev } = await db.from("exchange_signal_revisions")
     .select("accepts_attempts_until, expires_at")
     .eq("signal_id", signalId)
     .eq("revision", signal.current_revision)
     .maybeSingle();
-  if (!rev) return false;
+  if (!rev) return { accepting_attempts: false, reason: "not_published" };
+  return signalParticipation({ status: signal.status, expires_at: rev.expires_at, accepts_attempts_until: rev.accepts_attempts_until });
+}
 
-  const now = new Date();
-  if (rev.accepts_attempts_until && new Date(rev.accepts_attempts_until) < now) return false;
-  if (rev.expires_at && new Date(rev.expires_at) < now) return false;
-  return true;
+export async function isAcceptingAttempts(signalId: string): Promise<boolean> {
+  return (await getSignalParticipation(signalId)).accepting_attempts;
 }
 
 // ─── Count active attempts for an actor ──────────────────────────────────────
@@ -683,7 +702,10 @@ export async function createAttempt(input: {
     .maybeSingle();
   if (sigError) throw sigError;
   if (!signal) throw new Error("Signal not found");
-  if (signal.status !== "published") throw new Error("Signal is not accepting attempts");
+  if (signal.status !== "published") {
+    const refused = signalParticipation({ status: signal.status });
+    throw new SignalNotAcceptingError(refused.reason, "Signal is not accepting attempts");
+  }
 
   const { data: revision, error: revError } = await db.from("exchange_signal_revisions")
     .select("revision, revision_hash, accepts_attempts_until, expires_at")
@@ -692,12 +714,17 @@ export async function createAttempt(input: {
     .maybeSingle();
   if (revError || !revision) throw new Error("Signal revision not found");
 
-  const now = new Date();
-  if (revision.accepts_attempts_until && new Date(revision.accepts_attempts_until) < now) {
-    throw new Error("Signal is no longer accepting attempts");
-  }
-  if (revision.expires_at && new Date(revision.expires_at) < now) {
-    throw new Error("Signal has expired");
+  // The same rule as discovery and the route checks, re-applied at write time.
+  const participation = signalParticipation({
+    status: signal.status,
+    expires_at: revision.expires_at,
+    accepts_attempts_until: revision.accepts_attempts_until,
+  });
+  if (!participation.accepting_attempts) {
+    throw new SignalNotAcceptingError(
+      participation.reason,
+      participation.reason === "expired" ? "Signal has expired" : "Signal is no longer accepting attempts",
+    );
   }
 
   // Check idempotency: same key + same request_hash = return existing.
