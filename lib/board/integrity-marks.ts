@@ -38,16 +38,11 @@ type Row = { operator_id: string; integrity: unknown };
  * page (limit ids x 4); any page operator absent from it (a heavy submitter can
  * fill the limit) gets ONE follow-up query for just those ids, also capped.
  */
-export async function getIntegrityMarkWindows(
-  operatorIds: string[],
-): Promise<Map<string, IntegrityMarkInfo>> {
+async function markChunk(ids: string[]): Promise<Map<string, IntegrityMarkInfo> | null> {
   const out = new Map<string, IntegrityMarkInfo>();
   try {
-    if (!(await integrityMarkEnabled())) return out;
-    const ids = [...new Set(operatorIds.filter(Boolean))].slice(0, INTEGRITY_MARK_MAX_IDS);
-    if (ids.length === 0) return out;
     const sb = getSupabaseServer();
-    if (!sb) return out;
+    if (!sb) return null;
 
     const read = async (want: string[]): Promise<Row[] | null> => {
       const { data, error } = await sb
@@ -75,14 +70,46 @@ export async function getIntegrityMarkWindows(
     };
 
     const first = await read(ids);
-    if (!first) return new Map();
+    if (!first) return null;
     consume(first);
     const missing = ids.filter((id) => !seen.has(id));
     if (missing.length > 0 && first.length >= ids.length * ROWS_PER_ID) {
       // The limit was hit, so some operators may have been crowded out.
       const second = await read(missing);
-      if (!second) return new Map();
+      if (!second) return null;
       consume(second);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** Largest response a surface may mark (the board API's own row ceiling). */
+export const INTEGRITY_MARK_MAX_TOTAL = 2000;
+
+/**
+ * Flag-gated, fail-closed feed for the ids in ONE response (never table-wide).
+ * Ids are deduped, capped at INTEGRITY_MARK_MAX_TOTAL and read in chunks of
+ * INTEGRITY_MARK_MAX_IDS (each chunk is at most 2 bounded queries, and only
+ * operators that carry a block return rows). Any failed chunk drops all marks.
+ */
+export async function getIntegrityMarkWindows(
+  operatorIds: string[],
+): Promise<Map<string, IntegrityMarkInfo>> {
+  try {
+    if (!(await integrityMarkEnabled())) return new Map();
+    const ids = [...new Set(operatorIds.filter(Boolean))].slice(0, INTEGRITY_MARK_MAX_TOTAL);
+    if (ids.length === 0) return new Map();
+    const chunks: string[][] = [];
+    for (let i = 0; i < ids.length; i += INTEGRITY_MARK_MAX_IDS) {
+      chunks.push(ids.slice(i, i + INTEGRITY_MARK_MAX_IDS));
+    }
+    const parts = await Promise.all(chunks.map(markChunk));
+    const out = new Map<string, IntegrityMarkInfo>();
+    for (const part of parts) {
+      if (!part) return new Map();
+      for (const [k, v] of part) out.set(k, v);
     }
     return out;
   } catch {
@@ -99,5 +126,20 @@ export async function withIntegrityMarks<
   return entries.map((e, i) => {
     const m = marks.get(rows[i]?.operator.operator_id);
     return m ? { ...e, integrityWindow: m.window, integrityFlags: m.flags } : e;
+  });
+}
+
+/**
+ * Live-board operators carry `oid` (operator_id) only so this feed can key on it.
+ * Attach integrityWindow/integrityFlags and always drop `oid` from the payload.
+ */
+export async function markLiveOperators<
+  O extends { oid?: string; integrityWindow?: string | null; integrityFlags?: number | null },
+>(ops: O[]): Promise<O[]> {
+  const marks = await getIntegrityMarkWindows(ops.map((o) => o.oid ?? ""));
+  return ops.map((o) => {
+    const { oid, ...rest } = o;
+    const m = oid ? marks.get(oid) : undefined;
+    return (m ? { ...rest, integrityWindow: m.window, integrityFlags: m.flags } : rest) as O;
   });
 }

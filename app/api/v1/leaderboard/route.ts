@@ -5,6 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLeaderboard } from "@/lib/board";
 import { windowParamToEnum } from "@/lib/board/windows";
+import { getIntegrityMarkWindows } from "@/lib/board/integrity-marks";
 import type { BoardMode } from "@/lib/board/workflow-mode";
 import { SORT_DEFAULT } from "@/lib/constants";
 import {
@@ -83,6 +84,10 @@ export async function GET(req: NextRequest) {
     limit,
   });
 
+  // Flag-gated (integrity_mark, default off): no query when off; otherwise bounded to
+  // exactly the operator ids in this response, fail-closed to no marks.
+  const marks = await getIntegrityMarkWindows(rows.map((r) => r.operator.operator_id));
+
   const body = {
     metric: metricParam,
     window: windowParam,
@@ -90,7 +95,13 @@ export async function GET(req: NextRequest) {
     generated_at: new Date().toISOString(),
     ruleset_version: "1.0",
     total_operators: rows.length,
-    entries: rows.map(serializeLeaderboardEntry),
+    entries: rows.map((r) => {
+      const entry = serializeLeaderboardEntry(r);
+      const m = marks.get(r.operator.operator_id);
+      return m
+        ? { ...entry, integrity_window: m.window, integrity_flags: m.flags }
+        : entry;
+    }),
     ...(gated ? { gated: true, note: GATED_NOTE } : {}),
   };
 

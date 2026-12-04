@@ -53,7 +53,7 @@ import Link from "next/link";
 import { getLeaderboard, getLeaderboardResult, getLiveBoardInitialState } from "@/lib/board";
 import { scoreRadarField } from "@/lib/radar/points";
 import { toEntry } from "@/lib/board/to-entry";
-import { withIntegrityMarks } from "@/lib/board/integrity-marks";
+import { withIntegrityMarks, markLiveOperators } from "@/lib/board/integrity-marks";
 import { boardWindowBySlug, BOARD_WINDOWS } from "@/lib/board/windows";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { VercelMarketplaceBadge } from "@/components/vercel/VercelMarketplaceBadge";
@@ -203,16 +203,17 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
   // on-demand revalidate; once Supabase answers, this is false and the board returns.
   const boardUnavailable = liveResult.unavailable;
   const radarRows = isAllTime ? liveRows : allTimeRows;
+  const marked = { ...initialState, operators: await markLiveOperators(initialState.operators) };
   const initial = radarRows?.length
     ? {
-        ...initialState,
+        ...marked,
         radars: {
           dock: scoreRadarField(radarRows, "dock"),
           metric: scoreRadarField(radarRows, "metric"),
           raw: scoreRadarField(radarRows, "raw"),
         },
       }
-    : initialState;
+    : marked;
 
   /* owner 2026-10-21: Wire / Notes "newest article". Real titles/slugs/dates
      from the blog index, read at ISR time (no client request); future-dated

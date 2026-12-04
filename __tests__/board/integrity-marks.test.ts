@@ -27,7 +27,7 @@ vi.mock("@/lib/infra/supabase/server", () => ({
   }),
 }));
 
-import { getIntegrityMarkWindows, withIntegrityMarks, INTEGRITY_MARK_MAX_IDS } from "@/lib/board/integrity-marks";
+import { getIntegrityMarkWindows, withIntegrityMarks, markLiveOperators } from "@/lib/board/integrity-marks";
 
 const block = (window: string, sa: number | null) => ({
   tool: "tokenpull-integrity", version: "0.1.0", hash: "0123456789abcdef", window,
@@ -58,11 +58,14 @@ describe("getIntegrityMarkWindows", () => {
     expect(m.get("a")).toEqual({ window: "30d", flags: 0 });
   });
 
-  it("caps ids at 100 and bounds the row limit", async () => {
+  it("chunks ids by 100 (bounded row limits) and caps the total", async () => {
     const ids = Array.from({ length: 250 }, (_, i) => `op${i}`);
     await getIntegrityMarkWindows(ids);
-    expect(queries[0].ids).toHaveLength(INTEGRITY_MARK_MAX_IDS);
-    expect(queries[0].limit).toBeLessThanOrEqual(400);
+    expect(queries.map((q) => q.ids?.length)).toEqual([100, 100, 50]);
+    for (const q of queries) expect(q.limit).toBeLessThanOrEqual(400);
+    queries.length = 0;
+    await getIntegrityMarkWindows(Array.from({ length: 5000 }, (_, i) => `x${i}`));
+    expect(queries.reduce((n, q) => n + (q.ids?.length ?? 0), 0)).toBeLessThanOrEqual(2000);
   });
 
   it("runs no query for an empty page", async () => {
@@ -124,6 +127,23 @@ describe("starvation", () => {
     const m = await getIntegrityMarkWindows(["a", "b"]);
     expect(queries.length).toBeLessThanOrEqual(2);
     expect(m.get("a")?.window).toBe("7d");
+  });
+});
+
+describe("markLiveOperators", () => {
+  it("attaches marks and always strips oid; flag off still strips oid with no query", async () => {
+    state.rows = [{ operator_id: "b", integrity: block("30d", 2) }];
+    const ops = [{ oid: "a", codename: "a" }, { oid: "b", codename: "b" }] as Array<{ oid?: string; codename: string; integrityWindow?: string | null; integrityFlags?: number | null }>;
+    const out = await markLiveOperators(ops);
+    expect(out.map((o) => o.codename)).toEqual(["a", "b"]);
+    expect(out.every((o) => !("oid" in o))).toBe(true);
+    expect(out[1]).toMatchObject({ integrityWindow: "30d", integrityFlags: 2 });
+    expect(out[0].integrityWindow).toBeUndefined();
+    queries.length = 0;
+    enabled.mockResolvedValue(false);
+    const off = await markLiveOperators(ops);
+    expect(queries).toHaveLength(0);
+    expect(off.every((o) => !("oid" in o) && o.integrityWindow === undefined)).toBe(true);
   });
 });
 

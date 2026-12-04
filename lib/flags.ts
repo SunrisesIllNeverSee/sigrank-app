@@ -24,7 +24,6 @@ export const FLAG_FIELDHUB_PAGE = "fieldhub-page";
 export const FLAG_EXCHANGE_PUBLIC_PORTFOLIOS = "exchange_public_portfolios";
 export const FLAG_EXCHANGE_EXPERIMENT_RECOGNITION = "exchange_experiment_recognition";
 export const FLAG_INTEGRITY_MARK = "integrity_mark";
-// Covers the legacy board's first SSR page only; add the feed to /api/v1/leaderboard before enabling.
 
 /**
  * Site-wide gates are not personalized: a fixed distinctId keeps every
