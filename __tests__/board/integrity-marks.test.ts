@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { enabled, queries, state } = vi.hoisted(() => ({
+  enabled: vi.fn(async () => true),
+  queries: [] as Array<{ ids?: string[]; limit?: number; table: string }>,
+  state: { rows: [] as unknown[], error: null as unknown, throwIt: false },
+}));
+
+vi.mock("@/lib/flags", () => ({ integrityMarkEnabled: enabled }));
+vi.mock("@/lib/infra/supabase/server", () => ({
+  getSupabaseServer: () => ({
+    from: (table: string) => {
+      const rec: { ids?: string[]; limit?: number; table: string } = { table };
+      queries.push(rec);
+      const q: Record<string, unknown> = {};
+      const self = () => q;
+      q.select = self; q.eq = self; q.not = self; q.order = self;
+      q.in = (_c: string, ids: string[]) => { rec.ids = ids; return q; };
+      q.limit = (n: number) => { rec.limit = n; return q; };
+      q.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
+        (state.throwIt
+          ? Promise.reject(new Error("boom"))
+          : Promise.resolve({ data: state.rows, error: state.error })
+        ).then(res, rej);
+      return q;
+    },
+  }),
+}));
+
+import { getIntegrityMarkWindows, withIntegrityMarks, INTEGRITY_MARK_MAX_IDS } from "@/lib/board/integrity-marks";
+
+const block = (window: string, sa: number | null) => ({
+  tool: "tokenpull-integrity", version: "0.1.0", hash: "0123456789abcdef", window,
+  checks: { source_agreement: { flags: sa, score: sa === null ? null : 1, codes: {} } },
+  flagCount: 0,
+});
+
+beforeEach(() => {
+  enabled.mockReset(); enabled.mockResolvedValue(true);
+  queries.length = 0;
+  state.rows = []; state.error = null; state.throwIt = false;
+});
+
+describe("getIntegrityMarkWindows", () => {
+  it("issues no query when the flag is off", async () => {
+    enabled.mockResolvedValue(false);
+    const m = await getIntegrityMarkWindows(["a", "b"]);
+    expect(m.size).toBe(0);
+    expect(queries).toHaveLength(0);
+  });
+
+  it("issues exactly one bounded query per page when on", async () => {
+    state.rows = [{ operator_id: "a", integrity: block("30d", 0) }];
+    const m = await getIntegrityMarkWindows(["a", "b", "a"]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].table).toBe("snapshot_submissions");
+    expect(queries[0].ids).toEqual(["a", "b"]);
+    expect(m.get("a")).toBe("30d");
+  });
+
+  it("caps ids at 100 and bounds the row limit", async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `op${i}`);
+    await getIntegrityMarkWindows(ids);
+    expect(queries[0].ids).toHaveLength(INTEGRITY_MARK_MAX_IDS);
+    expect(queries[0].limit).toBeLessThanOrEqual(400);
+  });
+
+  it("runs no query for an empty page", async () => {
+    await getIntegrityMarkWindows([]);
+    expect(queries).toHaveLength(0);
+  });
+
+  it("returns no marks on a query error or exception", async () => {
+    state.rows = [{ operator_id: "a", integrity: block("7d", 0) }];
+    state.error = { message: "x" };
+    expect((await getIntegrityMarkWindows(["a"])).size).toBe(0);
+    state.error = null; state.throwIt = true;
+    expect((await getIntegrityMarkWindows(["a"])).size).toBe(0);
+  });
+
+  it("does not mark a block whose source_agreement did not run, or that is missing it", async () => {
+    state.rows = [
+      { operator_id: "a", integrity: block("7d", null) },
+      { operator_id: "b", integrity: { ...block("7d", 0), checks: { record_integrity: { flags: 0, score: 1, codes: {} } } } },
+      { operator_id: "c", integrity: block("90d", 2) },
+    ];
+    const m = await getIntegrityMarkWindows(["a", "b", "c"]);
+    expect([...m.entries()]).toEqual([["c", "90d"]]);
+  });
+
+  it("the latest block decides: an older earning block does not rescue a newer non-earning one", async () => {
+    state.rows = [
+      { operator_id: "a", integrity: block("7d", null) },
+      { operator_id: "a", integrity: block("30d", 0) },
+    ];
+    expect((await getIntegrityMarkWindows(["a"])).size).toBe(0);
+  });
+});
+
+describe("withIntegrityMarks", () => {
+  it("only sets integrityWindow, never reorders or drops entries", async () => {
+    state.rows = [{ operator_id: "b", integrity: block("all", 0) }];
+    const rows = [{ operator: { operator_id: "a" } }, { operator: { operator_id: "b" } }];
+    const entries = [{ id: "a" }, { id: "b" }] as Array<{ id: string; integrityWindow?: string | null }>;
+    const out = await withIntegrityMarks(rows, entries);
+    expect(out.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(out[0].integrityWindow).toBeUndefined();
+    expect(out[1].integrityWindow).toBe("all");
+  });
+});
