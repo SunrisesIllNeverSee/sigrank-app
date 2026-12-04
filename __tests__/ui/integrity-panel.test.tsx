@@ -105,6 +105,14 @@ describe("model", () => {
     expect(out[1].submittedAt).toBe("2026-12-04");
   });
 
+  it("rejects reserved keys and builds prototype-less maps", () => {
+    const evil = JSON.parse('{"__proto__":{"flags":0,"score":0,"codes":{}}}');
+    expect(parseIntegrityBlock(raw("30d", { checks: evil }))).toBeNull();
+    expect(parseIntegrityBlock(raw("30d", { checks: { constructor: { flags: 0, score: 0, codes: {} } } }))).toBeNull();
+    const ok = parseIntegrityBlock(raw("30d"))!;
+    expect(Object.getPrototypeOf(ok.checks)).toBeNull();
+  });
+
   it("labels known names and falls back for unknown", () => {
     expect(integrityCheckLabel("human_likelihood")).toBe("Human-operator likelihood");
     expect(integrityCheckLabel("some_new_check")).toBe("Some new check");
@@ -116,6 +124,14 @@ describe("IntegrityMark", () => {
     const { container, rerender } = render(<IntegrityMark window="7d" />);
     expect(container.textContent).toBe("checked · 7d");
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("integrity checked, 7d");
+    expect(container.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("clean");
+    rerender(<IntegrityMark window="30d" flags={3} />);
+    const m = screen.getByRole("img");
+    expect(m.getAttribute("data-tone")).toBe("neutral");
+    expect(m.getAttribute("aria-label")).toBe("integrity checked, 30d, 3 flags to look at");
+    expect(m.textContent).toBe("checked · 30d");
+    rerender(<IntegrityMark window="30d" flags={0} />);
+    expect(screen.getByRole("img").getAttribute("data-tone")).toBe("clean");
     rerender(<IntegrityMark window={null} />);
     expect(container.firstChild).toBeNull();
   });

@@ -76,6 +76,29 @@ describe("integrity block in the snapshot schema", () => {
     expect(bad({ version: "x".repeat(33) })).toBe(false);
   });
 
+  it("rejects __proto__/constructor/prototype keys and names without a leading letter", () => {
+    const evil = JSON.parse('{"__proto__":{"flags":0,"score":0,"codes":{}}}');
+    expect(validateSnapshot({ ...base(), integrity: { ...block(), checks: evil } }).ok).toBe(false);
+    for (const n of ["constructor", "prototype", "_x", "1a"]) {
+      expect(
+        validateSnapshot({ ...base(), integrity: { ...block(), checks: { [n]: { flags: 0, score: 0, codes: {} } } } }).ok,
+      ).toBe(false);
+    }
+    const evilCode = JSON.parse('{"__proto__":1}');
+    expect(
+      validateSnapshot({ ...base(), integrity: { ...block(), checks: { c: { flags: 0, score: 0, codes: evilCode } } } }).ok,
+    ).toBe(false);
+  });
+
+  it("integrity.window must match the snapshot window.type", () => {
+    expect(validateSnapshot({ ...base(), integrity: { ...block(), window: "7d" } }).ok).toBe(false);
+    const allTime = { ...base(), window: { ...(base().window as object), type: "all_time" } };
+    expect(validateSnapshot({ ...allTime, integrity: { ...block(), window: "all" } }).ok).toBe(true);
+    expect(validateSnapshot({ ...allTime, integrity: { ...block(), window: "30d" } }).ok).toBe(false);
+    const today = { ...base(), window: { ...(base().window as object), type: "today" } };
+    expect(validateSnapshot({ ...today, integrity: block() }).ok).toBe(false);
+  });
+
   it("rejects oversized blocks (too many checks, too many codes)", () => {
     const manyChecks: Record<string, unknown> = {};
     for (let i = 0; i < 21; i++) manyChecks[`c${i}`] = { flags: 0, score: 0, codes: {} };

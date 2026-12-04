@@ -16,7 +16,6 @@
  *  - Raw view: headers click-sort too; last column is TOTAL COST ($), keeping Total (tokens).
  */
 
-import { IntegrityMark } from "@/components/sigrank/IntegrityMark";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,6 +32,7 @@ import { PlatformIcon } from "./PlatformIcon";
 import { track } from "@/lib/infra/posthog/events";
 import type { BoardMode } from "@/lib/board/workflow-mode";
 import { BoardCapture } from "@/components/board/BoardCapture";
+import { IntegrityMark } from "@/components/sigrank/IntegrityMark";
 import { profileLinkRel } from "@/lib/seo/indexing-policy";
 
 // ── Palette — THEME-REACTIVE (owner 2026-06-20). Chrome keys are theme tokens; the
@@ -1370,7 +1370,7 @@ export function LeaderboardTable({
                               </span>
                               {e.anonId}
                               {winChip(e)}
-                              <IntegrityMark window={e.integrityWindow} />
+                              <IntegrityMark window={e.integrityWindow} flags={e.integrityFlags} />
                             </span>
                             {e.subLabel || e.location ? (
                               <span style={st.opSub}>

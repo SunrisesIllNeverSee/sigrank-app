@@ -72,7 +72,10 @@ export const sourceAttestationSchema = z
  * code names are free-form lowercase identifiers so new checks need no deploy;
  * the shape is bounded so the block cannot be used to smuggle free text.
  */
-const integrityName = z.string().regex(/^[a-z0-9_]{1,48}$/);
+const integrityName = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,47}$/)
+  .refine((n) => !["__proto__", "constructor", "prototype"].includes(n), "reserved name");
 export const integrityCheckSchema = z
   .object({
     // flags and score are both null when the check did not run.
@@ -231,7 +234,29 @@ export type ValidateSnapshotResult =
  * here; the wall-clock rule (window.end <= now) is intentionally NOT enforced at
  * module scope — the route supplies any clock-dependent checks.
  */
+/** True if any object under `v` has an own key that could poison a prototype. zod's
+ *  record parsing silently drops __proto__, so reject it explicitly before parsing. */
+function hasReservedKey(v: unknown, depth = 0): boolean {
+  if (!v || typeof v !== "object" || depth > 4) return false;
+  for (const k of Object.keys(v)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return true;
+    if (hasReservedKey((v as Record<string, unknown>)[k], depth + 1)) return true;
+  }
+  return false;
+}
+
 export function validateSnapshot(input: unknown): ValidateSnapshotResult {
+  if (
+    input &&
+    typeof input === "object" &&
+    hasReservedKey((input as Record<string, unknown>).integrity)
+  ) {
+    return {
+      ok: false,
+      reason: "schema_invalid",
+      detail: "integrity: reserved key name",
+    };
+  }
   const parsed = snapshotPayloadSchema.safeParse(input);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
@@ -249,6 +274,17 @@ export function validateSnapshot(input: unknown): ValidateSnapshotResult {
   }
 
   const data = parsed.data;
+  // integrity.window must be the snapshot's own window (all_time <-> all).
+  if (data.integrity) {
+    const own = data.window.type === "all_time" ? "all" : data.window.type;
+    if (data.integrity.window !== own) {
+      return {
+        ok: false,
+        reason: "schema_invalid",
+        detail: "integrity.window: must match window.type",
+      };
+    }
+  }
   // window.end must be strictly after window.start (snapshot_payload.md).
   if (Date.parse(data.window.end) <= Date.parse(data.window.start)) {
     return {

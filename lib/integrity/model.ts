@@ -67,7 +67,9 @@ export function compareIntegrityWindows(a: string, b: string): number {
   return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
 }
 
-const NAME_RE = /^[a-z0-9_]{1,48}$/;
+const NAME_RE = /^[a-z][a-z0-9_]{0,47}$/;
+const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
+const validName = (n: string) => NAME_RE.test(n) && !RESERVED.has(n);
 const nonNegInt = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= 0;
 
@@ -84,16 +86,16 @@ export function parseIntegrityBlock(raw: unknown): IntegrityBlock | null {
   if (typeof r.window !== "string" || !WINDOW_ORDER.includes(r.window)) return null;
   if (!nonNegInt(r.flagCount)) return null;
   if (!r.checks || typeof r.checks !== "object" || Array.isArray(r.checks)) return null;
-  const checks: Record<string, IntegrityCheckResult> = {};
+  const checks: Record<string, IntegrityCheckResult> = Object.create(null);
   for (const [name, v] of Object.entries(r.checks as Record<string, unknown>)) {
-    if (!NAME_RE.test(name) || !v || typeof v !== "object") return null;
+    if (!validName(name) || !v || typeof v !== "object") return null;
     const c = v as Record<string, unknown>;
     if (c.flags !== null && !nonNegInt(c.flags)) return null;
     if (c.score !== null && !(typeof c.score === "number" && Number.isFinite(c.score))) return null;
-    const codes: Record<string, number> = {};
+    const codes: Record<string, number> = Object.create(null);
     if (c.codes && typeof c.codes === "object" && !Array.isArray(c.codes)) {
       for (const [code, n] of Object.entries(c.codes as Record<string, unknown>)) {
-        if (NAME_RE.test(code) && nonNegInt(n)) codes[code] = n;
+        if (validName(code) && nonNegInt(n)) codes[code] = n;
       }
     }
     checks[name] = { flags: c.flags as number | null, score: c.score as number | null, codes };

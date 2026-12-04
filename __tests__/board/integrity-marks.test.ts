@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { enabled, queries, state } = vi.hoisted(() => ({
   enabled: vi.fn(async () => true),
   queries: [] as Array<{ ids?: string[]; limit?: number; table: string }>,
-  state: { rows: [] as unknown[], error: null as unknown, throwIt: false },
+  state: { rows: [] as unknown[], error: null as unknown, throwIt: false, byCall: null as null | ((ids: string[], n: number) => unknown[]) },
 }));
 
 vi.mock("@/lib/flags", () => ({ integrityMarkEnabled: enabled }));
@@ -20,7 +20,7 @@ vi.mock("@/lib/infra/supabase/server", () => ({
       q.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
         (state.throwIt
           ? Promise.reject(new Error("boom"))
-          : Promise.resolve({ data: state.rows, error: state.error })
+          : Promise.resolve({ data: state.byCall ? state.byCall(rec.ids ?? [], queries.length) : state.rows, error: state.error })
         ).then(res, rej);
       return q;
     },
@@ -32,13 +32,13 @@ import { getIntegrityMarkWindows, withIntegrityMarks, INTEGRITY_MARK_MAX_IDS } f
 const block = (window: string, sa: number | null) => ({
   tool: "tokenpull-integrity", version: "0.1.0", hash: "0123456789abcdef", window,
   checks: { source_agreement: { flags: sa, score: sa === null ? null : 1, codes: {} } },
-  flagCount: 0,
+  flagCount: sa ?? 0,
 });
 
 beforeEach(() => {
   enabled.mockReset(); enabled.mockResolvedValue(true);
   queries.length = 0;
-  state.rows = []; state.error = null; state.throwIt = false;
+  state.rows = []; state.error = null; state.throwIt = false; state.byCall = null;
 });
 
 describe("getIntegrityMarkWindows", () => {
@@ -55,7 +55,7 @@ describe("getIntegrityMarkWindows", () => {
     expect(queries).toHaveLength(1);
     expect(queries[0].table).toBe("snapshot_submissions");
     expect(queries[0].ids).toEqual(["a", "b"]);
-    expect(m.get("a")).toBe("30d");
+    expect(m.get("a")).toEqual({ window: "30d", flags: 0 });
   });
 
   it("caps ids at 100 and bounds the row limit", async () => {
@@ -85,7 +85,7 @@ describe("getIntegrityMarkWindows", () => {
       { operator_id: "c", integrity: block("90d", 2) },
     ];
     const m = await getIntegrityMarkWindows(["a", "b", "c"]);
-    expect([...m.entries()]).toEqual([["c", "90d"]]);
+    expect([...m.entries()]).toEqual([["c", { window: "90d", flags: 2 }]]);
   });
 
   it("the latest block decides: an older earning block does not rescue a newer non-earning one", async () => {
@@ -97,14 +97,45 @@ describe("getIntegrityMarkWindows", () => {
   });
 });
 
+describe("starvation", () => {
+  it("a heavy submitter filling the limit cannot starve others: one follow-up query, at most 2", async () => {
+    const ids = ["heavy", "b", "c"];
+    state.byCall = (want, n) =>
+      n === 1
+        ? Array.from({ length: 12 }, () => ({ operator_id: "heavy", integrity: block("7d", 0) }))
+        : want.map((id) => ({ operator_id: id, integrity: block("30d", 1) }));
+    const m = await getIntegrityMarkWindows(ids);
+    expect(queries).toHaveLength(2);
+    expect(queries[1].ids).toEqual(["b", "c"]);
+    expect(m.get("heavy")?.window).toBe("7d");
+    expect(m.get("b")).toEqual({ window: "30d", flags: 1 });
+    expect(m.get("c")).toEqual({ window: "30d", flags: 1 });
+  });
+
+  it("no follow-up when the first read was not truncated", async () => {
+    state.byCall = () => [{ operator_id: "a", integrity: block("7d", 0) }];
+    await getIntegrityMarkWindows(["a", "b"]);
+    expect(queries).toHaveLength(1);
+  });
+
+  it("a failing follow-up returns no marks", async () => {
+    let n = 0;
+    state.byCall = () => { n++; return n === 1 ? Array.from({ length: 8 }, () => ({ operator_id: "a", integrity: block("7d", 0) })) : []; };
+    const m = await getIntegrityMarkWindows(["a", "b"]);
+    expect(queries.length).toBeLessThanOrEqual(2);
+    expect(m.get("a")?.window).toBe("7d");
+  });
+});
+
 describe("withIntegrityMarks", () => {
   it("only sets integrityWindow, never reorders or drops entries", async () => {
     state.rows = [{ operator_id: "b", integrity: block("all", 0) }];
     const rows = [{ operator: { operator_id: "a" } }, { operator: { operator_id: "b" } }];
-    const entries = [{ id: "a" }, { id: "b" }] as Array<{ id: string; integrityWindow?: string | null }>;
+    const entries = [{ id: "a" }, { id: "b" }] as Array<{ id: string; integrityWindow?: string | null; integrityFlags?: number | null }>;
     const out = await withIntegrityMarks(rows, entries);
     expect(out.map((e) => e.id)).toEqual(["a", "b"]);
     expect(out[0].integrityWindow).toBeUndefined();
     expect(out[1].integrityWindow).toBe("all");
+    expect(out[1].integrityFlags).toBe(0);
   });
 });

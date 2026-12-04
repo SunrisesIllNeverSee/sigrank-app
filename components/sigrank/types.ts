@@ -106,6 +106,8 @@ export interface LeaderboardEntry {
    *  "integrity checked" mark should show. Nothing populates this until the
    *  mark ships; never affects order or visibility. */
   integrityWindow?: string | null;
+  /** Flag count of that block; the mark is green only at 0, neutral otherwise. */
+  integrityFlags?: number | null;
   signalClass: SignalClass;
   /** Υ Yield = leverage × velocity. Primary rank metric. null = non-compounding platform. */
   yield_?: number | null;
