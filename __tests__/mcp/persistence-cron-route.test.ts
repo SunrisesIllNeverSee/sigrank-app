@@ -155,6 +155,41 @@ describe("cron route", () => {
     expect(body.ok).toBe(true);
   });
 
+  it("reports a baseline-only drop as unverified, without opening a persistence incident", async () => {
+    const currentHour = Math.floor(NOW / H);
+    io.fetchPostHogCounts.mockResolvedValue(null);
+    supaFn((hr) => (hr < currentHour - 30 ? 80 : 6));
+
+    const body = await (await GET(req("Bearer s3cret"))).json();
+    expect(body.servers["contribution-exchange"]).toMatchObject({
+      action: "none", reason: "unverified_baseline_drop", stateSaved: null,
+    });
+    expect(io.saveState).not.toHaveBeenCalled();
+    expect(io.deliverAlert).toHaveBeenCalledTimes(1);
+    expect(io.deliverAlert.mock.calls[0][0]).toMatchObject({
+      kind: "degraded",
+      text: expect.stringContaining("Unverified baseline drop: contribution-exchange:"),
+    });
+    expect(io.deliverAlert.mock.calls[0][0]).not.toMatchObject({
+      text: expect.stringContaining("incident_state_unavailable"),
+    });
+  });
+
+  it("does not close an existing incident on stale windows while PostHog is unreadable", async () => {
+    vi.stubEnv("MCP_PERSIST_STALE_CLOSE_WINDOWS", "1");
+    try {
+      io.fetchPostHogCounts.mockResolvedValue(null);
+      supaFn(() => 0);
+      io.loadState.mockResolvedValue({ open: true, incidentKey: "sigrank:5", openedAtMs: NOW - 48 * H, lastAlertAtMs: NOW - 48 * H });
+      const body = await (await GET(req("Bearer s3cret"))).json();
+      expect(body.servers.sigrank).toMatchObject({ action: "none", reason: "recovery_unverified" });
+      expect(io.saveState).not.toHaveBeenCalled();
+      expect(io.deliverAlert.mock.calls.every(([msg]) => msg.kind === "degraded")).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reports payload-free operational health only for authenticated runs", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     try {

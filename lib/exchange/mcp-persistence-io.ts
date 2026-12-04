@@ -106,11 +106,26 @@ export function buildHogql(sinceMs: number, untilMs: number): string {
   );
 }
 
+type PostHogReadFailure =
+  | "invalid_config"
+  | "http_error"
+  | "timeout"
+  | "network_error"
+  | "invalid_response"
+  | "row_limit";
+
+// Only log our own reason codes, attempt number, elapsed time, and HTTP status.
+// Never log the URL, query, request/response body, credentials, or exception.
+function logPostHogReadFailure(reason: PostHogReadFailure, attempt: number, startedAt: number, status?: number) {
+  console.warn("[mcp-persistence-check] PostHog read failed", JSON.stringify({
+    reason, attempt, elapsedMs: Date.now() - startedAt, ...(status === undefined ? {} : { status }),
+  }));
+}
+
 /**
- * Reads hourly counts via the HogQL query API. Needs POSTHOG_PERSONAL_API_KEY
- * and POSTHOG_PROJECT_ID. Returns null when unconfigured, on any error, on a
- * malformed row, or when the result hit POSTHOG_ROW_LIMIT (possibly truncated).
- * An hour/server pair with no row in a complete, untruncated result is a true 0.
+ * Reads hourly counts via the HogQL query API; returns null if the result is
+ * unavailable or incomplete. Retry a transient failure once, with a shorter
+ * retry deadline to leave time for Supabase reconciliation and email.
  */
 export async function fetchPostHogCounts(
   sinceMs: number,
@@ -119,32 +134,58 @@ export async function fetchPostHogCounts(
 ): Promise<PostHogCounts | null> {
   const key = process.env.POSTHOG_PERSONAL_API_KEY;
   const project = process.env.POSTHOG_PROJECT_ID;
-  if (!key || !project || !/^\d+$/.test(project)) return null;
-  const host = (process.env.POSTHOG_API_HOST ?? "https://us.posthog.com").replace(/\/+$/, "");
-  const query = buildHogql(sinceMs, untilMs);
-  try {
-    const res = await fetchImpl(`${host}/api/projects/${project}/query/`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { results?: Array<[string, string, number, number]> };
-    if (!Array.isArray(body.results) || body.results.length >= POSTHOG_ROW_LIMIT) return null;
-    const calls = new Map<string, number>();
-    const failures = new Map<string, number>();
-    for (const row of body.results) {
-      if (!Array.isArray(row) || row.length < 4) return null;
-      const [event, serverId, hr, n] = row;
-      if (!Number.isFinite(Number(hr)) || !Number.isFinite(Number(n))) return null;
-      const k = `${serverId}:${Number(hr) * 3_600_000}`;
-      (event === "exchange_mcp_call" ? calls : failures).set(k, Number(n));
-    }
-    return { calls, failures };
-  } catch {
+  if (!key || !project || !/^\d+$/.test(project)) {
+    logPostHogReadFailure("invalid_config", 0, Date.now());
     return null;
   }
+  const host = (process.env.POSTHOG_API_HOST ?? "https://us.posthog.com").replace(/\/+$/, "");
+  const query = buildHogql(sinceMs, untilMs);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const startedAt = Date.now();
+    const signal = AbortSignal.timeout(attempt === 1 ? 20_000 : 8_000);
+    let status: number | undefined;
+    try {
+      const res = await fetchImpl(`${host}/api/projects/${project}/query/`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
+        signal,
+      });
+      status = res.status;
+      if (!res.ok) {
+        logPostHogReadFailure("http_error", attempt, startedAt, status);
+        void res.body?.cancel().catch(() => {});
+        if (attempt === 1 && (status === 408 || status === 429 || status >= 500)) continue;
+        return null;
+      }
+      const body = (await res.json()) as { results?: unknown[] } | null;
+      if (!Array.isArray(body?.results)) {
+        logPostHogReadFailure("invalid_response", attempt, startedAt, status);
+        return null;
+      }
+      if (body.results.length >= POSTHOG_ROW_LIMIT) {
+        logPostHogReadFailure("row_limit", attempt, startedAt, status);
+        return null;
+      }
+      const calls = new Map<string, number>();
+      const failures = new Map<string, number>();
+      for (const row of body.results) {
+        if (!Array.isArray(row) || row.length < 4 || !Number.isFinite(Number(row[2])) || !Number.isFinite(Number(row[3]))) {
+          logPostHogReadFailure("invalid_response", attempt, startedAt, status);
+          return null;
+        }
+        const [event, serverId, hr, n] = row;
+        const k = `${serverId}:${Number(hr) * 3_600_000}`;
+        (event === "exchange_mcp_call" ? calls : failures).set(k, Number(n));
+      }
+      return { calls, failures };
+    } catch (error) {
+      const reason = signal.aborted ? "timeout" : error instanceof SyntaxError ? "invalid_response" : "network_error";
+      logPostHogReadFailure(reason, attempt, startedAt, status);
+      if (reason === "invalid_response") return null;
+    }
+  }
+  return null;
 }
 
 /* --------------------------------- Supabase --------------------------------- */
