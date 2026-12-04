@@ -271,8 +271,8 @@ describe("EX-10 isolated end-to-end participation",()=>{
 
     // Analytics: one lifecycle event per step; only the Steward's passed verification counts as accepted.
     const lifecycle=h.captured.mock.calls.filter((c:unknown[])=>c[1]==="exchange_signal_lifecycle").map((c:unknown[])=>c[2] as Record<string,unknown>);
-    // signal_retrieved is the discovery stage (exchange_get_signal); it is never accepted and carries no actor.
-    expect(lifecycle.map(p=>p.stage)).toEqual(["signal_published","signal_retrieved","attempt_started","attempt_submitted","verification_recorded","proposal_linked"]);
+    // No signal_retrieved: this client's user agent marks it as a probe, and probe reads are not discovery.
+    expect(lifecycle.map(p=>p.stage)).toEqual(["signal_published","attempt_started","attempt_submitted","verification_recorded","proposal_linked"]);
     expect(lifecycle.filter(p=>p.accepted)).toEqual([expect.objectContaining({stage:"verification_recorded",outcome:"passed",traffic_class:"controlled",attempt_id,signal_id})]);
     expect(JSON.stringify(lifecycle)).not.toContain(key);
     expect(JSON.stringify(lifecycle)).not.toContain("synthetic result");

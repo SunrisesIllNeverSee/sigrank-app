@@ -196,6 +196,8 @@ export async function recordSignalRetrieved(input: {
   /** Live participation reason at read time (open, closed, expired, ...). */
   participation_reason?: string | null;
 }): Promise<void> {
+  // Same rule as listing: scanner and monitor reads are not discovery.
+  if (input.traffic_class === "probe") return;
   try {
     await captureServer("exchange-signals", "exchange_signal_lifecycle", {
       stage: "signal_retrieved",
