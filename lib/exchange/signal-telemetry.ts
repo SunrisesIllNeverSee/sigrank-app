@@ -119,6 +119,7 @@ export async function recordSignalLifecycle(
 //   call, carrying the page's ids and revisions; not sent for an empty page or
 //   for probe traffic (the MCP call log already records both).
 // - `signal_retrieved`: a caller asked for one Signal by id (deliberate read).
+//   Not sent for probe traffic either.
 // Web page views are not sent here: the site's existing `$pageview` on
 // /exchange/signals/{id} already records them, and a second event would double count.
 //

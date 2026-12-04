@@ -354,6 +354,15 @@ describe("EX-H04 discovery events", () => {
     expect(lifecycleEvents("signal_retrieved").map((e) => e.surface)).toEqual(["http", "mcp"]);
   });
 
+  it("still records a controlled key's retrieval even with a monitor user agent", async () => {
+    const id = await publish();
+    const { key, actorId } = await agent();
+    process.env.EXCHANGE_CONTROLLED_ACTOR_IDS = actorId;
+    ph.captureServer.mockClear();
+    await detailRoute(jreq("GET", `/api/exchange/signals/${id}`, undefined, { "user-agent": "uptime-monitor/1.0", "x-exchange-agent-key": key }), sid(id));
+    expect(lifecycleEvents("signal_retrieved")).toEqual([expect.objectContaining({ traffic_class: "controlled", surface: "http" })]);
+  });
+
   it("drops a probe retrieval at the recorder", async () => {
     await recordSignalRetrieved({ surface: "mcp", traffic_class: "probe", signal_id: "s" });
     expect(lifecycleEvents("signal_retrieved")).toEqual([]);
