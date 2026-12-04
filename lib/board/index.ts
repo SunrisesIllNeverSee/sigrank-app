@@ -36,6 +36,7 @@ export {
   getOperatorSubmissions,
   getOperatorHistory,
   getOperatorSnapshotRecords,
+  getOperatorIntegrity,
   getOperatorWatchCount,
   getMetricLeaders,
   getHallOfSignal,

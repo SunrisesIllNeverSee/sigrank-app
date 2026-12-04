@@ -53,6 +53,7 @@ import Link from "next/link";
 import { getLeaderboard, getLeaderboardResult, getLiveBoardInitialState } from "@/lib/board";
 import { scoreRadarField } from "@/lib/radar/points";
 import { toEntry } from "@/lib/board/to-entry";
+import { withIntegrityMarks } from "@/lib/board/integrity-marks";
 import { boardWindowBySlug, BOARD_WINDOWS } from "@/lib/board/windows";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { VercelMarketplaceBadge } from "@/components/vercel/VercelMarketplaceBadge";
@@ -232,7 +233,10 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
   // Legacy surface (?v=legacy): restored to the documented contract — first
   // 25 rows SSR'd, deeper pages lazy-fetched client-side (BoardTableClient
   // handlePageChange → /api/v1/leaderboard, 2,000-row cap).
-  const legacyEntries = liveRows.slice(0, LEGACY_SSR_ROWS).map(toEntry);
+  const legacyRows = liveRows.slice(0, LEGACY_SSR_ROWS);
+  // Flag-gated (integrity_mark, default off), one bounded read for this page's
+  // operators; show-only, fails closed to no marks.
+  const legacyEntries = await withIntegrityMarks(legacyRows, legacyRows.map(toEntry));
   // JsonLd: all_time keeps the top-100 slice (serialized size bound);
   // bounded windows serialize the whole (small) scope — unchanged.
   const jsonLdEntries = isAllTime
