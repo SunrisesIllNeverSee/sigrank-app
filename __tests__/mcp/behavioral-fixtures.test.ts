@@ -608,3 +608,42 @@ describe("pillar argument errors are self-correcting", () => {
     }
   });
 });
+
+// Validate actual dispatcher payloads with the same JSON Schema adapter used
+// by the SDK; this catches output contracts that turn a valid call into an error.
+describe("advertised result schemas", () => {
+  it("validates all sixteen tool payloads, with a populated field", async () => {
+    const { TOOLS } = await import("@/lib/mcp/tools");
+    const { getLeaderboard } = await import("@/lib/board");
+    vi.mocked(getLeaderboard).mockResolvedValue(Array.from({ length: 8 }, (_, i) => ({ ...mockRow, operator: { ...mockOperator, codename: `schema-${i}` }, global_rank: i + 1 })) as never);
+    const { fromJsonSchema } = await import("@modelcontextprotocol/server");
+    const pillars = { input: 1000, output: 200, cache_read: 10000, cache_write: 100 };
+    for (const tool of TOOLS) {
+      const args = tool.name === "rank_windows" ? { "30d": pillars }
+        : tool.name === "operator_gap" ? Object.fromEntries(Object.entries(pillars).flatMap(([key, value]) => [[`a_${key}`, value], [`b_${key}`, value * 2]]))
+        : { ...pillars, window: "schema-contract", codename: "signal-test1", changes: { output: "+100" }, target_percentile: 90 };
+      const raw = await callTool(tool.name, args, undefined!);
+      expect(raw.isError, tool.name).not.toBe(true);
+      const data = JSON.parse(raw.content[0].text!);
+      const schema = fromJsonSchema(tool.outputSchema as Record<string, unknown>);
+      const validation = await schema["~standard"].validate(data);
+      expect(validation.issues, `${tool.name}: ${JSON.stringify(data)}`).toBeUndefined();
+      expect((await schema["~standard"].validate("not an object")).issues, tool.name).toBeDefined();
+      if (["benchmark_me", "field_anomaly", "compare_to_field"].includes(tool.name)) {
+        expect((await schema["~standard"].validate({ code: "insufficient_field", message: "Only two compounding operators." })).issues, tool.name).toBeUndefined();
+      }
+    }
+  });
+});
+
+it("describes every advertised input property, including nested pillars", async () => {
+  const { TOOLS } = await import("@/lib/mcp/tools");
+  const check = (schema: Record<string, unknown>, path: string) => {
+    for (const [key, value] of Object.entries((schema.properties ?? {}) as Record<string, Record<string, unknown>>)) {
+      expect(value.description, `${path}.${key}`).toEqual(expect.any(String));
+      expect((value.description as string).length, `${path}.${key}`).toBeGreaterThan(10);
+      check(value, `${path}.${key}`);
+    }
+  };
+  for (const tool of TOOLS) check(tool.inputSchema as Record<string, unknown>, tool.name);
+});

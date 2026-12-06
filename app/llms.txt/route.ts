@@ -97,9 +97,12 @@ The portable v0.1 draft core contains four telemetry primitives (input, output, 
 - [Contact the SignalAF team](${SITE_ORIGIN}/contact): public email ${PUBLIC_CONTACT_EMAIL} and contact form for questions, feedback, partnerships, or bug reports.
 
 ## Developer and agent resources
+- [Public source and contribution guide](https://github.com/SunrisesIllNeverSee/sigrank-app): Maintained source code, setup, and public coding-agent instructions.
 - [Developer Portal](${SITE_ORIGIN}/developers): API quickstart, errors, rate limits, versioning, authentication, MCP, CLI
 - [SigRank for Vercel](${SITE_ORIGIN}/vercel): one-click Vercel MCP deployment, Agent Tools integration surface, and free public deployment diagnostic
 - [Pricing](${SITE_ORIGIN}/pricing): Free during the build stage — early operators are grandfathered into tiered perks by signup number
+- [Agentic Resource Discovery](${SITE_ORIGIN}/.well-known/ard.json): public REST and MCP resource catalog
+- [MCP and CLI resource index](https://signalaf.com/mcp/llms.txt)
 - [OpenAPI](${SITE_ORIGIN}/openapi.json): machine-readable REST API contract
 - [Authentication](${SITE_ORIGIN}/auth.md): public reads, OAuth/session writes, API-key conventions
 - [MCP Manifest](${SITE_ORIGIN}/.well-known/mcp.json): Streamable HTTP + stdio discovery

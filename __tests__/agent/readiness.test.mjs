@@ -36,13 +36,19 @@ test("homepage markdown negotiation exposes the required media type, Vary, q par
 
 test("web 404 includes deterministic agent recovery links and markdown negotiation", async () => {
   const page = await source("app/not-found.tsx");
+  const markdown = await source("app/404.md/route.ts");
+  const recovery = await source("lib/seo/not-found-recovery.ts");
   const middleware = await source("proxy.ts");
-  assert.match(page, /sitemap\.xml/);
-  assert.match(page, /llms\.txt/);
-  assert.match(page, /openapi\.json/);
-  assert.match(page, /developers/);
-  // Middleware must NOT blanket-404 markdown requests: it can't tell whether a
-  // path exists, so that broke every real page for markdown-preferring agents.
+  const config = await source("next.config.ts");
+  assert.match(page, /NOT_FOUND_RECOVERY/);
+  assert.match(markdown, /NOT_FOUND_RECOVERY/);
+  assert.match(markdown, /status: 404/);
+  assert.match(recovery, /sitemap\.xml/);
+  assert.match(recovery, /llms\.txt/);
+  assert.match(recovery, /openapi\.json/);
+  assert.match(recovery, /developers/);
+  // Only Next's post-resolution fallback can distinguish missing paths.
+  assert.match(config, /fallback: \[\{[\s\S]*destination: "\/404\.md"/);
   assert.doesNotMatch(middleware, /negotiatedNotFound/);
 });
 
@@ -102,12 +108,12 @@ test("developer resources are discoverable from llms and homepage", async () => 
 });
 
 test("developer portal documents auth, rate limits, errors and version lifecycle", async () => {
-  const page = await source("app/developers/page.tsx");
+  const page = await source("lib/seo/developer-guide.ts");
   assert.match(page, /SignalAF Developer Portal/);
-  assert.match(page, /id="authentication"/);
-  assert.match(page, /id="errors"/);
-  assert.match(page, /id="rate-limits"/);
-  assert.match(page, /id="versioning"/);
+  assert.match(page, /id: "authentication"/);
+  assert.match(page, /id: "errors"/);
+  assert.match(page, /id: "rate-limits"/);
+  assert.match(page, /id: "versioning"/);
   assert.match(page, /Deprecation/);
   assert.match(page, /Sunset/);
 });

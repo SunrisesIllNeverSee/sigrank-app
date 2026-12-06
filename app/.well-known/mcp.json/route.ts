@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { SIGRANK_DISCOVERY_TITLE, SIGRANK_DISCOVERY_DESCRIPTION } from "@/lib/mcp/discovery-cards";
 import { TOOLS } from "@/lib/mcp/tools";
 import { MCP_ADVERTISED_PROTOCOL_VERSIONS, MCP_LATEST_PROTOCOL_VERSION } from "@/lib/mcp/contract";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
@@ -23,11 +24,12 @@ export async function GET() {
     supportedProtocolVersions: [...MCP_ADVERTISED_PROTOCOL_VERSIONS],
     serverInfo: {
       name: "sigrank",
-      title: "Upsilon — SignalAF Measurement Engine",
+      title: SIGRANK_DISCOVERY_TITLE,
       version: "1.0.0",
     },
     description:
-      `Upsilon is SignalAF's commercial measurement engine and the reference implementation for ${SIGRANK_STANDARD_VERSION}. It exposes privacy-preserving operator records and calculations; SigRank is the public leaderboard and proof surface. Use the metrics for operator-layer measurement, not as cognition, model-quality, work-quality, productivity, or business-value claims.`,
+      `${SIGRANK_DISCOVERY_DESCRIPTION} Upsilon is SignalAF's commercial measurement engine and the reference implementation for ${SIGRANK_STANDARD_VERSION}. It exposes privacy-preserving operator records and calculations; SigRank is the public leaderboard and proof surface. Use the metrics for operator-layer measurement, not as cognition, model-quality, work-quality, productivity, or business-value claims.`,
+    serverCard: `${SITE_ORIGIN}/api/mcp/server-card`,
     transports: [
       {
         type: "streamable-http",

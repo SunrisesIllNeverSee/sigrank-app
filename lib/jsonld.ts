@@ -207,24 +207,7 @@ export function organization() {
       width: 200,
       height: 200,
     },
-    sameAs: [
-      "https://orcid.org/0009-0002-9904-5390",
-      "https://github.com/SunrisesIllNeverSee",
-      "https://github.com/SunrisesIllNeverSee/sigrank-app",
-      "https://github.com/SunrisesIllNeverSee/sigrank-mcp",
-      "https://www.npmjs.com/package/sigrank",
-      "https://pypi.org/project/sigrank/",
-      "https://x.com/signalaf",
-      "https://medium.com/@burnmydays",
-      "https://doi.org/10.5281/zenodo.20029607",
-      "https://doi.org/10.5281/zenodo.19105225",
-      "https://doi.org/10.5281/zenodo.19109397",
-      "https://doi.org/10.5281/zenodo.20031715",
-      "https://doi.org/10.5281/zenodo.21875675",
-      "https://doi.org/10.5281/zenodo.21900519",
-      "https://signomy.xyz",
-      "https://mos2es.com",
-    ],
+    sameAs: ["https://x.com/signalaf"],
   };
 }
 

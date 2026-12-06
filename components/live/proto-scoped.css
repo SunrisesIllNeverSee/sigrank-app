@@ -132,6 +132,7 @@
 /* ---------- workspace grid: X-style left column | header + stage + dock ---------- */
 .lbw-root .app{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0}
 .lbw-root .maincol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.lbw-root .mid>#lbw-left-panel{order:-1}
 .lbw-root .mid{flex:1;display:grid;grid-template-columns:var(--lside-w,248px) minmax(0,1fr) var(--rail-w,332px);min-height:0}
 /* Owner directive (2026-10-06): both side panels are PINNED — neither
    reflows below/above the board at any width. Narrow viewports let

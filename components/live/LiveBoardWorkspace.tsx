@@ -1,5 +1,7 @@
 "use client";
 
+import { csvCell } from "@/lib/export/csv";
+
 import { UnifiedShare } from "@/components/share/UnifiedShare";
 import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { WorkspaceAccountOptions } from "./WorkspaceAccountOptions";
@@ -1322,10 +1324,6 @@ export function LiveBoardWorkspace({
      dumps the currently loaded + sorted + filtered field, not just the page. */
   const exportCsv = useCallback(() => {
     if (!ordered.length) return;
-    const cell = (v: string | number | null | undefined): string => {
-      const s = v === null || v === undefined ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
     const head = [
       "rank",
       "name",
@@ -1367,7 +1365,7 @@ export function LiveBoardWorkspace({
         o.last,
         o.verif,
       ]
-        .map(cell)
+        .map(csvCell)
         .join(","),
     );
     const blob = new Blob([head.join(",") + "\n" + lines.join("\n") + "\n"], {
@@ -1861,35 +1859,6 @@ export function LiveBoardWorkspace({
             {!railOn && (
               <PanelReopenTab side="r" label="OPERATOR" controls="lbw-right-panel" onOpen={() => { focusAfter(".edge-r"); setRailOn(true); }} />
             )}
-            {/* left sidebar (owner 2026-10-06): banner + operator profile —
-                VS Code side-panel anatomy, toggled by the title-bar glyph. */}
-            <aside id="lbw-left-panel" className="lside">
-              {/* ear-flap (owner): ghost tab mid-edge — click collapses the
-                  sidebar, drag resizes it (VS Code sash pattern). */}
-              <button
-                type="button"
-                className="edge edge-l"
-                title="collapse sidebar · drag to resize"
-                aria-label="collapse left sidebar; drag to resize"
-                aria-expanded="true"
-                aria-controls="lbw-left-panel"
-                data-label="HIDE"
-                onPointerDown={onDrag("l")}
-                onClick={(e) => { if (e.detail === 0) collapse("l"); }}
-              >
-                ◂
-              </button>
-              {/* single fixed header line — one centered label per column
-                  (owner 2026-10-06): SIGNALAF over the left column; its own
-                  sidebar sub-header is BURNERS, BUILDERS & 10XERS. */}
-              <div className="colhead">SIGNALAF</div>
-              <div className="railhead"><span className="rh-t">BURNERS, BUILDERS &amp; 10XERS</span></div>
-              <div className="rail">
-                {/* owner 2026-10-21: on phones MobileChrome's drawer owns the modules; never mount a second copy */}
-                {isPhone ? null : leftModules}
-              </div>
-            </aside>
-
             <div className="stagecol">
               {/* page title — stage top, centered over the board column
                   (the top chrome bar is gone; the title is the page h1). */}
@@ -2109,7 +2078,8 @@ export function LiveBoardWorkspace({
                   matchCount={ordered.length}
                 />
               )}
-              <main
+              <section
+                aria-label="Leaderboard workspace"
                 className={(profile && !docked) || isPhone ? "stage" : "stage stage-board"}
                 ref={stageRef}
                 data-board-stage
@@ -2305,8 +2275,37 @@ export function LiveBoardWorkspace({
                   )}
                   {stageFooter}
                 </div>
-              </main>
+              </section>
             </div>
+
+            {/* left sidebar (owner 2026-10-06): banner + operator profile —
+                VS Code side-panel anatomy, toggled by the title-bar glyph. */}
+            <aside id="lbw-left-panel" className="lside">
+              {/* ear-flap (owner): ghost tab mid-edge — click collapses the
+                  sidebar, drag resizes it (VS Code sash pattern). */}
+              <button
+                type="button"
+                className="edge edge-l"
+                title="collapse sidebar · drag to resize"
+                aria-label="collapse left sidebar; drag to resize"
+                aria-expanded="true"
+                aria-controls="lbw-left-panel"
+                data-label="HIDE"
+                onPointerDown={onDrag("l")}
+                onClick={(e) => { if (e.detail === 0) collapse("l"); }}
+              >
+                ◂
+              </button>
+              {/* single fixed header line — one centered label per column
+                  (owner 2026-10-06): SIGNALAF over the left column; its own
+                  sidebar sub-header is BURNERS, BUILDERS & 10XERS. */}
+              <div className="colhead">SIGNALAF</div>
+              <div className="railhead"><span className="rh-t">BURNERS, BUILDERS &amp; 10XERS</span></div>
+              <div className="rail">
+                {/* owner 2026-10-21: on phones MobileChrome's drawer owns the modules; never mount a second copy */}
+                {isPhone ? null : leftModules}
+              </div>
+            </aside>
 
             {/* owner 2026-10-08 — aux quickview rail: pops in between the
                 stage and the inspector when a row's peek glyph (or
