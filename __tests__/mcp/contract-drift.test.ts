@@ -294,8 +294,14 @@ describe("Ora discovery surfaces", () => {
     const ard = await import("@/app/.well-known/ard.json/route");
     const sig = await import("@/app/api/mcp/server-card/route");
     const exchange = await import("@/app/api/exchange/mcp/server-card/route");
+    const wellKnown = await import("@/app/.well-known/mcp/server-card.json/route");
     const entries = (await json(ard.GET())).entries;
     expect(entries).toHaveLength(3);
+    const productCard = await json(sig.GET());
+    expect(await json(wellKnown.GET())).toEqual(productCard);
+    expect(productCard.icons).toEqual([
+      { src: `${SITE_ORIGIN}/logo.png`, mimeType: "image/png", sizes: ["200x200"] },
+    ]);
     expect(entries.map((e: { url: string }) => e.url)).toEqual([
       `${SITE_ORIGIN}/openapi.json`, `${SITE_ORIGIN}/api/mcp/server-card`,
       `${SITE_ORIGIN}/api/exchange/mcp/server-card`,
