@@ -60,7 +60,7 @@ export function operatorSitemapEntries(
 
 /** Static routes (manually maintained — add new static pages here). */
 // Thin pages kept live and indexable-by-meta but deliberately NOT submitted
-// (SEO crawl-focus, 2026-11-30): /contact, /live, /tools, /upsilon,
+// (SEO crawl-focus, 2026-11-30): /live, /tools, /upsilon,
 // /exchange/signals, /articles. Do not re-add without content depth.
 export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/", priority: 1.0, changeFrequency: "daily" },
@@ -155,6 +155,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/developers", priority: 0.8, changeFrequency: "weekly" },
   { path: "/vercel", priority: 0.8, changeFrequency: "weekly" },
   { path: "/support", priority: 0.5, changeFrequency: "monthly" },
+  { path: "/contact", priority: 0.5, changeFrequency: "monthly" },
   { path: "/eula", priority: 0.4, changeFrequency: "monthly" },
   { path: "/docs/integrations/vercel", priority: 0.8, changeFrequency: "weekly" },
   { path: "/pricing", priority: 0.7, changeFrequency: "monthly" },

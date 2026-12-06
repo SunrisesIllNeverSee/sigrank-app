@@ -629,8 +629,9 @@ test("profile link rel follows the same eligibility as the profile robots", () =
 
 test("sitemap excludes the thin pages (still live, just not submitted)", () => {
   const emitted = new Set(emittedStaticPlusBoardUrls().map((u) => new URL(u).pathname));
-  for (const p of ["/contact", "/live", "/tools", "/upsilon", "/exchange/signals", "/articles"]) {
+  for (const p of ["/live", "/tools", "/upsilon", "/exchange/signals", "/articles"]) {
     assert.equal(emitted.has(p), false, `${p} must not be in the sitemap`);
   }
   assert.ok(emitted.has("/metrics") && emitted.has("/token-telemetry"));
+  assert.ok(emittedStaticPlusBoardUrls().includes(`${ORIGIN}/contact`));
 });
