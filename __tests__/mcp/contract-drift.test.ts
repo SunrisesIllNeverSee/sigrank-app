@@ -288,3 +288,35 @@ describe("prose surfaces", () => {
     }
   });
 });
+
+describe("Ora discovery surfaces", () => {
+  it("ARD and server cards refer to the actual public resources and shared protocol versions", async () => {
+    const ard = await import("@/app/.well-known/ard.json/route");
+    const sig = await import("@/app/api/mcp/server-card/route");
+    const exchange = await import("@/app/api/exchange/mcp/server-card/route");
+    const entries = (await json(ard.GET())).entries;
+    expect(entries).toHaveLength(3);
+    expect(entries.map((e: { url: string }) => e.url)).toEqual([
+      `${SITE_ORIGIN}/openapi.json`, `${SITE_ORIGIN}/api/mcp/server-card`,
+      `${SITE_ORIGIN}/api/exchange/mcp/server-card`,
+    ]);
+    for (const [route, path] of [[sig, "/api/mcp"], [exchange, "/api/exchange/mcp"]] as const) {
+      const card = await json(route.GET());
+      expect(card.remotes[0].url).toBe(SITE_ORIGIN + path);
+      expect(card.remotes[0].supportedProtocolVersions).toEqual([...MCP_ADVERTISED_PROTOCOL_VERSIONS]);
+      expect(card.description.length).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("API catalog preserves legacy keys and negotiates a pure Linkset", async () => {
+    const legacy = await json(await apiCatalog.GET());
+    expect(legacy.mcp).toBeDefined();
+    expect(legacy.endpoints).toBeDefined();
+    const response = await apiCatalog.GET(new Request(SITE_ORIGIN + "/.well-known/api-catalog", { headers: { Accept: "application/linkset+json" } }));
+    expect(response.headers.get("content-type")).toContain("application/linkset+json");
+    expect(response.headers.get("vary")).toBe("Accept");
+    const negotiated = await json(response);
+    expect(Object.keys(negotiated)).toEqual(["linkset"]);
+    expect(negotiated.linkset).toEqual(legacy.linkset);
+  });
+});

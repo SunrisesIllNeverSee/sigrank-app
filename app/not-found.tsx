@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NOT_FOUND_RECOVERY } from "@/lib/seo/not-found-recovery";
 
 export default function NotFound() {
   return (
@@ -14,14 +15,7 @@ export default function NotFound() {
 
       <div className="mt-8 rounded-lg border border-bg-border bg-bg-surface p-5">
         <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-text-secondary">
-{`# SignalAF 404 recovery
-
-- Sitemap: https://signalaf.com/sitemap.xml
-- Agent index: https://signalaf.com/llms.txt
-- Developer portal: https://signalaf.com/developers
-- OpenAPI: https://signalaf.com/openapi.json
-- Documentation: https://signalaf.com/wiki
-- MCP: https://signalaf.com/.well-known/mcp.json`}
+          {NOT_FOUND_RECOVERY}
         </pre>
       </div>
 

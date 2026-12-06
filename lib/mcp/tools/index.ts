@@ -1,3 +1,4 @@
+import { ANALYTICAL_OUTPUT_SCHEMAS } from "./output-schemas";
 /**
  * lib/mcp/tools/index.ts — SigRank MCP tool definitions and dispatcher.
  *
@@ -209,6 +210,7 @@ export const TOOLS = [
   },
   {
     name: "simulate_change",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.simulate_change,
     title: "Simulate Change — What-If Cascade Predictor",
     description:
       "Prescriptive 'what if' tool — takes your current 4 token pillars and proposed changes, runs the cascade on both, returns the exact Υ Yield delta, class change, and per-metric diffs. Test proposed pillar changes and see the payoff before changing your workflow. Changes can be absolute numbers (replace) or strings starting with +/- for relative deltas.",
@@ -237,6 +239,7 @@ export const TOOLS = [
   },
   {
     name: "diagnose_cascade",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.diagnose_cascade,
     title: "Diagnose Cascade — Efficiency Leak Finder",
     description:
       "Analyzes your token cascade and diagnoses where you're leaking efficiency. Takes 4 token pillars and produces a ranked list of efficiency leaks with severity (critical/warning/info), findings, recommendations, and estimated Υ impact. Checks: cache leverage, velocity, SNR, cache creation ratio, input bloat, and 10xDEV compounding. Use this before simulate_change to understand what's wrong.",
@@ -255,6 +258,7 @@ export const TOOLS = [
   },
   {
     name: "suggest_improvements",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.suggest_improvements,
     title: "Suggest Improvements — Ranked Yield Optimizer",
     description:
       "Generates ranked, simulated improvement suggestions for your token cascade. Takes 4 token pillars, tests multiple strategies (increase cache reads, reduce input, increase output, optimize cache creation), simulates each, and returns them ranked by Υ yield impact. Each suggestion includes the action, pillar to change, projected Υ, yield delta, projected class, and rationale. Returns the single highest-impact change as best_single_change.",
@@ -273,6 +277,7 @@ export const TOOLS = [
   },
   {
     name: "self_improve",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.self_improve,
     title: "Self-Improve — One-Click Cascade Optimizer",
     description:
       "Runs the full self-improvement cycle in one call: (1) computes your current cascade from 4 token pillars, (2) diagnoses efficiency leaks, (3) generates ranked improvement suggestions, (4) simulates the top suggestion, and (5) returns the complete cycle: diagnosis + suggestions + simulated impact of the best change. The 'one-click optimize' tool — call it at the end of a session to see what to improve next time.",
@@ -291,6 +296,7 @@ export const TOOLS = [
   },
   {
     name: "rank_windows",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.rank_windows,
     title: "Rank Windows — Multi-Window Cascade",
     description:
       "Score up to 4 time windows (7d, 30d, 90d, all-time) in one call. Each window is scored independently with the full cascade (Υ, SNR, Leverage, Velocity, 10xDEV, class). Omit windows you don't have — partial input is allowed (1-4 windows). Does NOT submit to the board.",
@@ -303,10 +309,10 @@ export const TOOLS = [
           type: "object",
           additionalProperties: false,
           properties: {
-            input: { type: "number", minimum: 0 },
-            output: { type: "number", minimum: 0 },
-            cache_read: { type: "number", minimum: 0 },
-            cache_write: { type: "number", minimum: 0 },
+            input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+            output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+            cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+            cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
           },
           description: "7-day window token pillars (optional)",
         },
@@ -314,10 +320,10 @@ export const TOOLS = [
           type: "object",
           additionalProperties: false,
           properties: {
-            input: { type: "number", minimum: 0 },
-            output: { type: "number", minimum: 0 },
-            cache_read: { type: "number", minimum: 0 },
-            cache_write: { type: "number", minimum: 0 },
+            input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+            output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+            cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+            cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
           },
           description: "30-day window token pillars (optional)",
         },
@@ -325,10 +331,10 @@ export const TOOLS = [
           type: "object",
           additionalProperties: false,
           properties: {
-            input: { type: "number", minimum: 0 },
-            output: { type: "number", minimum: 0 },
-            cache_read: { type: "number", minimum: 0 },
-            cache_write: { type: "number", minimum: 0 },
+            input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+            output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+            cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+            cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
           },
           description: "90-day window token pillars (optional)",
         },
@@ -336,10 +342,10 @@ export const TOOLS = [
           type: "object",
           additionalProperties: false,
           properties: {
-            input: { type: "number", minimum: 0 },
-            output: { type: "number", minimum: 0 },
-            cache_read: { type: "number", minimum: 0 },
-            cache_write: { type: "number", minimum: 0 },
+            input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+            output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+            cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+            cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
           },
           description: "All-time window token pillars (optional)",
         },
@@ -348,6 +354,7 @@ export const TOOLS = [
   },
   {
     name: "benchmark_me",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.benchmark_me,
     title: "Benchmark Me — Field Position Analyzer",
     description:
       "Answers 'How good am I?' — benchmarks your token cascade against the live field. Takes 4 token pillars (or a codename), computes your cascade, then compares against the live leaderboard: percentile, rank, distance from median, distance from top 10%, strongest metric, weakest metric, and a one-line interpretation. This is the human-question tool — use it when someone asks 'am I a power user?' or 'how do I compare?'. Send a codename, or all four numeric pillars at the top level, e.g. " + PILLAR_EXAMPLE + ".",
@@ -367,6 +374,7 @@ export const TOOLS = [
   },
   {
     name: "rank_if",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.rank_if,
     title: "Rank If — Counterfactual Rank Simulator",
     description:
       "Answers 'What would it take to reach a target rank?' — takes your current 4 token pillars and a target percentile (e.g. 90 for top 10%), then simulates the smallest metric changes needed to reach that position. Returns: current rank/percentile, simulated rank/percentile, the specific pillar changes required, and the yield delta. This turns SigRank from a scoreboard into a simulator. Use it when someone asks 'what would move my rank?' or 'how do I get to top 10%?'.",
@@ -387,6 +395,7 @@ export const TOOLS = [
   },
   {
     name: "operator_gap",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.operator_gap,
     title: "Operator Gap — What Separates Two Operators",
     description:
       "Answers 'What specifically separates operator A from operator B?' — not just 'A has more Yield', but the primary cause, secondary cause, and offsetting weakness. Takes two codenames or two sets of pillars, computes both cascades, and decomposes the yield gap into leverage, velocity, SNR, and scale contributions. Returns the most explanatory factor.",
@@ -397,19 +406,20 @@ export const TOOLS = [
       properties: {
         a_codename: { type: "string", description: "Codename for operator A (alternative to a_* pillars)" },
         b_codename: { type: "string", description: "Codename for operator B (alternative to b_* pillars)" },
-        a_input: { type: "number", minimum: 0 },
-        a_output: { type: "number", minimum: 0 },
-        a_cache_read: { type: "number", minimum: 0 },
-        a_cache_write: { type: "number", minimum: 0 },
-        b_input: { type: "number", minimum: 0 },
-        b_output: { type: "number", minimum: 0 },
-        b_cache_read: { type: "number", minimum: 0 },
-        b_cache_write: { type: "number", minimum: 0 },
+        a_input: { type: "number", minimum: 0, description: "Input tokens for operator A; supply all four pillars when its codename is omitted." },
+        a_output: { type: "number", minimum: 0, description: "Output tokens for operator A; supply all four pillars when its codename is omitted." },
+        a_cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for operator A; supply all four pillars when its codename is omitted." },
+        a_cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for operator A; supply all four pillars when its codename is omitted." },
+        b_input: { type: "number", minimum: 0, description: "Input tokens for operator B; supply all four pillars when its codename is omitted." },
+        b_output: { type: "number", minimum: 0, description: "Output tokens for operator B; supply all four pillars when its codename is omitted." },
+        b_cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for operator B; supply all four pillars when its codename is omitted." },
+        b_cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for operator B; supply all four pillars when its codename is omitted." },
       },
     },
   },
   {
     name: "field_anomaly",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.field_anomaly,
     title: "Field Anomaly — Unusual Patterns in the Leaderboard",
     description:
       "Finds unusual operators, metric relationships, and outliers in the live leaderboard — without user prompting. Returns: highest velocity among below-median leverage operators, only top-50 operator with near-zero cache write, largest 30-day yield improvement, rarest signature, and extreme divergence. Powers automated micro-marketing and field insights.",
@@ -418,12 +428,13 @@ export const TOOLS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d" },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Public field comparison time window (default 30d)." },
       },
     },
   },
   {
     name: "who_operates_like_me",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.who_operates_like_me,
     title: "Who Operates Like Me — Nearest Neighbor Finder",
     description:
       "Finds operators whose operating signature most resembles yours. Takes 4 pillars or a codename, computes your signature, then searches the live leaderboard for the nearest neighbors by signature distance. Returns: nearest operators, similarity %, where they outperform you, where you outperform them, and what separates you from the better operator. Makes the leaderboard feel like a network, not a list.",
@@ -432,18 +443,19 @@ export const TOOLS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        input: { type: "number", minimum: 0 },
-        output: { type: "number", minimum: 0 },
-        cache_read: { type: "number", minimum: 0 },
-        cache_write: { type: "number", minimum: 0 },
+        input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+        output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+        cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+        cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
         codename: { type: "string", description: "Operator codename (alternative to pillars)" },
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d" },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Public field comparison time window (default 30d)." },
         limit: { type: "number", minimum: 1, maximum: 20, default: 5, description: "Number of nearest neighbors to return (default 5)" },
       },
     },
   },
   {
     name: "compare_to_field",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.compare_to_field,
     title: "Compare to Field — You vs Field vs Top 10% vs Top 1%",
     description:
       "Creates a 'YOU vs FIELD vs TOP 10% vs TOP 1%' comparison table for your cascade metrics. Takes 4 pillars or a codename, fetches the live leaderboard, and returns your metrics alongside field median, top quartile, top decile, and top percentile for yield, leverage, velocity, and SNR. Simple, useful, and immediately understandable.",
@@ -452,17 +464,18 @@ export const TOOLS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        input: { type: "number", minimum: 0 },
-        output: { type: "number", minimum: 0 },
-        cache_read: { type: "number", minimum: 0 },
-        cache_write: { type: "number", minimum: 0 },
+        input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+        output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+        cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+        cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
         codename: { type: "string", description: "Operator codename (alternative to pillars)" },
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d" },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Public field comparison time window (default 30d)." },
       },
     },
   },
   {
     name: "operator_signature",
+    outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.operator_signature,
     title: "Operator Signature — Portable Identity Object",
     description:
       "Computes a normalized operating signature from 4 token pillars or a codename. Returns a signature code, a legacy six-label signature_label, dominant trait, and closest comparable operators from the live board. The deprecated archetype field is retained as a compatibility alias; these labels are not the 10-type Build Archetypes reference extension.",
@@ -471,12 +484,12 @@ export const TOOLS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        input: { type: "number", minimum: 0 },
-        output: { type: "number", minimum: 0 },
-        cache_read: { type: "number", minimum: 0 },
-        cache_write: { type: "number", minimum: 0 },
+        input: { type: "number", minimum: 0, description: "Input tokens for the specified operator or window." },
+        output: { type: "number", minimum: 0, description: "Output tokens for the specified operator or window." },
+        cache_read: { type: "number", minimum: 0, description: "Cache-read tokens for the specified operator or window." },
+        cache_write: { type: "number", minimum: 0, description: "Cache-write tokens for the specified operator or window." },
         codename: { type: "string", description: "Operator codename (alternative to pillars)" },
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d" },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Public field comparison time window (default 30d)." },
       },
     },
   },

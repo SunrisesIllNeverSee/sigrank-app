@@ -26,21 +26,26 @@ const nextConfig: NextConfig = {
   // Analytics reverse proxy: the browser POSTs to signalaf.com/ingest (same origin)
   // and Next forwards to PostHog cloud — survives ad-blockers, no third-party domain.
   async rewrites() {
-    return [
-      {
-        source: "/ingest/static/:path*",
-        destination: `${POSTHOG_ASSETS}/static/:path*`,
-      },
-      { source: "/ingest/:path*", destination: `${POSTHOG_HOST}/:path*` },
-      // Live sigrank-otel dashboard, proxied from the owner's machine through a Cloudflare tunnel.
-      // Only when OTEL_LIVE_ORIGIN is set — an unset origin builds "undefined/" and Next refuses to start.
-      ...(process.env.OTEL_LIVE_ORIGIN
-        ? [
-            { source: "/otel", destination: `${process.env.OTEL_LIVE_ORIGIN}/` },
-            { source: "/otel/:path*", destination: `${process.env.OTEL_LIVE_ORIGIN}/:path*` },
-          ]
-        : []),
-    ];
+    return {
+      afterFiles: [
+        { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+        { source: "/ingest/:path*", destination: `${POSTHOG_HOST}/:path*` },
+        // Only include the dashboard proxy when its upstream is configured.
+        ...(process.env.OTEL_LIVE_ORIGIN
+          ? [
+              { source: "/otel", destination: `${process.env.OTEL_LIVE_ORIGIN}/` },
+              { source: "/otel/:path*", destination: `${process.env.OTEL_LIVE_ORIGIN}/:path*` },
+            ]
+          : []),
+      ],
+      // Only a dedicated Markdown client gets the alternate recovery page.
+      // Static assets and dynamic pages have already been matched at this stage.
+      fallback: [{
+        source: "/:path((?!api(?:/|$)|auth(?:/|$)|internal(?:/|$)|_next(?:/|$)|\\.well-known(?:/|$)).+)",
+        has: [{ type: "header" as const, key: "accept", value: "text/markdown" }],
+        destination: "/404.md",
+      }],
+    };
   },
   async headers() {
     return [

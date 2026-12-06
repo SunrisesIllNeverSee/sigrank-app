@@ -266,8 +266,8 @@ test("server.ts server name is 'sigrank'", () => {
   assert.match(serverSource, /name:\s*["']sigrank["']/);
 });
 
-test("server.ts presents Upsilon while preserving the sigrank protocol name", () => {
-  assert.match(serverSource, /title:\s*["']Upsilon/);
+test("server.ts presents SigRank while preserving the sigrank protocol name and engine description", () => {
+  assert.match(serverSource, /title:\s*SIGRANK_DISCOVERY_TITLE/);
   assert.match(serverSource, /name:\s*["']sigrank["']/);
   assert.match(serverSource, /SigRank is its public leaderboard and proof surface/);
 });

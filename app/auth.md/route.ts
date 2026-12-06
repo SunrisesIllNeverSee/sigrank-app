@@ -1,158 +1,95 @@
-/**
- * app/auth.md/route.ts — Auth.md agent registration discovery.
- *
- * Serves /auth.md as Markdown per the Auth.md standard. Documents the agent
- * audience, registration methods, and credential use for signalaf.com.
- *
- * Public read API needs no auth. User-authenticated write endpoints (snapshot
- * submission, profile editing) use Supabase OAuth (GitHub, X/Twitter, magic link).
- *
- * OAuth Protected Resource Metadata: /.well-known/oauth-protected-resource
- * OAuth Authorization Server (Supabase): /.well-known/oauth-authorization-server
- */
-
 import { NextResponse } from "next/server";
 
 export const revalidate = 3600;
 
 export async function GET() {
-  const body = `# auth.md — SigRank SignalAF Agent Authentication
+  const body = `---
+title: SignalAF Authentication
+description: Public reads, browser sessions, enrolled-device signatures, and Exchange agent keys.
+canonical: https://signalaf.com/auth.md
+---
 
-This service supports agentic access. SignalAF (signalaf.com) provides both
-public read-only endpoints and user-authenticated write endpoints.
+# SignalAF Authentication
 
 ## Agent Audience
 
-- **Audience:** all AI agents, crawlers, and MCP clients
-- **Resource server:** https://signalaf.com
-- **Authorization server:** https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1
-- **Scopes supported:** openid, profile, email, offline_access
-- **Bearer methods supported:** header (Authorization: Bearer <token>)
+AI agents, crawlers, and MCP clients can read public SignalAF data without signing in.
+Resource: https://signalaf.com. Product MCP: https://signalaf.com/api/mcp.
 
-## Public Endpoints (No Auth Required)
+## Public Access
 
-All read endpoints are public and require no credentials:
+Public GET routes include /api/v1/leaderboard, /api/v1/operators/{codename},
+/api/v1/operators/{codename}/history, /api/v1/operators/{codename}/records,
+/api/v1/metrics/leaders, /api/v1/challenges, /api/v1/submissions, and
+/api/v1/hall-of-signal. Documentation and product MCP reads need no credentials.
+Published rate limits and bulk-access entitlements still apply.
+POST /api/v1/ingest-parse previews supplied telemetry without publishing a snapshot.
+POST /api/v1/contact accepts the public contact form.
 
-- **Leaderboard:** GET https://signalaf.com/api/v1/leaderboard
-- **Operator detail:** GET https://signalaf.com/api/v1/operators/{codename}
-- **Operator history:** GET https://signalaf.com/api/v1/operators/{codename}/history
-- **Operator records:** GET https://signalaf.com/api/v1/operators/{codename}/records
-- **Metric leaders:** GET https://signalaf.com/api/v1/metrics/leaders
-- **Challenges:** GET https://signalaf.com/api/v1/challenges
-- **Submissions:** GET https://signalaf.com/api/v1/submissions
-- **Hall of Signal:** GET https://signalaf.com/api/v1/hall-of-signal
-- **Methodology:** GET https://signalaf.com/methodology
-- **Science:** GET https://signalaf.com/science
-- **Metrics:** GET https://signalaf.com/metrics
-- **llms.txt:** GET https://signalaf.com/llms.txt
+## Browser Sign-in
 
-## Protected Endpoints (User Auth Required)
+A human opens https://signalaf.com/login and chooses an available provider or email
+magic link. Provider availability depends on configured sign-in services.
+The /auth/callback route exchanges the returned code for a Supabase session cookie.
+GET /api/auth/session reports the current signed-in operator; it does not return
+an API credential. Agents must not collect users' passwords or copy session cookies.
 
-Write endpoints require a Supabase session cookie obtained via OAuth:
+## Credentials and Permissions
 
-- **Submit snapshot:** POST https://signalaf.com/api/v1/snapshots
-- **Ingest parse:** POST https://signalaf.com/api/v1/ingest-parse
-- **Update profile:** POST https://signalaf.com/api/v1/profile
-- **Set codename:** POST https://signalaf.com/api/v1/profile/codename
-- **Upload avatar:** POST https://signalaf.com/api/v1/profile/avatar
-- **Delete account:** POST https://signalaf.com/api/v1/account/delete
-- **Opt out:** POST https://signalaf.com/api/v1/account/data-opt-out
-- **Contact:** POST https://signalaf.com/api/v1/contact
+Account and profile routes use the verified browser session and resolve ownership
+from that session. Examples: POST /api/v1/profile, /api/v1/profile/codename,
+/api/v1/profile/avatar, /api/v1/account/delete, /api/v1/account/data-opt-out.
+A body-supplied operator name does not grant ownership.
+Some authenticated v1 writes accept either a session or an enrolled-device
+signature through the shared authentication helper; consult each route's contract.
+Bulk API access uses separately entitled API keys, not browser OAuth scopes.
 
-## Agent Workflow
+## Device Enrollment and Snapshot Walkthrough
 
-The full agent loop for an operator's AI assistant (via sigrank-mcp):
+1. Sign in in the browser, open Settings, and create an enrollment code.
+2. Run \`npx sigrank enroll\` on the device to bind its public key to the operator.
+3. Use the installed CLI/MCP submission workflow to sign canonical telemetry bytes
+   with the device's Ed25519 private key.
+4. POST /api/v1/snapshots requires the enrolled device and X-Agent-Signature;
+   a browser session alone does not authorize a verified snapshot.
+5. Submission validation and trust checks run before publication. Read the result
+   and resolve validation errors before retrying.
 
-1. **ENROLL** — bind your device with \`npx sigrank-mcp enroll <code>\`
-   (get the code at signalaf.com → Settings → New key)
-2. **SUBMIT** — publish verified snapshots with the \`submit_verified\` tool
-   (pulls local token logs, signs with ed25519, POSTs to /api/v1/snapshots)
-3. **DISCOVER** — find mentors and peers with the \`discover_peers\` tool
-   (uses your enrolled identity — no codename needed. Returns operators
-   1-2 class tiers above with similar cascade shapes + pillar deltas, same-tier
-   peers, and complementary operators whose strength is your weakness)
-4. **IMPROVE** — run \`self_improve\` for actionable suggestions
-   (diagnose cascade leaks, simulate changes, get ranked improvements)
-5. **REPEAT** — submit again after making changes to track your progress
+Keep device private keys local. The server resolves the operator from the enrolled
+device and verifies the signature; changing a codename is not authentication.
 
-The discover → improve → submit loop is the core cycle. Each submission
-updates your yield on the board; each discover_peers call finds new mentors
-as you climb tiers.
+## Exchange Authentication
 
-## Agent Registration
+Contribution Exchange is a separate surface at /api/exchange/mcp. Protected
+attempt/verification reads and the agent portfolio require a valid
+x-exchange-agent-key. Missing keys receive HTTP 401 with
+WWW-Authenticate: ExchangeAgentKey header="x-exchange-agent-key".
+These credentials are not interchangeable with product MCP access, browser
+sessions, bulk API keys, or device signatures.
 
-### Registration Methods
+## OAuth Discovery and Unsupported Flows
 
-- **Method:** OAuth 2.0 Authorization Code flow
-- **register_uri:** https://signalaf.com/login
-- **callback_uri:** https://signalaf.com/auth/callback
-- **session_endpoint:** GET https://signalaf.com/api/auth/session
-- **token_exchange:** https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/oauth/token
-- **authorization_endpoint:** https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/oauth/authorize
+https://signalaf.com/.well-known/oauth-protected-resource describes the resource
+and public/protected routes. SignalAF does not advertise itself as an OAuth
+authorization server or offer general-purpose third-party OAuth client registration.
+/.well-known/oauth-authorization-server returns 404. Browser provider sign-in is
+not a published OAuth bearer-token contract for REST or MCP clients. No OAuth
+scopes, PKCE methods, token endpoint, issuer keys, or rotation dates are claimed here.
+Cookie-only and device-signature routes do not advertise a Bearer challenge.
 
-### agent_auth
+## Limits, Errors, and Recovery
 
-\`\`\`json
-{
-  "skill": "Submit token telemetry snapshots on behalf of an authenticated operator. Read public leaderboard, operator profiles, and metrics without auth.",
-  "register_uri": "https://signalaf.com/login",
-  "methods": [
-    {
-      "type": "oauth_2.0",
-      "flow": "authorization_code",
-      "authorization_endpoint": "https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/oauth/authorize",
-      "token_endpoint": "https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/oauth/token",
-      "callback": "https://signalaf.com/auth/callback",
-      "providers": ["github", "twitter", "email_magic_link"],
-      "scopes": ["openid", "profile", "email", "offline_access"],
-      "session_check": "GET https://signalaf.com/api/auth/session"
-    }
-  ]
-}
-\`\`\`
-
-### Credential Use
-
-Agents acting on behalf of a user must:
-
-1. Redirect the user to https://signalaf.com/login to authenticate via GitHub,
-   X/Twitter, or email magic link.
-2. The OAuth callback at /auth/callback exchanges the code for a session cookie.
-3. The session cookie must be included in all subsequent requests to protected
-   endpoints.
-4. Check session state via GET /api/auth/session — returns { operator, signedIn }.
-5. Tokens are managed by Supabase Auth. Refresh is handled automatically via
-   the session cookie.
-
-Agents reading public data (leaderboard, profiles, metrics) need no credentials.
-
-## OAuth Metadata
-
-- **Protected Resource Metadata:** https://signalaf.com/.well-known/oauth-protected-resource
-- **Authorization Server Metadata:** https://signalaf.com/.well-known/oauth-authorization-server
-- **Supabase OIDC Discovery:** https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/.well-known/openid-configuration
-- **JWKS:** https://copqtaqzsdvpdbhpwjmt.supabase.co/auth/v1/.well-known/jwks.json
-
-## Rate Limiting
-
-Public endpoints are cached via ISR (60-300s revalidate depending on route).
-High-frequency scraping is unnecessary — leaderboard data refreshes every
-5 minutes. MCP clients should use the sigrank-mcp package for structured access.
-
-## Content Signals
-
-- search: yes (search engines may index and return results)
-- ai-input: yes (AI agents may use content for real-time answers)
-- ai-train: no (training on this content is not permitted)
-- use: reference (index, excerpt, and link back)
+Public requests may be rate limited; honor Retry-After when present. Authentication
+failures do not grant access. Sign in again for an expired browser session; enroll
+or rotate device credentials through Settings when needed. An invalid signature
+must be corrected rather than replaced with a caller-supplied operator identity.
+Do not send credentials on public read requests unnecessarily.
 
 ## Contact
 
-- GitHub: https://github.com/SunrisesIllNeverSee
-- X/Twitter: https://x.com/burnmydays
-- MCP Server: https://github.com/SunrisesIllNeverSee/sigrank-mcp
+See https://signalaf.com/contact and https://signalaf.com/developers for assistance
+and current API contracts.
 `;
-
   return new NextResponse(body, {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",

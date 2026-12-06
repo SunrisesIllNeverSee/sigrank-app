@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { z } from "zod";
+import { snapshotPayloadSchema } from "@/lib/ingest/payload-schema";
 
 export const revalidate = 3600;
 
 const problemContent = {
+  "application/json": { schema: { type: "object", description: "Legacy operation-specific JSON error. Inspect error, reason, status or detail.", properties: { error: { type: "string" }, reason: { type: "string" }, status: { type: "string" }, detail: { type: "string" }, message: { type: "string" }, code: { type: "string" } } } },
   "application/problem+json": {
     schema: { $ref: "#/components/schemas/Problem" },
   },
@@ -22,7 +25,7 @@ export async function GET() {
       title: "SigRank SignalAF API",
       version: "1.0.0",
       description:
-        "Versioned public API for AI operator benchmark data. Read endpoints are public unless stated otherwise. Errors use RFC 9457 Problem Details. API versioning uses URL path segments (/api/v1, /api/v2, etc.). Breaking changes ship under a new major version. Deprecated operations return a Deprecation header (RFC 8594) and a Sunset header with the retirement date. See the versioning and deprecation policy at /developers#versioning.",
+        "Versioned public API for AI operator benchmark data. Read endpoints are public unless stated otherwise. Error formats vary by operation: shared infrastructure may return RFC 9457 Problem Details, while legacy handlers return operation-specific JSON. API versioning uses URL path segments (/api/v1, /api/v2, etc.). Breaking changes ship under a new major version. Deprecated operations return a Deprecation header (RFC 9745) and a Sunset header with the retirement date. See the versioning and deprecation policy at /developers#versioning.",
       contact: {
         name: "SigRank SignalAF",
         url: `${SITE_ORIGIN}/contact`,
@@ -136,7 +139,7 @@ export async function GET() {
             "200": {
               description: "Rank history",
               content: {
-                "application/json": { schema: { type: "array", items: { type: "object" } } },
+                "application/json": { schema: { $ref: "#/components/schemas/OperatorHistory" } },
               },
             },
             "404": { $ref: "#/components/responses/NotFound" },
@@ -144,17 +147,18 @@ export async function GET() {
           },
         },
       },
-      "/metrics": {
+      "/metrics/leaders": {
         get: {
-          summary: "Get metric definitions",
+          summary: "Get operator leaders by metric",
           description:
-            "Return canonical definitions for SigRank metrics: Yield, Leverage, Velocity, SNR, 10xDEV, and Construction. Use this to interpret metric values returned by other endpoints.",
-          operationId: "getMetrics",
+            "Return the public rankings for a specified metric; anonymous list limits apply. Metric definitions are available at /methodology.",
+          operationId: "getMetricLeaders",
+          parameters: [{ name: "metric", in: "query", required: true, description: "Metric alias, such as yield, leverage, velocity, snr or op_ratio.", schema: { type: "string" } }],
           tags: ["metrics"],
           responses: {
             "200": {
-              description: "Metric definitions",
-              content: { "application/json": { schema: { type: "object" } } },
+              description: "Metric leaderboard",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/Leaderboard" } } },
             },
             ...commonErrors,
           },
@@ -170,7 +174,7 @@ export async function GET() {
           responses: {
             "200": {
               description: "Hall of Signal data",
-              content: { "application/json": { schema: { type: "object" } } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/HallOfSignal" } } },
             },
             ...commonErrors,
           },
@@ -179,10 +183,11 @@ export async function GET() {
       "/snapshots": {
         post: {
           summary: "Submit a token telemetry snapshot",
-          description: "Submit a signed token-telemetry snapshot. Requires user authentication.",
+          description: "Submit a token-telemetry snapshot signed by an enrolled device. A browser session is not required.",
           operationId: "submitSnapshot",
+          "x-retry-boundary": "Signed append and possible board materialization; retry the identical signed payload/snapshot_hash only. Receipt may include persistence/verification flags; never regenerate submission identity on an ambiguous retry.",
           tags: ["submissions"],
-          security: [{ bearerAuth: [] }],
+          security: [{ agentSignature: [] }],
           requestBody: {
             required: true,
             content: {
@@ -190,12 +195,47 @@ export async function GET() {
             },
           },
           responses: {
-            "200": { description: "Snapshot accepted" },
+            "202": { description: "Snapshot received; processing currently completes in this request. No pollable job resource is exposed.", content: { "application/json": { schema: { type: "object", required: ["status", "submission_id", "persisted"], properties: { status: { type: "string", enum: ["received"] }, submission_id: { type: "string" }, operator_id: { type: "string" }, persisted: { type: "boolean" }, flags: { type: "array", items: { type: "object" } }, scoring_eta_seconds: { type: "integer" } } } } } },
             "400": { $ref: "#/components/responses/BadRequest" },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "429": { $ref: "#/components/responses/RateLimited" },
             "500": { $ref: "#/components/responses/InternalError" },
           },
+        },
+      },
+      "/contact": {
+        post: {
+          operationId: "sendContactMessage",
+          "x-retry-boundary": "External email delivery. Timeout/500 may follow provider acceptance; automatic retry can duplicate delivery. No application idempotency guarantee.", summary: "Send a public contact message",
+          description: "Public, IP rate limited. Sends through the email provider; retries may send duplicate messages. No Idempotency-Key guarantee is offered.",
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["email", "message"], properties: { name: { type: "string", maxLength: 100 }, email: { type: "string", format: "email", maxLength: 254 }, message: { type: "string", minLength: 1, maxLength: 5000 } } } } } },
+          responses: { "200": { description: "Provider accepted message", content: { "application/json": { schema: { type: "object", required: ["status"], properties: { status: { type: "string", enum: ["sent"] } } } } } }, "400": { description: "Invalid contact message", content: problemContent }, "429": { description: "Too many messages", content: problemContent }, "500": { description: "Provider failed", content: problemContent }, "503": { description: "Contact delivery not configured", content: problemContent } },
+        },
+      },
+      "/submissions": {
+        get: {
+          operationId: "getSubmissions", summary: "Get raw trusted snapshot submissions",
+          description: "Bounded top-N list, not a complete paginated corpus. Anonymous callers are capped; a configured x-api-key raises the cap. total counts returned entries only.",
+          parameters: [{ name: "limit", in: "query", schema: { type: "integer", default: 200, minimum: 1, maximum: 1000 } }, { name: "window", in: "query", schema: { type: "string", enum: ["all", "7d", "30d", "90d", "all_time"], default: "all" } }, { name: "metric", in: "query", schema: { type: "string", default: "yield_" } }],
+          responses: { "200": { description: "Bounded submissions envelope", content: { "application/json": { schema: { type: "object", required: ["window", "metric", "generated_at", "total", "entries"], properties: { window: { type: "string" }, metric: { type: "string" }, generated_at: { type: "string", format: "date-time" }, total: { type: "integer" }, entries: { type: "array", items: { $ref: "#/components/schemas/SubmissionEntry" } }, gated: { type: "boolean" }, note: { type: "string" } } } } } }, ...commonErrors },
+        },
+      },
+      "/ingest-parse": {
+        post: {
+          operationId: "previewTelemetryPaste",
+          "x-retry-boundary": "Computation only, no database writes; retries repeat computation.", summary: "Parse telemetry without persisting",
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["text"], properties: { text: { type: "string" } } } } } },
+          responses: { "200": { description: "Computed telemetry preview", content: { "application/json": { schema: { type: "object", required: ["ruleset", "input", "output", "cacheCreate", "cacheRead", "signaRate", "classTier"], properties: { ruleset: { type: "string" }, input: { type: "number" }, output: { type: "number" }, cacheCreate: { type: "number" }, cacheRead: { type: "number" }, signaRate: { type: "number" }, classTier: { type: "string" } } } } } }, "400": { description: "Invalid JSON or missing text", content: problemContent }, "422": { description: "Telemetry could not be parsed", content: problemContent } },
+        },
+      },
+      "/ingest-paste": {
+        post: {
+          operationId: "submitTelemetryPaste",
+          "x-retry-boundary": "Authenticated append-only review inbox plus analytics; best-effort storage and current generated identity do not provide durable exactly-once behavior. Ambiguous retries can create another inbox entry.", summary: "Score a paste and append it to the review inbox",
+          description: "Requires browser session. Codename comes from the session. Computes synchronously and returns historical 202 plus estimated scoring time; there is no job status URL or polling contract. Does not publish to the board. Existing persistence is best effort, so receipt is not proof of durable storage.",
+          "x-browser-session-required": true,
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["raw_paste"], properties: { raw_paste: { type: "string" }, window_type: { type: "string", default: "30d" }, window_end: { type: "string", format: "date-time" } } } } } },
+          responses: { "202": { description: "Score computed and receipt acknowledged", content: { "application/json": { schema: { type: "object", required: ["status", "submission_id", "signa_rate", "class_tier"], properties: { status: { type: "string", enum: ["received"] }, submission_id: { type: "string" }, signa_rate: { type: "number" }, class_tier: { type: "string" }, scoring_eta_seconds: { type: "integer" } } } } } }, "400": { description: "Invalid paste body", content: problemContent }, "401": { description: "Browser session required", content: problemContent }, "422": { description: "Telemetry could not be parsed", content: problemContent } },
         },
       },
       "/premium/insights": {
@@ -260,6 +300,7 @@ export async function GET() {
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer" },
+        agentSignature: { type: "apiKey", in: "header", name: "X-Agent-Signature", description: "Signature from the enrolled device for the submitted snapshot." },
       },
       responses: {
         BadRequest: {
@@ -325,45 +366,58 @@ export async function GET() {
           },
         },
         Leaderboard: {
-          type: "object",
+          type: "object", required: ["metric", "window", "generated_at", "ruleset_version", "total_operators", "entries"],
           properties: {
-            window: { type: "string", description: "Time window used for rankings." },
-            entries: {
-              type: "array",
-              description: "Ranked operator entries.",
-              items: { $ref: "#/components/schemas/LeaderboardEntry" },
-            },
+            metric: { type: "string" }, window: { type: "string" }, generated_at: { type: "string", format: "date-time" }, ruleset_version: { type: "string" },
+            total_operators: { type: "integer", minimum: 0, description: "Count in this bounded response, not the full corpus." },
+            entries: { type: "array", items: { $ref: "#/components/schemas/LeaderboardEntry" } },
+            gated: { type: "boolean" }, note: { type: "string" }, mode: { type: "string" },
           },
         },
         LeaderboardEntry: {
-          type: "object",
+          type: "object", required: ["rank", "operator_id", "codename", "claimed", "class_tier", "platform", "yield_"],
           properties: {
-            codename: { type: "string", description: "Operator's unique codename." },
-            rank: { type: "integer", description: "Global rank position." },
-            yield: { type: "number", description: "Yield (Υ) = (cache_read × output) / input²." },
-            leverage: { type: "number", description: "Leverage = cache_read / input." },
-            velocity: { type: "number", description: "Velocity = output / input." },
+            rank: { type: "integer" }, operator_id: { type: "string" }, codename: { type: "string" }, claimed: { type: "boolean" },
+            display_name: { type: "string", nullable: true }, class_tier: { type: "string" }, platform: { type: "string" }, window: { type: "string", nullable: true },
+            yield_: { type: "number", nullable: true }, leverage: { type: "number", nullable: true }, velocity: { type: "number", nullable: true }, snr: { type: "number", nullable: true },
+            signa_rate: { type: "number" }, percentile: { type: "number" }, is_placeholder: { type: "boolean" },
+            input_tokens: { type: "number", nullable: true }, output_tokens: { type: "number", nullable: true }, cache_creation_tokens: { type: "number", nullable: true }, cache_read_tokens: { type: "number", nullable: true }, total_tokens: { type: "number", nullable: true },
           },
         },
         Operator: {
-          type: "object",
+          type: "object", required: ["operator_id", "codename", "claimed", "class_tier", "current_rank", "current_metrics"],
           properties: {
-            codename: { type: "string", description: "Operator's unique codename." },
-            yield: { type: "number", description: "Yield (Υ) cascade efficiency metric." },
-            rank: { type: "integer", description: "Global rank position." },
-            class_tier: { type: "string", description: "Operator class tier." },
-            archetype: { type: "string", description: "Operator archetype (shape of operation)." },
+            operator_id: { type: "string" }, codename: { type: "string" }, display_name: { type: "string", nullable: true }, claimed: { type: "boolean" }, class_tier: { type: "string" }, platform: { type: "string", nullable: true },
+            supporter_tier: { type: "string", nullable: true }, verification_status: { type: "string", nullable: true }, account_age_days: { type: "integer" }, total_messages: { type: "integer" },
+            current_rank: { type: "object", required: ["global", "percentile"], properties: { global: { type: "integer", nullable: true }, percentile: { type: "number" } } },
+            current_metrics: { type: "object", required: ["signa_rate", "yield_", "leverage", "velocity", "snr"], properties: { signa_rate: { type: "number" }, yield_: { type: "number", nullable: true }, leverage: { type: "number", nullable: true }, velocity: { type: "number", nullable: true }, snr: { type: "number", nullable: true }, dev10x: { type: "number", nullable: true }, compression_ratio: { type: "number" }, session_depth: { type: "number" }, prompt_complexity: { type: "number" }, signal_force: { type: "number" }, drift_ratio: { type: "number", nullable: true } } },
+            last_seen: { type: "string", format: "date-time" }, ruleset_version: { type: "string" }, is_placeholder: { type: "boolean" },
           },
         },
-        Snapshot: {
-          type: "object",
-          required: ["input", "output", "cache_read", "cache_write"],
+        SubmissionEntry: {
+          type: "object", required: ["rank", "snapshot_id", "codename", "claimed", "yield_", "class_tier"],
           properties: {
-            codename: { type: "string", description: "Operator's unique codename." },
-            input: { type: "number", minimum: 0, description: "Total input tokens consumed." },
-            output: { type: "number", minimum: 0, description: "Total output tokens generated." },
-            cache_read: { type: "number", minimum: 0, description: "Tokens read from prompt cache." },
-            cache_write: { type: "number", minimum: 0, description: "Tokens written to prompt cache." },
+            rank: { type: "integer" }, snapshot_id: { type: "string" }, codename: { type: "string" }, claimed: { type: "boolean" }, platform: { type: "string", nullable: true }, window: { type: "string", nullable: true }, class_tier: { type: "string" },
+            yield_: { type: "number", nullable: true }, leverage: { type: "number", nullable: true }, snr: { type: "number", nullable: true }, op_ratio: { type: "number", nullable: true },
+            input_tokens: { type: "number", nullable: true }, output_tokens: { type: "number", nullable: true }, cache_creation_tokens: { type: "number", nullable: true }, cache_read_tokens: { type: "number", nullable: true }, total_tokens: { type: "number", nullable: true }, submitted_at: { type: "string", nullable: true },
+          },
+        },
+        HallOfSignal: {
+          type: "object", required: ["generated_at", "categories"], properties: {
+            generated_at: { type: "string", format: "date-time" }, categories: { type: "array", items: { type: "object", required: ["reward_id", "name"], properties: {
+              reward_id: { type: "string" }, name: { type: "string" }, value: { type: "string", description: "Formatted record value, including any unit suffix." }, operator: { type: "string" }, achieved_at: { type: "string" },
+              operators: { type: "array", items: { type: "string" } }, is_placeholder: { type: "boolean" }, note: { type: "string" },
+            }, description: "Single-recipient records include value/operator/achieved_at; multi-recipient records include operators. Optional fields are omitted when unavailable." } },
+          },
+        },
+        Snapshot: z.toJSONSchema(snapshotPayloadSchema, { target: "openapi-3.0", io: "input", unrepresentable: "any" }),
+        OperatorHistory: {
+          type: "object", required: ["codename", "claimed", "window", "points", "is_placeholder"],
+          properties: {
+            codename: { type: "string" }, claimed: { type: "boolean" }, window: { type: "string" }, is_placeholder: { type: "boolean" },
+            points: { type: "array", items: { type: "object", properties: {
+              date: { type: "string" }, signa_rate: { type: "number" }, yield_: { type: "number" }, global_rank: { type: "integer", nullable: true }, class_tier: { type: "string" },
+            } } },
           },
         },
       },
