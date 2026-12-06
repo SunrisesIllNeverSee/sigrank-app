@@ -13,6 +13,7 @@ export const sigRankServerCard = {
   version: "1.0.0",
   description: SIGRANK_DISCOVERY_DESCRIPTION,
   websiteUrl: `${SITE_ORIGIN}/mcp`,
+  icons: [{ src: `${SITE_ORIGIN}/logo.png`, mimeType: "image/png", sizes: ["200x200"] }],
   repository: { url: "https://github.com/SunrisesIllNeverSee/sigrank-mcp", source: "github" },
   remotes: [{ type: "streamable-http", url: `${SITE_ORIGIN}/api/mcp`, supportedProtocolVersions: [...MCP_ADVERTISED_PROTOCOL_VERSIONS] }],
 };
