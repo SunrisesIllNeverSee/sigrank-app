@@ -5,6 +5,7 @@ import { crawlerHit } from "@/lib/infra/ai-crawler";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { anonymousAnalystRoute, anonymousAnalystChallenge } from "@/lib/mcp/plugin/anonymous-origin";
 
+import { handleAgentFront } from "./agent-front";
 import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
 
 const HOMEPAGE_DISCOVERY_LINKS = '</.well-known/ard.json>; rel="ard", </.well-known/api-catalog>; rel="api-catalog", </index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain"';
@@ -129,6 +130,16 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
       headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
     });
   }
+  // Ora connection is monitor-only; never bypass the analyst origin guard
+  // or let third-party reporting change application routing.
+  if (event && request.nextUrl.hostname === "signalaf.com") {
+    try {
+      const ora = await handleAgentFront(request, event);
+      if (ora && request.nextUrl.pathname === "/__ora/status") return ora;
+    } catch {
+      // Observability must fail open.
+    }
+  }
   // ─── /api/search — proxy to analytics worker (AI Search binding) ──────
   if (request.nextUrl.pathname === "/api/search") {
     const proxyUrl = new URL("https://moses-analytics.sigrank.workers.dev/api/search");
@@ -226,9 +237,15 @@ export const config = {
     { source: "/:path*", has: [{ type: "host", value: "analyst.signalaf.com" }] },
     // The crawler files, so we can see which AI crawlers read them. Other
     // .txt and .xml files stay excluded and are served without the proxy.
+    "/__ora/status",
     "/robots.txt",
     "/llms.txt",
     "/llms-full.txt",
+    "/agents.md",
+    "/openapi.json",
+    "/.well-known/:path*",
+    "/ask/:path*",
+    "/mcp/:path*",
     "/sitemap.xml",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|css|js|map|woff|woff2|ttf|eot|otf)).*)",
   ],
