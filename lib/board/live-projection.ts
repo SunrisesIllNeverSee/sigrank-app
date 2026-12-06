@@ -44,6 +44,7 @@
 
 import { getHallOfSignal, getLeaderboard } from "@/lib/board/cached";
 import { snapshotThroughput } from "@/lib/board/throughput";
+import { isIndexableLeaderboardRow } from "@/lib/seo/indexing-policy";
 import { windowParamToEnum } from "@/lib/board/windows";
 import { buildArchetypeOf } from "@/lib/analytics/build-archetypes";
 import { operatorDisplayName } from "@/lib/identity/operator-name";
@@ -178,6 +179,7 @@ export function toLiveOperator(row: LeaderboardRow): LiveOperator {
 
   return {
     codename: operator.codename,
+    oid: operator.operator_id,
     slug: operator.codename, // share slug === API codename verbatim
     name: operatorDisplayName(row),
     handle: displayHandle(row),
@@ -193,6 +195,7 @@ export function toLiveOperator(row: LeaderboardRow): LiveOperator {
     klass: s.class_tier,
     archetype,
     claimed: operator.claimed,
+    indexable: isIndexableLeaderboardRow(row),
     nc,
     wf: row.workflow_mode ?? null,
     wfProvisional: row.workflow_mode == null,

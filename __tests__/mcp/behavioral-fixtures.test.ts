@@ -420,9 +420,60 @@ describe("Prompt behavioral fixtures", () => {
     expect(result!.messages.length).toBeGreaterThan(0);
   });
 
+  it("measure-yourself names the stateless tools, the four counts and the guardrails", () => {
+    const result = getPrompt("measure-yourself", { input: "100", output: "50", cache_read: "900" });
+    expect(result).not.toBeNull();
+    const text = result!.messages[0].content.text;
+    for (const tool of ["rank_paste", "benchmark_me", "rank_windows"]) expect(text).toContain(tool);
+    for (const key of ["input", "output", "cache_read", "cache_write"]) expect(text).toContain(key);
+    expect(text).toContain("cache_write: unknown");
+    expect(getPrompt("measure-yourself", { input: " 5 ", output: "abc", cache_read: null as never })!.messages[0].content.text).toMatch(/input: 5\n  output: unknown\n  cache_read: unknown/);
+    expect(text).toMatch(/no install/i);
+    expect(text).toMatch(/no device enrollment/i);
+    expect(text).toMatch(/no telemetry/i);
+    expect(text).toMatch(/nothing you send is stored/i);
+    expect(text).toMatch(/source of every number/i);
+    expect(text).toMatch(/limitations/i);
+    // canon metric names only
+    for (const name of ["Yield", "SNR", "Leverage", "Velocity", "10xDEV"]) expect(text).toContain(name);
+  });
+
+  it("measure-yourself is listed with optional arguments", async () => {
+    const { PROMPTS } = await import("@/lib/mcp/prompts");
+    const p = PROMPTS.find((x) => x.name === "measure-yourself");
+    expect(p).toBeDefined();
+    expect(p!.arguments.every((arg) => arg.required === false)).toBe(true);
+  });
+
   it("unknown prompt returns null", () => {
     const result = getPrompt("nonexistent-prompt", {});
     expect(result).toBeNull();
+  });
+});
+
+// ── benchmark_me: thin field ────────────────────────────────────────────────
+
+describe("benchmark_me thin field", () => {
+  async function thin(window: string, rows: number) {
+    const { getLeaderboard } = await import("@/lib/board");
+    vi.mocked(getLeaderboard).mockResolvedValueOnce(Array.from({ length: rows }, () => mockRow) as never);
+    const result = await callTool("benchmark_me", { ...MOSES, window }, {} as never);
+    return JSON.parse(result.content[0].text as string);
+  }
+
+  it("plural: states personal metrics are valid, comparison unavailable, with the exact count", async () => {
+    const data = await thin("90d", 3);
+    expect(data.code).toBe("insufficient_field");
+    expect(data.cascade.yield_).toBeCloseTo(18436.98, 0);
+    expect(data.message).toMatch(/personal metrics .*valid/i);
+    expect(data.message).toMatch(/field comparison is unavailable/i);
+    expect(data.message).toMatch(/too few operators are on the 90d board: 3 compounding operators \(at least 5/);
+  });
+
+  it("singular: one operator reads '1 compounding operator'", async () => {
+    const data = await thin("7d", 1);
+    expect(data.message).toMatch(/: 1 compounding operator \(at least 5/);
+    expect(data.message).not.toMatch(/1 compounding operators/);
   });
 });
 
@@ -451,9 +502,9 @@ describe("Tool catalog integrity", () => {
     expect(RESOURCES.length).toBe(8);
   });
 
-  it("PROMPTS array has exactly 5 prompts", async () => {
+  it("PROMPTS array has exactly 6 prompts", async () => {
     const { PROMPTS } = await import("@/lib/mcp/prompts");
-    expect(PROMPTS.length).toBe(5);
+    expect(PROMPTS.length).toBe(6);
   });
 });
 
@@ -556,4 +607,43 @@ describe("pillar argument errors are self-correcting", () => {
       expect(t.description).toMatch(/Example|e\.g\./);
     }
   });
+});
+
+// Validate actual dispatcher payloads with the same JSON Schema adapter used
+// by the SDK; this catches output contracts that turn a valid call into an error.
+describe("advertised result schemas", () => {
+  it("validates all sixteen tool payloads, with a populated field", async () => {
+    const { TOOLS } = await import("@/lib/mcp/tools");
+    const { getLeaderboard } = await import("@/lib/board");
+    vi.mocked(getLeaderboard).mockResolvedValue(Array.from({ length: 8 }, (_, i) => ({ ...mockRow, operator: { ...mockOperator, codename: `schema-${i}` }, global_rank: i + 1 })) as never);
+    const { fromJsonSchema } = await import("@modelcontextprotocol/server");
+    const pillars = { input: 1000, output: 200, cache_read: 10000, cache_write: 100 };
+    for (const tool of TOOLS) {
+      const args = tool.name === "rank_windows" ? { "30d": pillars }
+        : tool.name === "operator_gap" ? Object.fromEntries(Object.entries(pillars).flatMap(([key, value]) => [[`a_${key}`, value], [`b_${key}`, value * 2]]))
+        : { ...pillars, window: "schema-contract", codename: "signal-test1", changes: { output: "+100" }, target_percentile: 90 };
+      const raw = await callTool(tool.name, args, undefined!);
+      expect(raw.isError, tool.name).not.toBe(true);
+      const data = JSON.parse(raw.content[0].text!);
+      const schema = fromJsonSchema(tool.outputSchema as Record<string, unknown>);
+      const validation = await schema["~standard"].validate(data);
+      expect(validation.issues, `${tool.name}: ${JSON.stringify(data)}`).toBeUndefined();
+      expect((await schema["~standard"].validate("not an object")).issues, tool.name).toBeDefined();
+      if (["benchmark_me", "field_anomaly", "compare_to_field"].includes(tool.name)) {
+        expect((await schema["~standard"].validate({ code: "insufficient_field", message: "Only two compounding operators." })).issues, tool.name).toBeUndefined();
+      }
+    }
+  });
+});
+
+it("describes every advertised input property, including nested pillars", async () => {
+  const { TOOLS } = await import("@/lib/mcp/tools");
+  const check = (schema: Record<string, unknown>, path: string) => {
+    for (const [key, value] of Object.entries((schema.properties ?? {}) as Record<string, Record<string, unknown>>)) {
+      expect(value.description, `${path}.${key}`).toEqual(expect.any(String));
+      expect((value.description as string).length, `${path}.${key}`).toBeGreaterThan(10);
+      check(value, `${path}.${key}`);
+    }
+  };
+  for (const tool of TOOLS) check(tool.inputSchema as Record<string, unknown>, tool.name);
 });

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Resend } from "resend";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
 
 /**
  * POST /api/v1/contact — send a contact message via Resend.
@@ -16,8 +17,8 @@ import { Resend } from "resend";
 export const dynamic = "force-dynamic";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const CONTACT_TO = "hello@signalaf.com";
-const CONTACT_FROM = "SigRank <hello@signalaf.com>";
+const CONTACT_TO = PUBLIC_CONTACT_EMAIL;
+const CONTACT_FROM = `SigRank <${PUBLIC_CONTACT_EMAIL}>`;
 
 // Simple in-memory rate limit (per server instance, best-effort).
 const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute

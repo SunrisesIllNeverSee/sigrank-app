@@ -1,0 +1,134 @@
+name: Publish remote MCP servers to the MCP Registry
+
+# Publishes mcp-registry/*.server.json (the com.signalaf/* remote servers)
+# to the official MCP Registry. Run by hand from the Actions tab.
+# Auth: HTTP domain proof for signalaf.com. The public key is served at
+# https://signalaf.com/.well-known/mcp-registry-auth; the private key is the
+# MCP_REGISTRY_PRIVATE_KEY repository secret.
+#
+# Staged publication: never republish before production serves what the
+# manifests claim. A real publish needs dry_run=false, production_verified=true
+# AND the main branch ref, and the live gate (scripts/mcp-registry-live-gate.mjs) must pass: it calls the
+# production tools/list per protocol era and compares to the manifest. In a dry
+# run the gate reports but does not fail the job; a failed dry-run gate is
+# surfaced as a ::warning:: annotation and a job-summary entry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate only, don't publish"
+        type: boolean
+        default: true
+      production_verified:
+        description: "Owner confirms the production deploy serving these manifests is live and verified (required to publish)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Validation and the live gate need no secret, so they run in an ungated job:
+  # a dry run from any branch works even after the publish environment is
+  # restricted to main with a required reviewer.
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install mcp-publisher (pinned v1.8.1 + checksum verified)
+        run: |
+          MCP_PUBLISHER_VERSION="v1.8.1"
+          MCP_PUBLISHER_SHA256="a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc"
+          MCP_PUBLISHER_URL="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          curl -fL "$MCP_PUBLISHER_URL" -o /tmp/mcp-publisher.tar.gz
+          echo "$MCP_PUBLISHER_SHA256  /tmp/mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf /tmp/mcp-publisher.tar.gz -C . mcp-publisher
+          chmod +x mcp-publisher
+
+      - name: Validate server files
+        run: |
+          for f in mcp-registry/*.server.json; do
+            echo "Validating $f"
+            ./mcp-publisher validate "$f"
+          done
+
+      - name: Refuse real publish without production_verified
+        if: ${{ !inputs.dry_run && !inputs.production_verified }}
+        run: |
+          echo "::error::Publishing requires production_verified=true (production deploy checked)."
+          exit 1
+
+      - name: Refuse real publish from a non-main ref
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Real publish is only allowed from refs/heads/main (this run is ${GITHUB_REF})."
+          exit 1
+
+      - name: Live production gate (tools/list per protocol era vs manifest)
+        id: gate
+        continue-on-error: ${{ inputs.dry_run }}
+        run: node scripts/mcp-registry-live-gate.mjs --dir mcp-registry
+
+      - name: Report dry-run gate failure
+        if: ${{ inputs.dry_run && steps.gate.outcome == 'failure' }}
+        run: |
+          echo "::warning title=Live gate FAILED (dry run)::Production does not yet serve what the manifests claim. A real publish would be blocked."
+          {
+            echo "### Live production gate: FAILED (dry run)"
+            echo "Production does not yet serve what mcp-registry/*.server.json claims. A real publish is blocked until this passes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Only a real publish from main, after validate passed, enters the environment.
+  publish:
+    needs: validate
+    if: ${{ !inputs.dry_run && inputs.production_verified && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # Owner action: create a GitHub Environment named mcp-registry-publish
+    # (Settings > Environments), restrict deployment branches to main, add a
+    # required reviewer, and move MCP_REGISTRY_PRIVATE_KEY there from the
+    # repository secrets. A modified copy of this workflow dispatched from
+    # another branch then cannot read the key.
+    environment: mcp-registry-publish
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install mcp-publisher (pinned v1.8.1 + checksum verified)
+        run: |
+          MCP_PUBLISHER_VERSION="v1.8.1"
+          MCP_PUBLISHER_SHA256="a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc"
+          MCP_PUBLISHER_URL="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          curl -fL "$MCP_PUBLISHER_URL" -o /tmp/mcp-publisher.tar.gz
+          echo "$MCP_PUBLISHER_SHA256  /tmp/mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf /tmp/mcp-publisher.tar.gz -C . mcp-publisher
+          chmod +x mcp-publisher
+
+      - name: Live production gate, strict (re-checked right before publishing)
+        run: node scripts/mcp-registry-live-gate.mjs --dir mcp-registry
+
+      - name: Log in with the signalaf.com domain key
+        env:
+          MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: ./mcp-publisher login http --domain signalaf.com --private-key "$MCP_REGISTRY_PRIVATE_KEY"
+
+      - name: Publish
+        run: |
+          for f in mcp-registry/*.server.json; do
+            name=$(jq -er .name "$f") || { echo "::error::$f has no name"; exit 1; }
+            version=$(jq -er .version "$f") || { echo "::error::$f has no version"; exit 1; }
+            # Ask the registry for this exact version: 200 = already published, 404 = new.
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-all-errors \
+              "https://registry.modelcontextprotocol.io/v0/servers/${name//\//%2F}/versions/${version}") || code=000
+            case "$code" in
+              200)
+                echo "::warning::Skipping $f: $name@$version is already published. Bump the version to publish changes."
+                continue ;;
+              404) ;;
+              *)
+                echo "::error::Registry lookup for $name@$version returned HTTP $code; not publishing blind."
+                exit 1 ;;
+            esac
+            echo "Publishing $f"
+            ./mcp-publisher publish "$f"
+          done

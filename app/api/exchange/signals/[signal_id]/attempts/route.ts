@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAttempt, isAcceptingAttempts, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { createAttempt, getSignalParticipation, countActorAttempts, countConcurrentAttempts, getSignal } from "@/lib/exchange/signal-server";
+import { PARTICIPATION_MESSAGES, SignalNotAcceptingError } from "@/lib/exchange/signal-eligibility";
 import { logEncounter, requestIdentity } from "@/lib/exchange/server";
 import { createHash } from "node:crypto";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
+import { validatePreviousAttempt } from "@/lib/exchange/resubmission";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
 /**
@@ -37,7 +39,7 @@ export async function POST(
   }
 
   // Get the signal to check participation rules
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) {
     return NextResponse.json(
       { error: "Signal not found" },
@@ -45,11 +47,17 @@ export async function POST(
     );
   }
 
+  // Non-open eligibility requires an invitation/participant ACL, which is
+  // not implemented on the public attempt ingress. Fail closed.
+  if (signal.participation.eligibility !== "open") {
+    return NextResponse.json({ error: "Signal participation is not open" }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-attempt") });
+  }
+
   // Check if signal is accepting attempts
-  const accepting = await isAcceptingAttempts(signal_id);
-  if (!accepting) {
+  const participation = await getSignalParticipation(signal_id);
+  if (!participation.accepting_attempts) {
     return NextResponse.json(
-      { error: "Signal is not accepting attempts" },
+      { error: "Signal is not accepting attempts", participation_reason: participation.reason, message: PARTICIPATION_MESSAGES[participation.reason] },
       { status: 409, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   }
@@ -84,6 +92,19 @@ export async function POST(
     );
   }
 
+  // An attempt that follows up an earlier one must name your own attempt on this Signal.
+  let previousAttemptId: string | undefined;
+  if (body.previous_attempt_id !== undefined && body.previous_attempt_id !== null) {
+    const previous = await validatePreviousAttempt({ previousAttemptId: body.previous_attempt_id, signalId: signal_id, actorId });
+    if (!previous.ok) {
+      return NextResponse.json(
+        { outcome: previous.outcome, error: previous.error },
+        { status: previous.status, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
+      );
+    }
+    previousAttemptId = previous.previousAttemptId;
+  }
+
   // Compute request hash for idempotency
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
 
@@ -113,6 +134,7 @@ export async function POST(
       idempotencyKey,
       requestHash,
       declarations: body.declarations ?? {},
+      previousAttemptId,
     });
 
     await logEncounter({
@@ -131,13 +153,21 @@ export async function POST(
         signal_revision: result.signal_revision,
         signal_revision_hash: result.signal_revision_hash,
         status: result.status,
+        ...(previousAttemptId ? { previous_attempt_id: previousAttemptId } : {}),
         note: "Attempt created. Submit your work via the submit endpoint. This attempt does not grant any authority.",
       },
       { status: 201, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
     );
   } catch (error) {
+    if (error instanceof SignalNotAcceptingError) {
+      // The write-time check refused after the pre-check passed (the Signal changed in between).
+      return NextResponse.json(
+        { error: "Signal is not accepting attempts", participation_reason: error.reason, message: PARTICIPATION_MESSAGES[error.reason] },
+        { status: 409, headers: distributedRateLimitHeaders(rl, "signal-attempt") },
+      );
+    }
     const message = error instanceof Error ? error.message : "Failed";
-    const status = message.includes("Idempotency key reuse") ? 409 : 500;
+    const status = message.includes("Idempotency key reuse") ? 409 : message.includes("not available yet") ? 503 : 500;
     await logEncounter({
       targetDomain: signal.publisher.domain,
       endpoint: `/api/exchange/signals/${signal_id}/attempts`,

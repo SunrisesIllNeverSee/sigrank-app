@@ -25,7 +25,7 @@ fi
 # Compare against the last deployed commit when Vercel provides it, so a
 # multi-commit push is judged on all its commits, not only the newest one.
 base="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"
-if git diff --quiet "$base" HEAD -- app components lib public package.json package-lock.json next.config.ts vercel.json supabase scripts content; then
+if git diff --quiet "$base" HEAD -- app components lib public proxy.ts agent-front.ts middleware.ts instrumentation.ts instrumentation-client.ts package.json package-lock.json next.config.ts vercel.json supabase scripts content; then
   echo "No site files changed since $base: skipping build"
   exit 0
 fi

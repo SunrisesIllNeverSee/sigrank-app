@@ -1,8 +1,9 @@
+import { SIGRANK_DISCOVERY_TITLE } from "@/lib/mcp/discovery-cards";
 /**
  * lib/mcp/server.ts — SignalAF MCP server built on the official MCP SDK v2.
  *
  * Creates an McpServer instance with all 16 SigRank tools, 8 resources, and
- * 5 prompts registered. Uses the SDK's native protocol negotiation, capability
+ * 6 prompts registered. Uses the SDK's native protocol negotiation, capability
  * declaration, and Streamable HTTP transport.
  *
  * The server factory is called per-request by createMcpHandler (stateless mode).
@@ -22,9 +23,11 @@ import {
   type ReadResourceCallback,
   type PromptCallback,
 } from "@modelcontextprotocol/server";
-import { PostHog } from "posthog-node";
-import { instrument } from "@posthog/mcp";
+import { instrumentMcp } from "@/lib/mcp/analytics";
+import { lenientInputSchema, IGNORED_ARGUMENTS_KEY } from "@/lib/mcp/lenient-schema";
+import { posthogMcp } from "@/lib/mcp/posthog";
 import { TOOLS, NAME_BEARING_TOOLS, callTool } from "@/lib/mcp/tools";
+import { isExchangeTool } from "@/lib/exchange/mcp-server";
 import { UNTRUSTED_TEXT_NOTICE } from "@/lib/mcp/untrusted";
 import { RESOURCES, readResource } from "@/lib/mcp/resources";
 import { PROMPTS, getPrompt } from "@/lib/mcp/prompts";
@@ -34,30 +37,11 @@ import {
   type ToolCallObservability,
 } from "@/lib/mcp/telemetry";
 import type { NextRequest } from "next/server";
+import { z } from "zod";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
 
-// Module-scope PostHog client for MCP analytics — created once, flushed per invocation.
-// Guards against a missing token: analytics is additive and must never break the server.
-// Reads the SAME env vars as the existing PostHog integration (lib/infra/posthog/*),
-// including the Vercel PostHog integration fallbacks.
-const _phToken = process.env.POSTHOG_KEY
-  || process.env.POSTHOG_PROJECT_TOKEN
-  || process.env.NEXT_PUBLIC_POSTHOG_KEY
-  || process.env.NEXT_PUBLIC_sigrank_POSTHOG_PROJECT_TOKEN
-  || process.env.sigrank_POSTHOG_PROJECT_TOKEN;
-const _phHost = process.env.NEXT_PUBLIC_POSTHOG_HOST
-  || process.env.POSTHOG_HOST
-  || process.env.NEXT_PUBLIC_sigrank_POSTHOG_HOST
-  || "https://us.i.posthog.com";
-export const posthogMcp: PostHog | null = _phToken
-  ? new PostHog(_phToken, {
-      host: _phHost,
-      flushAt: 1,
-      flushInterval: 0,
-      requestTimeout: 5000,
-      enableExceptionAutocapture: true,
-    })
-  : null;
+// MCP analytics client: shared with the Analyst plugin server (lib/mcp/posthog.ts).
+export { posthogMcp };
 
 /**
  * Create a SignalAF MCP server with all tools, resources, and prompts registered.
@@ -88,16 +72,13 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     },
   );
 
-  if (posthogMcp) {
-    // Disable exception autocapture for MCP tool errors. Tool handlers return
-    // isError: true for legitimate user errors (invalid_arguments,
-    // operator_not_found) — these are expected application-level errors, not
-    // bugs. Without this flag, @posthog/mcp captures every isError response
-    // as a $exception event, polluting PostHog error tracking with user errors.
-    // Tool errors are still captured as $mcp_tool_call events with isError: true
-    // in the properties, which is the correct way to track them as data.
-    instrument(server, posthogMcp, { enableExceptionAutocapture: false });
-  }
+  // PostHog MCP analytics with the shared SigRank options (lib/mcp/analytics):
+  // no exception autocapture for expected isError results, no parameters
+  // injected into tool schemas, and surface/traffic labels on every event.
+  // Every tool name this endpoint serves (its own 16 plus the legacy Exchange
+  // bridge) counts as known; unknown tools are tracked separately from probes.
+  const ownTools = new Set<string>(TOOLS.map((t) => t.name));
+  instrumentMcp(server, posthogMcp, (name) => ownTools.has(name) || isExchangeTool(name));
 
   // ── Register all 16 SigRank tools ──────────────────────────────────────
   // Each tool's handler delegates to the existing callTool dispatcher,
@@ -105,9 +86,9 @@ export function createSigrankServer(req?: NextRequest): McpServer {
   // fromJsonSchema wraps raw JSON Schema into StandardSchema for the SDK.
   for (const tool of TOOLS) {
     const toolName = tool.name;
-    const inputSchema = fromJsonSchema(
-      tool.inputSchema as Record<string, unknown>,
-    ) as StandardSchemaWithJSON<Record<string, unknown>, Record<string, unknown>>;
+    // Unknown extra properties are ignored (not rejected); validation errors
+    // list the required fields and an example call.
+    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>);
     const outputSchema =
       "outputSchema" in tool && tool.outputSchema
         ? (fromJsonSchema(
@@ -126,15 +107,19 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     const toolHandler = async (
       args: Record<string, unknown>,
     ): Promise<CallToolResult> => {
-      const toolArgs =
+      const { [IGNORED_ARGUMENTS_KEY]: ignoredArguments, ...toolArgs } =
         args && typeof args === "object" && !Array.isArray(args)
           ? (args as Record<string, unknown>)
-          : {};
-      const result = (await callTool(
+          : ({} as Record<string, unknown>);
+      const rawResult = (await callTool(
         toolName,
         toolArgs,
         req!,
       )) as CallToolResult;
+      // Unknown extra properties are ignored, and reported back here.
+      const result: CallToolResult = Array.isArray(ignoredArguments) && ignoredArguments.length
+        ? { ...rawResult, _meta: { ...rawResult._meta, ignored_arguments: ignoredArguments } }
+        : rawResult;
 
       // Record observability with the ACTUAL result and ACTUAL duration
       // (measured from request start through tool execution). This restores
@@ -193,12 +178,20 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     );
   }
 
-  // ── Register all 5 prompts ─────────────────────────────────────────────
+  // ── Register all prompts ─────────────────────────────────────────────
   for (const prompt of PROMPTS) {
     const promptName = prompt.name;
+    // Declare each argument (as an optional string) so the SDK parses the
+    // request's arguments and hands them to the handler. Without a schema the
+    // arguments are dropped.
+    const argShape: Record<string, z.ZodOptional<z.ZodString>> = {};
+    for (const arg of prompt.arguments ?? []) {
+      argShape[arg.name] = z.string().optional().describe(arg.description);
+    }
     const promptConfig = {
       title: prompt.title,
       description: prompt.description,
+      ...(Object.keys(argShape).length ? { argsSchema: z.object(argShape) } : {}),
     };
 
     const promptHandler: PromptCallback<StandardSchemaWithJSON> = (args) => {
@@ -226,7 +219,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
  */
 export const SERVER_INFO = {
   name: "sigrank",
-  title: "Upsilon — SignalAF Measurement Engine",
+  title: SIGRANK_DISCOVERY_TITLE,
   version: "1.0.0",
   description:
     `Upsilon is SignalAF's privacy-preserving AI operator measurement engine and reference implementation for ${SIGRANK_STANDARD_VERSION}. SigRank is its public leaderboard and proof surface.`,

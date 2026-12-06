@@ -21,6 +21,9 @@ export const FLAG_EXCHANGE_SEARCH = "exchange_search";
 export const FLAG_VERCEL_MARKETPLACE_BADGE = "vercel_marketplace_badge";
 export const FLAG_AGENT_EMAIL_NOTIFICATIONS = "agent_email_notifications";
 export const FLAG_FIELDHUB_PAGE = "fieldhub-page";
+export const FLAG_EXCHANGE_PUBLIC_PORTFOLIOS = "exchange_public_portfolios";
+export const FLAG_EXCHANGE_EXPERIMENT_RECOGNITION = "exchange_experiment_recognition";
+export const FLAG_INTEGRITY_MARK = "integrity_mark";
 
 /**
  * Site-wide gates are not personalized: a fixed distinctId keeps every
@@ -62,4 +65,34 @@ export function agentEmailNotificationsEnabled(distinctId: string): Promise<bool
  */
 export function fieldhubPageEnabled(): Promise<boolean> {
   return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_FIELDHUB_PAGE, true);
+}
+
+/**
+ * exchange_public_portfolios — gates the opt-in public contributor pages
+ * (/exchange/contributors/{handle}) and the opt-in itself. Fails CLOSED: off
+ * unless the flag is explicitly on, and off when PostHog cannot decide.
+ */
+export function exchangePublicPortfoliosEnabled(): Promise<boolean> {
+  return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_EXCHANGE_PUBLIC_PORTFOLIOS, false);
+}
+
+/**
+ * exchange_experiment_recognition — gates the recognition experiment (agents on
+ * the `notice` arm see a milestone notice with a verdict; `control` sees none).
+ * Fails CLOSED: while off, or when PostHog cannot decide, no agent is assigned an
+ * arm and nothing changes. Site-wide on/off only; arms are assigned by
+ * lib/exchange/experiments.ts, not by a PostHog rollout percentage.
+ */
+export function exchangeRecognitionExperimentEnabled(): Promise<boolean> {
+  return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_EXCHANGE_EXPERIMENT_RECOGNITION, false);
+}
+
+/**
+ * integrity_mark — gates the small "integrity checked" mark on board and
+ * leaderboard rows. Fails CLOSED and stays off until the false-alarm rate of
+ * the checks on real operators is known; the full Integrity panel on the
+ * profile is not behind this flag (it only renders when a signed block exists).
+ */
+export function integrityMarkEnabled(): Promise<boolean> {
+  return isFeatureEnabledServer(SITE_DISTINCT_ID, FLAG_INTEGRITY_MARK, false);
 }

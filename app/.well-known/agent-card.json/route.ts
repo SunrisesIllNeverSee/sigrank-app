@@ -13,6 +13,7 @@
 
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { MCP_LATEST_PROTOCOL_VERSION } from "@/lib/mcp/contract";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
 
 export const revalidate = 3600;
@@ -22,7 +23,7 @@ export async function GET() {
     {
       url: `${SITE_ORIGIN}/api/mcp`,
       protocolBinding: "MCP",
-      protocolVersion: "2025-06-18",
+      protocolVersion: MCP_LATEST_PROTOCOL_VERSION,
     },
   ];
 

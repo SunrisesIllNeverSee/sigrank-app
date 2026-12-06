@@ -4,7 +4,9 @@
  * Static routes are listed with their natural change frequency. Operator
  * profile routes (/user/<codename>) come from the claimed-operator data layer
  * filtered through the shared search-indexing policy (lib/seo/indexing-policy.ts)
- * — a URL appears here iff its page is eligible for `index,follow`. Board
+ * — a URL appears here iff its page is eligible for `index,follow`. Since the
+ * owner decision of 2026-12-01 that policy is switched off for all profiles,
+ * so the sitemap carries no /user/* URL. Board
  * windows + wiki subpages are enumerated from their source-of-truth arrays.
  *
  * Freshness contract (SEARCH-RECOVERY Phase 1): no synthesized lastModified.
@@ -16,6 +18,7 @@ import type { MetadataRoute } from "next";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { getIndexableOperatorRows } from "@/lib/board";
 import { BOARD_WINDOWS } from "@/lib/board/windows";
+import { OPERATOR_PROFILES_SEARCH_INDEXABLE } from "@/lib/seo/indexing-policy";
 import {
   staticSitemapEntries,
   operatorSitemapEntries,
@@ -42,14 +45,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // not the indexing contract). Each row passes through the shared policy, so
   // sitemap membership == the page's index,follow eligibility. Data-layer
   // failure leaves a valid partial sitemap rather than erroring the route.
+  //
+  // Owner decision 2026-12-01: profiles are out of the index for now
+  // (OPERATOR_PROFILES_SEARCH_INDEXABLE = false), so no profile URL is emitted
+  // and the operator query is skipped entirely. Flipping the switch back
+  // restores the entries with no change here.
   let operatorEntries: MetadataRoute.Sitemap = [];
-  try {
-    operatorEntries = operatorSitemapEntries(
-      await getIndexableOperatorRows(),
-      SITE_ORIGIN,
-    );
-  } catch {
-    // Data layer unreachable — skip operator entries (sitemaps can be partial)
+  if (OPERATOR_PROFILES_SEARCH_INDEXABLE) {
+    try {
+      operatorEntries = operatorSitemapEntries(
+        await getIndexableOperatorRows(),
+        SITE_ORIGIN,
+      );
+    } catch {
+      // Data layer unreachable — skip operator entries (sitemaps can be partial)
+    }
   }
 
   return [...entries, ...operatorEntries];

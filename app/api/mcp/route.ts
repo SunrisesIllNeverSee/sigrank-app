@@ -21,9 +21,9 @@
  *
  * Domain logic lives in:
  *   - lib/mcp/server.ts (McpServer factory + tool/resource/prompt registration)
- *   - lib/mcp/tools/index.ts (15 tool definitions + callTool dispatcher)
- *   - lib/mcp/resources/index.ts (6 resource definitions + readResource)
- *   - lib/mcp/prompts/index.ts (5 prompt definitions + getPrompt)
+ *   - lib/mcp/tools/index.ts (tool definitions + callTool dispatcher)
+ *   - lib/mcp/resources/index.ts (resource definitions + readResource)
+ *   - lib/mcp/prompts/index.ts (prompt definitions + getPrompt)
  */
 
 import type { NextRequest } from "next/server";
@@ -36,6 +36,8 @@ import {
   type RpcRequest,
 } from "@/lib/mcp/protocol";
 import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { recordMcpRejection } from "@/lib/mcp/rejection-telemetry";
+import { trustedClientIp } from "@/lib/mcp/untrusted";
 import { createSigrankServer } from "@/lib/mcp/server";
 // Compatibility bridge: legacy Exchange tool calls through /api/mcp are
 // dispatched to the shared Exchange dispatcher. Exchange tools are NOT
@@ -51,6 +53,8 @@ import {
   hashIp,
   deriveAuthTier,
 } from "@/lib/exchange/mcp-observability";
+import { classifyMcpToolResult, exchangeToolRefs } from "@/lib/mcp/tool-result";
+import { requestHost } from "@/lib/infra/request-host";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { posthogMcp } from "@/lib/mcp/server";
 
@@ -59,6 +63,9 @@ import { posthogMcp } from "@/lib/mcp/server";
 // handles both modern (2026-07-28) and legacy (2025-era) protocol traffic.
 // The factory receives { era, authInfo?, requestInfo } — we use requestInfo
 // to pass the request context to callTool for shareable URL generation.
+/** Same cap as the Exchange route: a longer batch is refused before the SDK sees it. */
+const MAX_BATCH_LENGTH = 10;
+
 const mcpHandler = createMcpHandler(({ requestInfo }) => {
   // requestInfo is the standard Request object; cast to NextRequest for
   // callTool which may use req.nextUrl or headers.
@@ -69,6 +76,7 @@ const mcpHandler = createMcpHandler(({ requestInfo }) => {
 export async function POST(req: NextRequest) {
   // 1. Origin validation
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const limited = await mcpRateLimitResponse(req, "main");
@@ -78,7 +86,12 @@ export async function POST(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   const clientName = req.headers.get("mcp-client-name") ?? undefined;
   const clientVersion = req.headers.get("mcp-client-version") ?? undefined;
-  const ipHash = hashIp(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim());
+  const ipHash = hashIp(trustedClientIp(req.headers));
+  const host = requestHost(req);
+  const requestTelemetry = {
+    user_agent: req.headers.get("user-agent") ?? undefined,
+    protocol_version: req.headers.get("mcp-protocol-version") ?? undefined,
+  };
 
   // 2. Parse the request body to check for Exchange tool calls and record telemetry
   let message: RpcRequest;
@@ -87,11 +100,59 @@ export async function POST(req: NextRequest) {
     rawBody = await req.text();
     message = JSON.parse(rawBody) as RpcRequest;
   } catch {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "parse_error" });
     return rpcError(null, -32700, "Parse error", undefined, 400);
   }
 
-  if (message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    return rpcError(message.id ?? null, -32600, "Invalid Request", undefined, 400);
+  // A JSON-RPC batch (legacy 2025-era clients) of up to MAX_BATCH_LENGTH goes
+  // to the SDK, which answers each message or refuses the batch as its protocol
+  // era requires (initialize is never allowed inside a batch). tools/list items
+  // are recorded here; SigRank tools/call items are recorded by the tool handler.
+  // The Exchange bridge handles single messages only: an Exchange tool inside a
+  // batch reaches the SDK, which does not register it, so it never runs.
+  if (Array.isArray(message)) {
+    const batch = message as unknown[];
+    if (batch.length > MAX_BATCH_LENGTH) {
+      await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "batch_too_large", clientName });
+      return rpcError(null, -32600, `Invalid Request: batch exceeds ${MAX_BATCH_LENGTH} messages`, undefined, 400);
+    }
+    const forwarded = new Headers(req.headers);
+    forwarded.delete("content-length");
+    forwarded.set("x-mcp-start-time", String(startTime));
+    forwarded.set("x-request-id", requestId);
+    const response = await mcpHandler.fetch(new Request(req.url, { method: "POST", headers: forwarded, body: rawBody }));
+    // One row per accepted batch that lists tools, written only after the SDK
+    // has answered, so a refused batch is never counted as a success.
+    const toolsListItems = batch.filter(
+      (item) => !!item && typeof item === "object" && (item as Partial<RpcRequest>).method === "tools/list",
+    ).length;
+    if (response.status < 400 && toolsListItems > 0) {
+      await recordMcpCall({
+        ...requestTelemetry,
+        request_id: requestId,
+        server_id: "sigrank",
+        transport: "remote_mcp",
+        operation: "tools_list",
+        auth_tier: "anonymous",
+        result: "success",
+        duration_ms: Date.now() - startTime,
+        ip_hash: ipHash,
+        client_name: clientName,
+        client_version: clientVersion,
+        host,
+        metadata: { batch: true, items: toolsListItems },
+      });
+    }
+    try {
+      return response;
+    } finally {
+      await posthogMcp?.flush().catch(() => {});
+    }
+  }
+
+  if (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 400, reason: "invalid_request", clientName });
+    return rpcError(message?.id ?? null, -32600, "Invalid Request", undefined, 400);
   }
 
   const id = message.id ?? null;
@@ -100,20 +161,25 @@ export async function POST(req: NextRequest) {
   // 3. Observability for initialize and tools/list
   if (method === "initialize") {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "sigrank",
       transport: "remote_mcp",
       operation: "initialize",
+      protocol_version: message.params?.protocolVersion ?? requestTelemetry.protocol_version,
+      client_info: message.params?.clientInfo,
       result: "success",
       duration_ms: Date.now() - startTime,
       ip_hash: ipHash,
       client_name: clientName,
       client_version: clientVersion,
+      host,
     });
   }
 
   if (method === "tools/list") {
     await recordMcpCall({
+      ...requestTelemetry,
       request_id: requestId,
       server_id: "sigrank",
       transport: "remote_mcp",
@@ -124,6 +190,7 @@ export async function POST(req: NextRequest) {
       ip_hash: ipHash,
       client_name: clientName,
       client_version: clientVersion,
+      host,
     });
   }
 
@@ -142,11 +209,13 @@ export async function POST(req: NextRequest) {
       if (scopeError) {
         const authTier = deriveAuthTier(scopes);
         await recordMcpCall({
+          ...requestTelemetry,
           request_id: requestId,
           server_id: "sigrank",
           transport: "remote_mcp",
           operation: "tools_call",
           tool_name: name,
+          known_tool: true,
           auth_tier: authTier,
           scopes: [...scopes],
           result: "denied",
@@ -155,6 +224,7 @@ export async function POST(req: NextRequest) {
           ip_hash: ipHash,
           client_name: clientName,
           client_version: clientVersion,
+          host,
           metadata: { legacy_bridge: true },
         });
         return jsonRpc(id, scopeError);
@@ -166,18 +236,22 @@ export async function POST(req: NextRequest) {
         result = await dispatchExchangeTool(name, toolArgs, req);
       } catch {
         await recordMcpCall({
+          ...requestTelemetry,
           request_id: requestId,
           server_id: "sigrank",
           transport: "remote_mcp",
           operation: "tools_call",
           tool_name: name,
+          known_tool: true,
           auth_tier: deriveAuthTier(scopes),
           scopes: [...scopes],
           result: "error",
+          error_code: "internal_error",
           duration_ms: Date.now() - startTime,
           ip_hash: ipHash,
           client_name: clientName,
           client_version: clientVersion,
+          host,
           metadata: { legacy_bridge: true },
         });
         return rpcError(id, -32603, "Internal error", { tool: name });
@@ -201,22 +275,23 @@ export async function POST(req: NextRequest) {
       }
 
       // Record the legacy bridge call
-      const isError = result && typeof result === "object" && "isError" in result
-        ? (result as { isError: boolean }).isError
-        : false;
       await recordMcpCall({
+        ...requestTelemetry,
         request_id: requestId,
         server_id: "sigrank",
         transport: "remote_mcp",
         operation: "tools_call",
         tool_name: name,
+        known_tool: true,
         auth_tier: deriveAuthTier(scopes),
         scopes: [...scopes],
-        result: isError ? "error" : "success",
+        ...classifyMcpToolResult(result),
+        ...exchangeToolRefs(name, toolArgs, result),
         duration_ms: Date.now() - startTime,
         ip_hash: ipHash,
         client_name: clientName,
         client_version: clientVersion,
+        host,
         metadata: { legacy_bridge: true },
       });
 
@@ -226,6 +301,7 @@ export async function POST(req: NextRequest) {
         "exchange_mcp_legacy_bridge_call",
         {
           tool_name: name,
+          known_tool: true,
           migration_target: "https://signalaf.com/api/exchange/mcp",
           removal_date: "2026-12-31",
           client_name: clientName ?? null,
@@ -271,6 +347,25 @@ export async function POST(req: NextRequest) {
   });
 
   const response = await mcpHandler.fetch(sdkRequest);
+  if (method === "server/discover" && response.status < 400) {
+    // Stateless 2026-07-28 discovery, recorded as its own operation so the
+    // legacy initialize / tools_list series keep their historical meaning.
+    // Judged on HTTP status only: the body may be a stream and is not read here.
+    await recordMcpCall({
+      ...requestTelemetry,
+      request_id: requestId,
+      server_id: "sigrank",
+      transport: "remote_mcp",
+      operation: "server_discover",
+      auth_tier: "anonymous",
+      result: "success",
+      duration_ms: Date.now() - startTime,
+      ip_hash: ipHash,
+      client_name: clientName,
+      client_version: clientVersion,
+      host,
+    });
+  }
   try {
     return response;
   } finally {
@@ -282,6 +377,7 @@ export async function POST(req: NextRequest) {
 // GET is used for SSE streams in legacy (2025-era) protocol mode
 export async function GET(req: NextRequest) {
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const response = await mcpHandler.fetch(req as unknown as Request);
@@ -296,6 +392,7 @@ export async function GET(req: NextRequest) {
 // DELETE is used for session cleanup in legacy (2025-era) protocol mode
 export async function DELETE(req: NextRequest) {
   if (!allowedOrigin(req)) {
+    await recordMcpRejection({ req, server: "sigrank", route: "/api/mcp", status: 403, reason: "origin_forbidden" });
     return new Response("Forbidden", { status: 403 });
   }
   const response = await mcpHandler.fetch(new Request(req.url, { method: "DELETE", headers: req.headers }));

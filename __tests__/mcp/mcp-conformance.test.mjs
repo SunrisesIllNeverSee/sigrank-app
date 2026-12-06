@@ -157,10 +157,6 @@ test("protocol.ts preserves PROTOCOL_VERSION = 2025-06-18", () => {
   assert.match(protocolSource, /2025-06-18/);
 });
 
-test("protocol.ts preserves SUPPORTED_VERSIONS with 2025-03-26", () => {
-  assert.match(protocolSource, /2025-03-26/);
-});
-
 test("protocol.ts preserves Cache-Control: no-store", () => {
   assert.match(protocolSource, /no-store/);
 });
@@ -184,11 +180,11 @@ test("resources/index.ts defines 8 resources", () => {
   assert.equal(matches.length, 8);
 });
 
-test("prompts/index.ts defines 5 prompts", () => {
-  const matches = promptsSource.match(/name:\s*["'](benchmark-my-operator|how-do-i-reach-top-10|explain-my-signature|diagnose-inefficiency|field-anomaly-report)["']/g);
+test("prompts/index.ts defines 6 prompts", () => {
+  const matches = promptsSource.match(/name:\s*["'](benchmark-my-operator|how-do-i-reach-top-10|explain-my-signature|diagnose-inefficiency|field-anomaly-report|measure-yourself)["']/g);
   assert.ok(matches);
   const unique = new Set(matches.map((m) => m.match(/["']([^"']+)["']/)[1]));
-  assert.equal(unique.size, 5);
+  assert.equal(unique.size, 6);
 });
 
 // ─── Frozen cascade outputs (canonical invariants) ──────────────────────────
@@ -248,12 +244,8 @@ test("cascade: zero input returns null metrics", () => {
   assert.equal(c.leverage, null);
 });
 
-// ─── Legacy protocol version support ────────────────────────────────────────
+// ─── Protocol version negotiation ───────────────────────────────────────────
 
-test("protocol.ts supports legacy version 2025-03-26", () => {
-  assert.match(protocolSource, /2025-03-26/);
-});
-
-test("protocol.ts negotiateProtocolVersion falls back to current version", () => {
-  assert.match(protocolSource, /negotiateProtocolVersion/);
+test("protocol.ts has no route-side negotiation helper (SDK owns negotiation)", () => {
+  assert.doesNotMatch(protocolSource, /negotiateProtocolVersion/);
 });

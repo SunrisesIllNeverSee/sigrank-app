@@ -9,13 +9,16 @@
  * opens /user/<codename>.
  */
 import Link from "next/link";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { memo } from "react";
 import type { LiveOperator } from "@/lib/board/live-types";
 import { buildArchetypeWord, type BuildArchetypeKey } from "@/lib/analytics/build-archetypes";
 import { Sparkline } from "../live/rows";
 import { avatarStyle, isVerifiedOp } from "../live/utils";
 import type { ColMode, ViewMode } from "../live/rows";
+import { YouCard } from "../live/RankMe";
 import "./board-mobile.css";
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 
 export interface BoardCardsProps {
   /** [operator, index into the full field] — the same pairs the table maps. */
@@ -24,6 +27,8 @@ export interface BoardCardsProps {
   viewMode: ViewMode;
   /** The signed-in operator's codename, if linked. */
   ownCodename: string | null;
+  /** Pin the ghost "You" card above #1 (signed-out visitors). */
+  showYou?: boolean;
 }
 
 /** "kinetic", "input-bound" → "kinetic", "input bound"; unknown keys → null. */
@@ -54,12 +59,12 @@ const Card = memo(function Card({
   const top = r <= 3 ? ` bc-top${r}` : "";
   return (
     <li className={`bc${own ? " bc-me" : ""}${top}`} data-op={i} data-own={own || undefined}>
-      <Link href={href} className="bc-main" aria-current={own ? "true" : undefined}>
+      <Link href={href} rel={profileLinkRel(o.indexable)} className="bc-main" aria-current={own ? "true" : undefined}>
         <span className="bc-rk">{r}</span>
         <span className="bc-av" style={avatarStyle(i)} aria-hidden="true">
           {o.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element -- operator avatar URL; fixed 36px tile */
-            <img src={o.avatarUrl} alt="" loading="lazy" />
+            <img src={o.avatarUrl} alt={avatarAlt(o.name)} loading="lazy" />
           ) : (
             (o.name[0] ?? "·")
           )}
@@ -89,9 +94,10 @@ const Card = memo(function Card({
   );
 });
 
-export function BoardCards({ rows, colMode, viewMode, ownCodename }: BoardCardsProps) {
+export function BoardCards({ rows, colMode, viewMode, ownCodename, showYou = false }: BoardCardsProps) {
   return (
     <ol className="bc-list" aria-label="Ranked operators">
+      {showYou && <YouCard />}
       {rows.map(([o, i], d) => (
         <Card
           key={`${i}-${o.codename}`}

@@ -25,6 +25,8 @@ export interface RecordTickerItem {
   value: string;
   /** Link target (operator profile). */
   href: string;
+  /** "nofollow" when the profile is not index-eligible. */
+  rel?: "nofollow";
   /** When true, the holder is an outlier — red asterisk (owner 2026-07-14). */
   outlier?: boolean;
 }
@@ -45,6 +47,7 @@ export function RecordTicker({ items }: { items: RecordTickerItem[] }) {
           <Link
             key={`${it.board}-${i}`}
             href={it.href}
+            rel={it.rel}
             className={`flex shrink-0 items-center gap-2 rounded-md border-l-2 bg-bg-elevated/60 px-3 py-1.5 transition-colors hover:bg-bg-elevated ${
               i % 2 === 0 ? "border-l-gold" : "border-l-accent"
             }`}

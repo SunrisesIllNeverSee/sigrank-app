@@ -7,16 +7,76 @@ let initialized = false;
 // The real posthog instance — null until dynamically imported + initialized.
 let realPosthog: typeof posthogType | null = null;
 
+// Set when the dynamic import fails (offline, blocker). The proxy then goes back
+// to plain no-ops so nothing is queued that could never be flushed.
+let loadFailed = false;
+
+// Fire-and-forget methods that are safe to defer. Calls made before the lazy
+// import resolves are queued and replayed in order right after `init`, so the
+// first `$pageview` of a page load is no longer lost (MEAS-01). Methods that
+// return a value (get_distinct_id, isFeatureEnabled, ...) are NOT queued: they
+// keep returning undefined until the SDK is ready.
+const QUEUED_METHODS = new Set([
+  "capture",
+  "captureException",
+  "register",
+  "register_once",
+  "identify",
+  "reset",
+  "group",
+  "setPersonProperties",
+]);
+
+/** Upper bound on deferred calls; the oldest call is dropped past this. */
+export const MAX_QUEUED_CALLS = 50;
+
+type QueuedCall = { method: string; args: unknown[] };
+let pending: QueuedCall[] = [];
+
+/** True when a project key is configured (standard name or the Vercel integration name). */
+export function hasPostHogKey(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.NEXT_PUBLIC_sigrank_POSTHOG_PROJECT_TOKEN,
+  );
+}
+
+/** Number of calls waiting for the SDK (exposed for tests). */
+export function queuedCallCount(): number {
+  return pending.length;
+}
+
+function flushPending(ph: typeof posthogType) {
+  const calls = pending;
+  pending = [];
+  for (const { method, args } of calls) {
+    try {
+      (ph as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args);
+    } catch {
+      /* analytics must never throw into the app */
+    }
+  }
+}
+
 /**
- * Lazy proxy: forwards calls to the real posthog once loaded, no-ops otherwise.
- * This lets us dynamic-import posthog-js (217KB) so it's NOT in the initial
- * bundle. All track.* calls are already guarded by `if (on())` which checks
- * the env key, so the no-op proxy is safe for local/mock builds.
+ * Lazy proxy: forwards calls to the real posthog once loaded. Before that,
+ * side-effect calls (capture, register, identify, reset, ...) are queued
+ * (bounded) and replayed after init, but only once initPostHog() has started,
+ * so with no project key nothing is retained and nothing is sent. Everything
+ * else no-ops. posthog-js (217KB) stays out of the initial bundle.
  */
 const posthog = new Proxy({} as typeof posthogType, {
   get(_target, prop: string) {
     if (realPosthog) {
       return (realPosthog as unknown as Record<string, unknown>)[prop];
+    }
+    if (initialized && !loadFailed && QUEUED_METHODS.has(prop)) {
+      return (...args: unknown[]) => {
+        if (realPosthog) {
+          return (realPosthog as unknown as Record<string, (...a: unknown[]) => unknown>)[prop](...args);
+        }
+        if (pending.length >= MAX_QUEUED_CALLS) pending.shift();
+        pending.push({ method: prop, args });
+      };
     }
     // Return a no-op function for method calls, undefined for property access
     return () => {};
@@ -39,9 +99,16 @@ export async function initPostHog() {
     || process.env.NEXT_PUBLIC_sigrank_POSTHOG_PROJECT_TOKEN;
   if (!key || typeof window === "undefined" || initialized) return;
   initialized = true;
-  const mod = await import("posthog-js");
-  realPosthog = mod.default;
-  realPosthog.init(key, {
+  let mod: typeof import("posthog-js");
+  try {
+    mod = await import("posthog-js");
+  } catch {
+    loadFailed = true; // chunk failed to load (offline, blocker): stop queuing for good
+    pending = []; // and drop what was queued, never retain
+    return;
+  }
+  const ph = mod.default;
+  ph.init(key, {
     // Talk to our own origin (/ingest) — the next.config.ts reverse proxy forwards
     // to PostHog cloud. Keeps analytics alive past ad-blockers + no third-party domain.
     api_host: "/ingest",
@@ -69,6 +136,9 @@ export async function initPostHog() {
       maskTextSelector: "*",
     },
   });
+  // Publish the instance only after init, then replay anything captured while loading.
+  realPosthog = ph;
+  flushPending(ph);
 }
 
 export { posthog };

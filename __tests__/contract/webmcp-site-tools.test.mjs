@@ -87,11 +87,10 @@ test("WebMCP: AbortController prevents duplicate registration", () => {
     `every registerTool call must pass { signal } (registers: ${registerCount}, signals: ${signalCount})`);
 });
 
-test("WebMCP: useEffect dependency array is empty (run once per mount)", () => {
+test("WebMCP: registration follows client-side route transitions", () => {
   const src = source();
-  // The useEffect must have an empty dependency array to avoid re-running
-  // on every render, which would cause duplicate registration.
-  assert.ok(src.includes("}, []);"), "useEffect must have empty dependency array");
+  assert.ok(src.includes("usePathname()"));
+  assert.ok(src.includes("}, [pathname]);"));
 });
 
 // ─── Domain binding tests ───────────────────────────────────────────────────
@@ -117,7 +116,7 @@ test("WebMCP: hostname is derived from window.location (trusted context)", () =>
 test("WebMCP: Exchange tools only registered on /exchange* pages", () => {
   const src = source();
   assert.ok(src.includes('pathname === "/exchange"'), "must check for /exchange path");
-  assert.ok(src.includes('pathname.startsWith("/exchange/")'),
+  assert.ok(src.includes('pathname?.startsWith("/exchange/")'),
     "must check for /exchange/ subpaths");
   // The isExchangePage guard must wrap all Exchange tool registrations
   assert.ok(src.includes("isExchangePage"), "must use isExchangePage guard");

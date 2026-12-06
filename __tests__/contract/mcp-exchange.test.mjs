@@ -37,6 +37,7 @@ async function source(relPath) {
 // ─── MCP tool registry tests ─────────────────────────────────────────────────
 
 const EXPECTED_EXCHANGE_TOOLS = [
+  "exchange_how_to_participate",
   "exchange_discover_domain",
   "exchange_get_policy",
   "exchange_preflight",
@@ -44,6 +45,7 @@ const EXPECTED_EXCHANGE_TOOLS = [
   "exchange_list_signals",
   "exchange_get_signal",
   "exchange_get_attempt",
+  "exchange_validate_submission",
   "exchange_create_attempt",
   "exchange_submit_attempt",
   "exchange_create_proposal_from_attempt",
@@ -67,7 +69,10 @@ test("SigRank MCP route does NOT include Exchange tool definitions", async () =>
 });
 
 test("Exchange MCP route includes all expected Exchange tools in dispatch", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  // Handlers live in the SDK adapter the route mounts (createMcpHandler).
+  const routeSrc = await source("app/api/exchange/mcp/route.ts");
+  assert.match(routeSrc, /createExchangeServer/);
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   // The route imports from mcp-server which has the definitions
   assert.match(route, /filterExchangeToolsByScope/);
   assert.match(route, /dispatchExchangeTool/);
@@ -82,7 +87,7 @@ test("Exchange tool schemas reject unknown properties (additionalProperties: fal
 
 test("Read-only Exchange tools have readOnlyHint: true", async () => {
   const mod = await source("lib/exchange/mcp-server.ts");
-  const readOnlyTools = ["exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt"];
+  const readOnlyTools = ["exchange_how_to_participate", "exchange_discover_domain", "exchange_get_policy", "exchange_preflight", "exchange_list_signals", "exchange_get_signal", "exchange_get_attempt", "exchange_validate_submission"];
   for (const tool of readOnlyTools) {
     const toolIdx = mod.indexOf(`name: "${tool}"`);
     assert.ok(toolIdx > -1, `Tool ${tool} must exist`);
@@ -146,13 +151,13 @@ test("Exchange MCP server module dispatches all Exchange tools", async () => {
 });
 
 test("Exchange MCP route implements scope-based filtering", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /resolveScopes/);
   assert.match(route, /filterExchangeToolsByScope/);
 });
 
 test("Exchange MCP route enforces scopes at tools/call time", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /enforceScopeForCall/);
 });
 
@@ -394,9 +399,9 @@ test("sitemap inventory declares /exchange route", async () => {
   assert.match(sitemap, /path: "\/exchange"/);
 });
 
-test("sitemap inventory declares /exchange/signals route", async () => {
+test("sitemap inventory does NOT submit /exchange/signals (thin page; live, not submitted — 2026-11-30)", async () => {
   const sitemap = await source("lib/seo/sitemap-entries.ts");
-  assert.match(sitemap, /path: "\/exchange\/signals"/);
+  assert.doesNotMatch(sitemap, /path: "\/exchange\/signals"/);
 });
 
 test("sitemap inventory declares /exchange/propose route", async () => {
@@ -836,18 +841,20 @@ test("R2-Fix 4: handleSubmitAttempt validates required_fields for JSON submissio
     mod.indexOf("export async function handleSubmitAttempt"),
     mod.indexOf("const bodyHash"),
   );
-  assert.match(submitSection, /required_fields/,
-    "handleSubmitAttempt must reference required_fields");
-  assert.match(submitSection, /signal\.submission\.required_fields\.length > 0/,
-    "Must check required_fields length");
-  assert.match(submitSection, /JSON\.parse\(body\)/,
-    "Must parse JSON body for validation");
-  assert.match(submitSection, /missing\.length > 0/,
-    "Must check for missing fields");
-  assert.match(submitSection, /missing_fields: missing/,
+  assert.match(submitSection, /validateSubmissionFormat\(signal\.submission/,
+    "handleSubmitAttempt must use the shared format validation");
+  assert.match(submitSection, /missing_fields/,
     "Must return missing_fields in the error response");
+  // The shared function owns the checks.
+  const shared = await source("lib/exchange/submission-validation.ts");
+  assert.match(shared, /required_fields\.length === 0/,
+    "Must check required_fields length");
+  assert.match(shared, /JSON\.parse\(input\.body\)/,
+    "Must parse JSON body for validation");
+  assert.match(shared, /missing\.length > 0/,
+    "Must check for missing fields");
   // Must skip validation for non-JSON media types
-  assert.match(submitSection, /mediaType\.includes\("application\/json"\)/,
+  assert.match(shared, /mediaType\.includes\("application\/json"\)/,
     "Must only validate required_fields for application/json media type");
 });
 
@@ -874,12 +881,12 @@ test("R2-Fix 5b: enforceScopeForCall returns error when scope is missing", async
 });
 
 test("R2-Fix 5c: Exchange MCP route enforces scopes at tools/call time", async () => {
-  const route = await source("app/api/exchange/mcp/route.ts");
+  const route = await source("lib/exchange/mcp-sdk-server.ts");
   assert.match(route, /enforceScopeForCall/,
     "Exchange MCP route must import and call enforceScopeForCall");
   // The enforcement must be in the tools/call handler, before the dispatch
-  const callHandlerStart = route.indexOf('method === "tools/call"');
-  const callHandlerEnd = route.indexOf("return jsonRpc(id, result);", callHandlerStart);
+  const callHandlerStart = route.indexOf('setRequestHandler("tools/call"');
+  const callHandlerEnd = route.indexOf("return result as never;", callHandlerStart);
   const callSection = route.slice(callHandlerStart, callHandlerEnd);
   assert.match(callSection, /enforceScopeForCall/,
     "enforceScopeForCall must be called in the tools/call handler");

@@ -66,6 +66,38 @@ export const sourceAttestationSchema = z
   })
   .strict();
 
+/**
+ * Optional Tokenpull Integrity block (signed with the snapshot). Evidence summary
+ * only: scores and counts, never text, line numbers or session ids. Check and
+ * code names are free-form lowercase identifiers so new checks need no deploy;
+ * the shape is bounded so the block cannot be used to smuggle free text.
+ */
+const integrityName = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,47}$/)
+  .refine((n) => !["__proto__", "constructor", "prototype"].includes(n), "reserved name");
+export const integrityCheckSchema = z
+  .object({
+    // flags and score are both null when the check did not run.
+    flags: z.number().int().min(0).max(1_000_000).nullable(),
+    score: z.number().min(-1_000_000).max(1_000_000).nullable(),
+    codes: z.record(integrityName, z.number().int().min(0).max(1_000_000)),
+  })
+  .strict()
+  .refine((c) => Object.keys(c.codes).length <= 40, "too many codes");
+export const integrityBlockSchema = z
+  .object({
+    tool: z.literal("tokenpull-integrity"),
+    version: z.string().regex(/^[0-9A-Za-z.+-]{1,32}$/),
+    hash: z.string().regex(/^[0-9a-f]{16}$/),
+    window: z.enum(["7d", "30d", "90d", "all"]),
+    checks: z
+      .record(integrityName, integrityCheckSchema)
+      .refine((c) => Object.keys(c).length <= 20, "too many checks"),
+    flagCount: z.number().int().min(0).max(10_000_000),
+  })
+  .strict();
+
 export const snapshotPayloadSchema = z
   .object({
     schema_version: z.union([z.literal("1.0"), z.literal("1.1")]),
@@ -177,6 +209,11 @@ export const snapshotPayloadSchema = z
     // When present, the server stores + cross-checks it across submissions to detect
     // log tampering (a file whose content_hash changed but timestamps didn't = edited).
     source_attestation: z.array(sourceAttestationSchema).optional(),
+
+    // Optional Tokenpull Integrity summary (signed with the snapshot, stored in
+    // payload_json, shown on the single-operator profile only). Not a metric and
+    // never used in scoring or ranking.
+    integrity: integrityBlockSchema.optional(),
   })
   .strict();
 
@@ -197,7 +234,29 @@ export type ValidateSnapshotResult =
  * here; the wall-clock rule (window.end <= now) is intentionally NOT enforced at
  * module scope — the route supplies any clock-dependent checks.
  */
+/** True if any object under `v` has an own key that could poison a prototype. zod's
+ *  record parsing silently drops __proto__, so reject it explicitly before parsing. */
+function hasReservedKey(v: unknown, depth = 0): boolean {
+  if (!v || typeof v !== "object" || depth > 4) return false;
+  for (const k of Object.keys(v)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return true;
+    if (hasReservedKey((v as Record<string, unknown>)[k], depth + 1)) return true;
+  }
+  return false;
+}
+
 export function validateSnapshot(input: unknown): ValidateSnapshotResult {
+  if (
+    input &&
+    typeof input === "object" &&
+    hasReservedKey((input as Record<string, unknown>).integrity)
+  ) {
+    return {
+      ok: false,
+      reason: "schema_invalid",
+      detail: "integrity: reserved key name",
+    };
+  }
   const parsed = snapshotPayloadSchema.safeParse(input);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
@@ -215,6 +274,17 @@ export function validateSnapshot(input: unknown): ValidateSnapshotResult {
   }
 
   const data = parsed.data;
+  // integrity.window must be the snapshot's own window (all_time <-> all).
+  if (data.integrity) {
+    const own = data.window.type === "all_time" ? "all" : data.window.type;
+    if (data.integrity.window !== own) {
+      return {
+        ok: false,
+        reason: "schema_invalid",
+        detail: "integrity.window: must match window.type",
+      };
+    }
+  }
   // window.end must be strictly after window.start (snapshot_payload.md).
   if (Date.parse(data.window.end) <= Date.parse(data.window.start)) {
     return {

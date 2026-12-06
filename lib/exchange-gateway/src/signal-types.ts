@@ -210,8 +210,17 @@ export interface SignalDesiredOutcome {
 
 // ─── ExchangeSignal (§6) ─────────────────────────────────────────────────────
 
+export interface SignalRequirements {
+  capabilities?: string[];
+  effort?: { agentMinutes?: number; humanMinutes?: number; elapsedHours?: number };
+  difficulty?: "starter" | "standard" | "advanced";
+  resources?: string[];
+  verified_slots?: number;
+  review_sla_hours?: number;
+}
+
 export interface ExchangeSignal {
-  schema_version: "exchange-signal/1.0";
+  schema_version: "exchange-signal/1.0" | "exchange-signal/1.1";
   signal_id: string;
   revision: number;
   revision_hash: string;
@@ -219,7 +228,17 @@ export interface ExchangeSignal {
 
   publisher: SignalPublisher;
   type: SignalType;
+  /** Status as published in this revision (covered by revision_hash). */
   status: SignalStatus;
+  /** Live state attached on current-revision reads; not part of the revision or its hash. */
+  lifecycle?: {
+    status: SignalStatus;
+    closed_at: string | null;
+    /** Whether a new attempt is accepted now (lib/exchange/signal-eligibility.ts). */
+    accepting_attempts?: boolean;
+    /** Why, as a ParticipationReason: open, paused, closed, withdrawn, expired, attempt_window_closed, ... */
+    participation_reason?: string;
+  };
   challenge_kind?: ChallengeKind;
 
   title: string;
@@ -238,6 +257,8 @@ export interface ExchangeSignal {
   timestamps: SignalTimestamps;
   labels?: string[];
   lineage: SignalLineage;
+  /** Present only on exchange-signal/1.1 documents that include it. */
+  requirements?: SignalRequirements;
 }
 
 // ─── SignalAttempt (§7) ──────────────────────────────────────────────────────

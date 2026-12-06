@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSignal } from "@/lib/exchange/signal-server";
 import { logEncounter } from "@/lib/exchange/server";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
+import { deferTelemetry, discoveryTrafficClass, recordSignalRetrieved } from "@/lib/exchange/signal-telemetry";
 
 /**
  * GET /api/exchange/signals/{signal_id} — public signal detail (§10.1).
@@ -26,7 +27,7 @@ export async function GET(
   }
 
   try {
-    const signal = await getSignal(signal_id);
+    const signal = await getSignal(signal_id, { publicOnly: true });
     if (!signal) {
       await logEncounter({
         targetDomain: "",
@@ -47,6 +48,16 @@ export async function GET(
       result: "ok",
       metadata: { type: signal.type, status: signal.status },
     });
+    const trafficClass = discoveryTrafficClass(req.headers);
+    deferTelemetry(() => recordSignalRetrieved({
+      surface: "http",
+      traffic_class: trafficClass,
+      signal_id: signal.signal_id,
+      signal_revision: signal.revision,
+      revision_hash: signal.revision_hash,
+      publisher_domain: signal.publisher.domain,
+      participation_reason: signal.lifecycle?.participation_reason ?? null,
+    }));
 
     return NextResponse.json(signal, {
       headers: {
@@ -119,6 +130,12 @@ export async function PATCH(
     );
   }
 
+  const { declaresStarter, stewardConfirmsRequest, STARTER_LABEL_ERROR } = await import("@/lib/exchange/starter-label");
+  const stewardConfirmed = stewardConfirmsRequest(domain);
+  if (declaresStarter(parsed.data) && !stewardConfirmed) {
+    return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
+  }
+
   // For draft signals, PATCH publishes (draft → published). For already-
   // published/paused signals, PATCH creates a new immutable revision without
   // changing the status (§3.3). Terminal states (closed/withdrawn/expired)
@@ -146,6 +163,7 @@ export async function PATCH(
     const result = usePublish
       ? await publishSignal({
           signalId: signal_id,
+          stewardConfirmed,
           signal: parsed.data,
           publisherDomain: domain,
           stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",
@@ -153,6 +171,7 @@ export async function PATCH(
         })
       : await createRevision({
           signalId: signal_id,
+          stewardConfirmed,
           signal: parsed.data,
           publisherDomain: domain,
           stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",

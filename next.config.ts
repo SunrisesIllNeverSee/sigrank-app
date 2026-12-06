@@ -26,21 +26,26 @@ const nextConfig: NextConfig = {
   // Analytics reverse proxy: the browser POSTs to signalaf.com/ingest (same origin)
   // and Next forwards to PostHog cloud — survives ad-blockers, no third-party domain.
   async rewrites() {
-    return [
-      {
-        source: "/ingest/static/:path*",
-        destination: `${POSTHOG_ASSETS}/static/:path*`,
-      },
-      { source: "/ingest/:path*", destination: `${POSTHOG_HOST}/:path*` },
-      // Live sigrank-otel dashboard, proxied from the owner's machine through a Cloudflare tunnel.
-      // Only when OTEL_LIVE_ORIGIN is set — an unset origin builds "undefined/" and Next refuses to start.
-      ...(process.env.OTEL_LIVE_ORIGIN
-        ? [
-            { source: "/otel", destination: `${process.env.OTEL_LIVE_ORIGIN}/` },
-            { source: "/otel/:path*", destination: `${process.env.OTEL_LIVE_ORIGIN}/:path*` },
-          ]
-        : []),
-    ];
+    return {
+      afterFiles: [
+        { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+        { source: "/ingest/:path*", destination: `${POSTHOG_HOST}/:path*` },
+        // Only include the dashboard proxy when its upstream is configured.
+        ...(process.env.OTEL_LIVE_ORIGIN
+          ? [
+              { source: "/otel", destination: `${process.env.OTEL_LIVE_ORIGIN}/` },
+              { source: "/otel/:path*", destination: `${process.env.OTEL_LIVE_ORIGIN}/:path*` },
+            ]
+          : []),
+      ],
+      // Only a dedicated Markdown client gets the alternate recovery page.
+      // Static assets and dynamic pages have already been matched at this stage.
+      fallback: [{
+        source: "/:path((?!api(?:/|$)|auth(?:/|$)|internal(?:/|$)|_next(?:/|$)|\\.well-known(?:/|$)).+)",
+        has: [{ type: "header" as const, key: "accept", value: "text/markdown" }],
+        destination: "/404.md",
+      }],
+    };
   },
   async headers() {
     return [
@@ -193,14 +198,13 @@ const nextConfig: NextConfig = {
         destination: "/standard/open-vs-proprietary",
         permanent: true,
       },
-      // The full seeded leaderboard (all operators including unclaimed seed
-      // data) moved to sigeconomy.com/all-time. Redirect so old bookmarks +
-      // search indexes find the seeded board.
+      // The seeded leaderboard used to live at sigeconomy.com/all-time. That
+      // domain is retired (owner, 2026-11-11). The historic seed archive is
+      // /board/history, so old bookmarks and search indexes go there.
       {
         source: "/board/seeded",
-        destination: "https://sigeconomy.com/all-time",
+        destination: "/board/history",
         permanent: true,
-        basePath: false,
       },
       // NS-02.04 named category pages — redirect to nearest existing equivalents
       {
@@ -242,6 +246,35 @@ const nextConfig: NextConfig = {
         destination: "/token-cascade",
         permanent: true,
       },
+      // 2026-11 metrics consolidation: 16 metrics pages → 7. Wiki metric stubs
+      // and the word-era Compression page fold into /metrics or the matching
+      // /metrics/* reference page.
+      { source: "/metrics/compression-ratio", destination: "/metrics#compression-ratio", permanent: true },
+      { source: "/wiki/metrics", destination: "/metrics", permanent: true },
+      { source: "/wiki/metrics/yield", destination: "/metrics/yield-cascade", permanent: true },
+      { source: "/wiki/metrics/leverage", destination: "/metrics/leverage", permanent: true },
+      { source: "/wiki/metrics/velocity", destination: "/metrics/velocity", permanent: true },
+      { source: "/wiki/metrics/snr", destination: "/metrics/signal-to-noise-ratio", permanent: true },
+      { source: "/wiki/metrics/output-flow-share", destination: "/metrics#output-flow-share", permanent: true },
+      { source: "/wiki/metrics/context-activity-ratio", destination: "/metrics#context-activity-ratio", permanent: true },
+      { source: "/wiki/metrics/active-output-share", destination: "/metrics#active-output-share", permanent: true },
+      { source: "/wiki/metrics/scale-v", destination: "/metrics#scale-v", permanent: true },
+      // 2026-12 recovery (R-14 / TECH-07): legacy paths that 404ed although a page
+      // with the same intent exists. Only clear same-intent targets are listed;
+      // /operators (owner removed it on purpose), /marketplace, /sandbox,
+      // /account/subscription, the retired blog post and the /wiki/{ct,tests,
+      // measurement,validation,governance} section paths stay 404 (no matching
+      // replacement page). See __tests__/seo/legacy-redirects.test.mjs.
+      { source: "/ai-operator", destination: "/ai-operator-scoring", permanent: true },
+      { source: "/ai-user-leaderboard", destination: "/board/all", permanent: true },
+      { source: "/board", destination: "/board/all", permanent: true },
+      { source: "/vercel/import", destination: "/vercel", permanent: true },
+      // Not redirected on purpose (review 2026-12-01): /dashboards/index.html, /dashboards/ and
+      // /tools/yield-calculator/ all return 200 in production and carry a self canonical to
+      // the slashless URL. /dashboards is served by the static public/dashboards/index.html
+      // directory index (no rewrite), so a redirect from /dashboards/index.html could interact
+      // with that serving, and skipTrailingSlashRedirect makes a "/x/" -> "/x" source loop-prone.
+      // The canonical does the folding.
     ];
   },
 };

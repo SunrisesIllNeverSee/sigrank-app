@@ -12,7 +12,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { withOG, fitTitle, AUTHOR_NAME, SITE_ORIGIN } from "@/lib/seo";
+import { withOG, AUTHOR_NAME, SITE_ORIGIN } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BlogWorkspaceFrame } from "@/components/blog/BlogWorkspaceFrame";
@@ -20,7 +20,6 @@ import { articleJsonLd, breadcrumb, faqPage } from "@/lib/jsonld";
 
 export const metadata: Metadata = withOG({
   title: "Benchmarking AI Coding Workflows — Analysis",
-  titleAbsolute: fitTitle("Benchmarking AI Coding Workflows — Analysis"),
   description:
     "A guide to benchmarking your AI coding workflow. Set a baseline, fix weak pillars, re-measure, and compare on the leaderboard. With real examples.",
   path: "/blog/how-to-benchmark-ai-coding-workflow",

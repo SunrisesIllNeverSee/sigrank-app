@@ -1,8 +1,12 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { allowedOrigin } from "@/lib/mcp/protocol";
+import { OPENAI_CLIENT_ORIGINS } from "@/lib/mcp/security";
 import { createPluginServer } from "@/lib/mcp/plugin/server";
+import { posthogMcp } from "@/lib/mcp/posthog";
+import { radarMcp } from "@/lib/mcp/plugin/radar";
 import { mcpRateLimitResponse } from "@/lib/mcp/route-limit";
+import { recordMcpRejection } from "@/lib/mcp/rejection-telemetry";
 import { sanitizeUntrusted } from "@/lib/mcp/untrusted";
 import contracts from "@/lib/mcp/plugin/contracts.json";
 
@@ -16,6 +20,12 @@ const STALL_LOG_MS = 10_000;
 const handler = createMcpHandler(({ requestInfo }) => createPluginServer(requestInfo ?? new Request("https://signalaf.com/api/plugins/sigrank/mcp")));
 
 const TIMED_OUT = Symbol("timed-out");
+
+// Send queued MCP analytics once the response (including a stream) has finished.
+function flushAnalytics(): void {
+  if (posthogMcp) after(() => posthogMcp?.flush().catch(() => {}));
+  if (radarMcp) after(() => radarMcp?.flush());
+}
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,13 +59,18 @@ function rpcError(status: number, message: string): Response {
 }
 
 export async function POST(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) {
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 403, reason: "origin_forbidden" });
+    return new Response("Forbidden", { status: 403 });
+  }
+  flushAnalytics();
   const limited = await mcpRateLimitResponse(req, "plugin");
   if (limited) return limited;
 
   const raw = await withTimeout(req.text(), BODY_TIMEOUT_MS);
   if (raw === TIMED_OUT) {
     console.warn("plugin mcp: request body not received", { agent: sanitizeUntrusted(req.headers.get("user-agent") ?? "") });
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 408, reason: "body_timeout" });
     return rpcError(408, "Request body not received in time");
   }
   const parsed = parseBody(raw);
@@ -76,6 +91,7 @@ export async function POST(req: NextRequest) {
   if (response === TIMED_OUT) {
     done();
     console.warn("plugin mcp: handler timed out", summary);
+    await recordMcpRejection({ req, server: "analyst", route: "/api/plugins/sigrank/mcp", status: 504, reason: "handler_timeout" });
     return rpcError(504, "Request timed out");
   }
 
@@ -109,11 +125,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) return new Response("Forbidden", { status: 403 });
+  flushAnalytics();
   return handler.fetch(req);
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!allowedOrigin(req)) return new Response("Forbidden", { status: 403 });
+  if (!allowedOrigin(req, OPENAI_CLIENT_ORIGINS)) return new Response("Forbidden", { status: 403 });
+  flushAnalytics();
   return handler.fetch(req);
 }

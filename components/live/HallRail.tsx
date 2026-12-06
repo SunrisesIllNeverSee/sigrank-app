@@ -13,6 +13,7 @@
  * Unresolvable entries render the tile without a data-op target.
  */
 import { useEffect, useState } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import type { HallEntry, LiveOperator } from "@/lib/board/live-types";
 import { MEDAL_FILLS, isVerifiedOp } from "./utils";
 import { PixelBadge } from "./PixelBadge";
@@ -189,7 +190,7 @@ export function HallSpot({
           {h.avatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element --
                operator avatar URL; fixed tile */
-            <img src={h.avatarUrl} alt="" loading="lazy" />
+            <img src={h.avatarUrl} alt={avatarAlt(hn)} loading="lazy" />
           ) : (
             (hn ?? "·")[0]
           )}

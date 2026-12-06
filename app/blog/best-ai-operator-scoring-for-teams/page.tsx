@@ -12,7 +12,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { withOG, fitTitle, AUTHOR_NAME } from "@/lib/seo";
+import { withOG, AUTHOR_NAME } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BlogWorkspaceFrame } from "@/components/blog/BlogWorkspaceFrame";
@@ -20,7 +20,6 @@ import { articleJsonLd, breadcrumb, faqPage } from "@/lib/jsonld";
 
 export const metadata: Metadata = withOG({
   title: "Best AI Operator Scoring for Teams (2026)",
-  titleAbsolute: fitTitle("Best AI Operator Scoring for Teams (2026)"),
   description:
     "The best AI operator scoring for teams in 2026: why adoption and time metrics don't score operators, and the token metrics that do. 4 tools reviewed.",
   path: "/blog/best-ai-operator-scoring-for-teams",

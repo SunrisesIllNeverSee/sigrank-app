@@ -12,6 +12,7 @@
 
 import type { Metadata } from "next";
 import { FieldWorkspaceFrame } from "@/components/field/FieldWorkspaceFrame";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { withOG, fitTitle } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
@@ -30,7 +31,6 @@ import { SCIENCE_FAQS } from "@/lib/seo/page-faqs";
 
 export const metadata: Metadata = withOG({
   title: "Science — The Conservation Law of Commitment",
-  titleAbsolute: fitTitle("Science — The Conservation Law of Commitment"),
   description:
     "The academic foundation of SigRank: the Conservation Law of Commitment, the Commitment Theory program, the MO\u00A7ES\u2122 architecture, and Zenodo deposits.",
   path: "/science",
@@ -444,6 +444,8 @@ export default function SciencePage() {
           .
         </p>
       </section>
+
+      <LearnCompareLinks current="/science" />
 
       <FaqSection faqs={SCIENCE_FAQS} />
 

@@ -1,6 +1,9 @@
 "use client";
 
+import { csvCell } from "@/lib/export/csv";
+
 import { UnifiedShare } from "@/components/share/UnifiedShare";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { WorkspaceAccountOptions } from "./WorkspaceAccountOptions";
 
 import { GroupedRailNav } from "./GroupedRailNav";
@@ -77,6 +80,7 @@ import type {
   LiveOperator,
 } from "@/lib/board/live-types";
 import type { URMember } from "@/lib/board/unranked-status";
+import { urMemberProfileRel } from "@/lib/seo/indexing-policy";
 import { lbwFontVars } from "./fonts";
 import { mountRankedBoardCaptureSurface } from "@/lib/board/board-capture-surface";
 import "./proto-scoped.css";
@@ -84,6 +88,7 @@ import { BoardHead, BoardRow, type ColMode, type ViewMode } from "./rows";
 import { MobileChrome } from "../mobile/MobileChrome";
 import { BoardCards } from "../board-mobile/BoardCards";
 import { BoardFilterSheet, BoardMobileBar } from "../board-mobile/BoardMobileBar";
+import { YouRow } from "./RankMe";
 import { usePhone } from "../board-mobile/usePhone";
 import {
   OperatorDock,
@@ -143,6 +148,7 @@ import {
   type LiveOperatorDetail,
 } from "./enrich";
 import { useBoardSession } from "./session";
+import { archiveCountLabel } from "@/lib/stats/operator-counts";
 
 export interface LiveBoardWorkspaceProps {
   /** SSR payload — see lib/board/live-types.ts. */
@@ -169,6 +175,10 @@ export interface LiveBoardWorkspaceProps {
   stageFooter?: ReactNode;
   /** Newest blog/article post for Wire / Notes (server-resolved, no extra request). */
   newestPost?: { slug: string; title: string } | null;
+  /** Page H1 override ({a}<em>{b}</em>) so the homepage and /board/all differ. */
+  heading?: { a: string; b: string };
+  /** Homepage only: show the archive disclosure to signed-out visitors. */
+  isHome?: boolean;
 }
 
 /** Field-hydration lifecycle reported by the mount (live-board-mount.tsx). */
@@ -261,7 +271,7 @@ function MedalDeck({
               <span className="mav">
                 {o.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={o.avatarUrl} alt="" loading="lazy" />
+                  <img src={o.avatarUrl} alt={avatarAlt(o.name)} loading="lazy" />
                 ) : (
                   o.name[0]
                 )}
@@ -628,6 +638,8 @@ export function LiveBoardWorkspace({
   fieldStatus,
   stageFooter,
   newestPost,
+  heading,
+  isHome = false,
 }: LiveBoardWorkspaceProps) {
   /* ---------- theme switch (LB-20) — ?theme= > lbw-theme localStorage >
      "green"; state lives on .lbw-root's data-theme (the site's own
@@ -1312,10 +1324,6 @@ export function LiveBoardWorkspace({
      dumps the currently loaded + sorted + filtered field, not just the page. */
   const exportCsv = useCallback(() => {
     if (!ordered.length) return;
-    const cell = (v: string | number | null | undefined): string => {
-      const s = v === null || v === undefined ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
     const head = [
       "rank",
       "name",
@@ -1357,7 +1365,7 @@ export function LiveBoardWorkspace({
         o.last,
         o.verif,
       ]
-        .map(cell)
+        .map(csvCell)
         .join(","),
     );
     const blob = new Blob([head.join(",") + "\n" + lines.join("\n") + "\n"], {
@@ -1381,6 +1389,19 @@ export function LiveBoardWorkspace({
   /* account chip — prop override wins (demo); else real session state:
      loading → neutral, signed out → sign-in affordance, unlinked → claim,
      linked → name + live rank (current_rank.global via session.ts). */
+  /* Ploy plan §9.1: clear a stale data-auth hint (cookie present but no
+     session) so the signed-out strip shows; log one banner view per mount. */
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const bannerLogged = useRef(false);
+  useEffect(() => {
+    if (!isHome || !session.loaded || session.signedIn || account) return;
+    document.documentElement.removeAttribute("data-auth");
+    if (!bannerLogged.current && bannerRef.current) {
+      bannerLogged.current = true;
+      liveTrack.bannerViewed();
+    }
+  }, [isHome, session.loaded, session.signedIn, account]);
+
   const acct = useMemo(() => {
     if (account)
       return {
@@ -1838,49 +1859,39 @@ export function LiveBoardWorkspace({
             {!railOn && (
               <PanelReopenTab side="r" label="OPERATOR" controls="lbw-right-panel" onOpen={() => { focusAfter(".edge-r"); setRailOn(true); }} />
             )}
-            {/* left sidebar (owner 2026-10-06): banner + operator profile —
-                VS Code side-panel anatomy, toggled by the title-bar glyph. */}
-            <aside id="lbw-left-panel" className="lside">
-              {/* ear-flap (owner): ghost tab mid-edge — click collapses the
-                  sidebar, drag resizes it (VS Code sash pattern). */}
-              <button
-                type="button"
-                className="edge edge-l"
-                title="collapse sidebar · drag to resize"
-                aria-label="collapse left sidebar; drag to resize"
-                aria-expanded="true"
-                aria-controls="lbw-left-panel"
-                data-label="HIDE"
-                onPointerDown={onDrag("l")}
-                onClick={(e) => { if (e.detail === 0) collapse("l"); }}
-              >
-                ◂
-              </button>
-              {/* single fixed header line — one centered label per column
-                  (owner 2026-10-06): SIGNALAF over the left column; its own
-                  sidebar sub-header is BURNERS, BUILDERS & 10XERS. */}
-              <div className="colhead">SIGNALAF</div>
-              <div className="railhead"><span className="rh-t">BURNERS, BUILDERS &amp; 10XERS</span></div>
-              <div className="rail">
-                {/* owner 2026-10-21: on phones MobileChrome's drawer owns the modules; never mount a second copy */}
-                {isPhone ? null : leftModules}
-              </div>
-            </aside>
-
             <div className="stagecol">
               {/* page title — stage top, centered over the board column
                   (the top chrome bar is gone; the title is the page h1). */}
               <div className="stitle">
                 <div className="stitle-main">
                   <h1 className="pagetitle">
-                    {COPY.heroTitleA}
-                    <em>{COPY.heroTitleB}</em>
+                    {heading?.a ?? COPY.heroTitleA}
+                    <em>{heading?.b ?? COPY.heroTitleB}</em>
                   </h1>
                 </div>
                 {/* owner 2026-10-21: site-wide search at the right end of the title
                     row (navigates); the board table filter stays in the filter bar */}
                 <GlobalSearch label="SigRank search — operators and pages" placeholder="SIGRANK SEARCH" />
               </div>
+              {/* owner 2026-11-12 + Ploy plan §9.1: homepage-only strip for
+                  signed-out visitors. It is in the server HTML (crawlers and
+                  first paint get it); the AUTH_HINT script in app/layout.tsx
+                  hides .signed-out-only before paint when a session cookie
+                  exists, and it unmounts once the session check says signed in. */}
+              {isHome && (acct.mode === "loading" || acct.mode === "out") && (
+                <div className="board-disclosure signed-out-only" ref={bannerRef}>
+                  <p className="bd-lead">
+                    Operators ranked by how efficiently they use tokens, not how many.
+                  </p>
+                  <p className="bd-sub">
+                    Where would you place among the {archiveCountLabel()}? Run{" "}
+                    <code>npx sigrank</code> to see your Yield.{" "}
+                    <Link href="/board/history" onClick={() => liveTrack.bannerCtaClicked({ target: "archive" })}>
+                      See the archive →
+                    </Link>
+                  </p>
+                </div>
+              )}
               {/* filter bar — breaks at leaderboard edge */}
               <div className="fbar">
                 <div className="board-filter-controls" role="group" aria-label="Leaderboard filters">
@@ -2067,7 +2078,8 @@ export function LiveBoardWorkspace({
                   matchCount={ordered.length}
                 />
               )}
-              <main
+              <section
+                aria-label="Leaderboard workspace"
                 className={(profile && !docked) || isPhone ? "stage" : "stage stage-board"}
                 ref={stageRef}
                 data-board-stage
@@ -2096,6 +2108,7 @@ export function LiveBoardWorkspace({
                         colMode={colMode}
                         viewMode={viewMode}
                         ownCodename={session.codename}
+                        showYou={acct.mode === "out"}
                       />
                       <div className="bm-more">
                         {ordered.length === 0 ? (
@@ -2140,6 +2153,8 @@ export function LiveBoardWorkspace({
                         />
                       </thead>
                       <tbody>
+                        {/* Ghost "You" row for signed-out visitors, above #1 on page 1 */}
+                        {acct.mode === "out" && pageStart === 0 && <YouRow />}
                         {pageRows.map(([o, i], d) => (
                           <BoardRow
                             key={`${i}-${o.codename}`}
@@ -2185,13 +2200,13 @@ export function LiveBoardWorkspace({
                                     <span className="av" style={avatarStyle(member.position - 1)}>
                                       {member.avatar_url ? (
                                         // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={member.avatar_url} alt="" loading="lazy" />
+                                        <img src={member.avatar_url} alt={avatarAlt(member.display_label)} loading="lazy" />
                                       ) : (member.display_label.charAt(0).toUpperCase() || "◌")}
                                     </span>
                                     <span>
                                       <span className="nm" title={member.location ? `${member.display_label} · ◍ ${member.location}` : member.display_label}>
                                         {member.profile_slug ? (
-                                          <Link className="nmtxt" href={"/user/" + encodeURIComponent(member.profile_slug)}>
+                                          <Link className="nmtxt" rel={urMemberProfileRel(member)} href={"/user/" + encodeURIComponent(member.profile_slug)}>
                                             {member.display_label}
                                           </Link>
                                         ) : <span className="nmtxt">{member.display_label}</span>}
@@ -2260,8 +2275,37 @@ export function LiveBoardWorkspace({
                   )}
                   {stageFooter}
                 </div>
-              </main>
+              </section>
             </div>
+
+            {/* left sidebar (owner 2026-10-06): banner + operator profile —
+                VS Code side-panel anatomy, toggled by the title-bar glyph. */}
+            <aside id="lbw-left-panel" className="lside">
+              {/* ear-flap (owner): ghost tab mid-edge — click collapses the
+                  sidebar, drag resizes it (VS Code sash pattern). */}
+              <button
+                type="button"
+                className="edge edge-l"
+                title="collapse sidebar · drag to resize"
+                aria-label="collapse left sidebar; drag to resize"
+                aria-expanded="true"
+                aria-controls="lbw-left-panel"
+                data-label="HIDE"
+                onPointerDown={onDrag("l")}
+                onClick={(e) => { if (e.detail === 0) collapse("l"); }}
+              >
+                ◂
+              </button>
+              {/* single fixed header line — one centered label per column
+                  (owner 2026-10-06): SIGNALAF over the left column; its own
+                  sidebar sub-header is BURNERS, BUILDERS & 10XERS. */}
+              <div className="colhead">SIGNALAF</div>
+              <div className="railhead"><span className="rh-t">BURNERS, BUILDERS &amp; 10XERS</span></div>
+              <div className="rail">
+                {/* owner 2026-10-21: on phones MobileChrome's drawer owns the modules; never mount a second copy */}
+                {isPhone ? null : leftModules}
+              </div>
+            </aside>
 
             {/* owner 2026-10-08 — aux quickview rail: pops in between the
                 stage and the inspector when a row's peek glyph (or
@@ -2365,7 +2409,7 @@ export function LiveBoardWorkspace({
                   name; SHARE renders only when a real /s/<codename> share
                   target exists (no dead "#" anchors). */}
               {selOp && (
-                <a href={`/s/${encodeURIComponent(selOp.slug)}`}>SHARE</a>
+                <a href={`/s/${encodeURIComponent(selOp.slug)}`} rel="nofollow">SHARE</a>
               )}
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>

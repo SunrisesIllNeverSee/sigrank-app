@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSignal, getAttempt, getVerification, getQualification, consumeQualification, recordProposalOrigin } from "@/lib/exchange/signal-server";
+import { getAttemptSignal, qualificationMatchesAttempt, getAttempt, getVerification, getQualification, consumeQualification, recordProposalOrigin } from "@/lib/exchange/signal-server";
 import { findCompany, getExchangeAdmin, hashSecret, newPublicId, newSecret, requestIdentity, logEncounter } from "@/lib/exchange/server";
 import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { z } from "zod";
@@ -37,7 +37,13 @@ export async function POST(
   const rl = await checkDistributedRateLimit(["signal-proposal", ip], { windowMs: 60 * 60 * 1000, max: 10 }, true);
   if (!rl.ok) return NextResponse.json({ error: "Rate limited" }, { status: 429, headers: { "Retry-After": String(rl.retryAfter), ...distributedRateLimitHeaders(rl, "signal-proposal") } });
 
-  const signal = await getSignal(signal_id);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
+  const { actorId } = actor;
+  const attempt = await getAttempt(signal_id, attempt_id, actorId);
+  if (!attempt) return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
+
+  const signal = await getAttemptSignal(attempt);
   if (!signal) return NextResponse.json({ error: "Signal not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
 
   // Check follow-on mode
@@ -45,11 +51,6 @@ export async function POST(
     return NextResponse.json({ error: "Signal does not allow proposal follow-on" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
   }
 
-  const actor = await resolveValidatedActor(req, ip);
-  if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
-  const { actorId } = actor;
-  const attempt = await getAttempt(signal_id, attempt_id, actorId);
-  if (!attempt) return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
 
   if (attempt.status !== "verified") {
     return NextResponse.json({ error: "Attempt must be verified before creating a proposal" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
@@ -84,6 +85,11 @@ export async function POST(
     return NextResponse.json({ error: "A proposal has already been created from this attempt" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
   }
 
+  // Get verification
+  const verification = await getVerification(attempt_id);
+  if (!verification || verification.status !== "passed" || verification.signal_revision_hash !== attempt.signal_revision_hash) return NextResponse.json({ error: "No verification found for attempt" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
+
+
   // Check qualification if required
   let qualificationId: string | undefined;
   if (signal.follow_on.qualification_required) {
@@ -95,12 +101,10 @@ export async function POST(
     if (!qual) return NextResponse.json({ error: "Qualification not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
     if (qual.subject_actor_id !== actorId) return NextResponse.json({ error: "Qualification does not belong to this actor" }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
     if (qual.status !== "qualified") return NextResponse.json({ error: `Qualification is ${qual.status}` }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
+    if (!qualificationMatchesAttempt(qual, attempt, verification, signal)) return NextResponse.json({ error: "Qualification is not valid for this verified attempt and revision" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
     qualificationId = qualId;
   }
 
-  // Get verification
-  const verification = await getVerification(attempt_id);
-  if (!verification) return NextResponse.json({ error: "No verification found for attempt" }, { status: 409, headers: distributedRateLimitHeaders(rl, "signal-proposal") });
 
   // Create an ordinary ContributionProposal (existing exchange_records flow)
   const admin = preAdmin;
@@ -116,6 +120,8 @@ export async function POST(
     kind: "contribution_proposal",
     state: "proposed",
     target_domain: signal.publisher.domain,
+    company_id: publisher.id,
+    initiator_identity: { type: "agent", id: actorId },
     title: customTitle ?? signal.title,
     observation: signal.summary,
     proposed_contribution: customContribution ?? signal.description,

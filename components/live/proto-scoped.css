@@ -132,6 +132,7 @@
 /* ---------- workspace grid: X-style left column | header + stage + dock ---------- */
 .lbw-root .app{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0}
 .lbw-root .maincol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.lbw-root .mid>#lbw-left-panel{order:-1}
 .lbw-root .mid{flex:1;display:grid;grid-template-columns:var(--lside-w,248px) minmax(0,1fr) var(--rail-w,332px);min-height:0}
 /* Owner directive (2026-10-06): both side panels are PINNED — neither
    reflows below/above the board at any width. Narrow viewports let
@@ -1991,6 +1992,25 @@
      which let a card grid size itself past the phone column */
   .lbw-root .ws-editorial-stage .board :is(.grid,.flex)>*:not(.fixed,.absolute){min-width:0}
 }
+
+/* Leaderboards / Product / Learn / Compare links (components/home/LearnCompareLinks):
+   board windows and the hub pages /field, /metrics, /blog, /science. */
+.lbw-root .ws-learn{flex:none;margin-top:12px;border-top:1px solid var(--line);padding-top:10px;min-width:0;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 24px}
+.lbw-root .ws-learn-h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+.lbw-root .ws-learn ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.lbw-root .ws-learn a{font-size:12.5px;color:var(--tx2);text-decoration:none}
+.lbw-root .ws-learn a:hover{color:var(--ac);text-decoration:underline}
+.lbw-root .ws-learn a[aria-current="page"]{color:var(--tx);font-weight:600}
+.lbw-root .ws-learn a:focus-visible{outline:1px solid var(--ac);outline-offset:1px}
+.lbw-root .ws-learn-disclosure{flex:none;min-width:0;margin-top:4px;border-top:1px solid var(--line)}
+.lbw-root .ws-learn-disclosure>summary{cursor:pointer;padding:5px 0;font:600 11px/16px var(--font-mono);color:var(--tx2)}
+.lbw-root .ws-learn-disclosure>summary:hover{color:var(--ac)}
+.lbw-root .ws-learn-disclosure>summary:focus-visible{outline:1px solid var(--ac);outline-offset:1px}
+.lbw-root .ws-learn-disclosure[open]>.ws-learn{margin-top:0}
+.lbw-root .stage.stage-board .ws-learn-disclosure[open]>.ws-learn{max-height:min(30vh,240px);overflow:auto;overscroll-behavior:contain}
+
 
 /* ── Visible FAQ on workspace surfaces (components/seo/FaqSection
    variant="workspace") — /board/*, /compare. Questions are <details>

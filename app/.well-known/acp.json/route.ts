@@ -6,16 +6,15 @@
  * Spec: https://agenticcommerce.dev
  */
 
+import { REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
 
 export const revalidate = 3600;
 
 export async function GET() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const mcpEndpoint = supabaseUrl
-    ? `${supabaseUrl}/functions/v1/sigrank-mcp`
-    : `${SITE_ORIGIN}/mcp`;
+  // The remote MCP transport is the Streamable HTTP route; /mcp is the docs page.
+  const mcpEndpoint = `${SITE_ORIGIN}/api/mcp`;
 
   const doc = {
     protocol: {
@@ -69,7 +68,7 @@ export async function GET() {
           id: "mcp-tools",
           name: "MCP Tool Suite",
           description:
-            "15 MCP tools for measuring, ranking, and improving token efficiency",
+            `${REMOTE_TOOL_COUNT} MCP tools for measuring, ranking, and improving token efficiency`,
           endpoint: mcpEndpoint,
           methods: ["MCP"],
         },

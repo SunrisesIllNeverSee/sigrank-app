@@ -14,7 +14,7 @@
  * Covers:
  *   - Tool catalog (16 tools, names, schemas)
  *   - Resource catalog (8 resources, URIs)
- *   - Prompt catalog (5 prompts, names)
+ *   - Prompt catalog (6 prompts, names)
  *   - Initialize response (server info, capabilities, protocol version)
  *   - Cascade math (rank_paste with MOSES seed values)
  *   - Error handling patterns
@@ -77,6 +77,7 @@ const EXPECTED_PROMPTS = [
   "explain-my-signature",
   "diagnose-inefficiency",
   "field-anomaly-report",
+  "measure-yourself",
 ];
 
 // ─── MOSES seed values (frozen invariant) ───────────────────────────────────
@@ -141,6 +142,7 @@ test("MCP tool catalog does NOT include Exchange tools", () => {
     "exchange_list_signals",
     "exchange_get_signal",
     "exchange_get_attempt",
+    "exchange_validate_submission",
     "exchange_create_attempt",
     "exchange_submit_attempt",
     "exchange_create_proposal_from_attempt",
@@ -164,8 +166,8 @@ test("MCP resource URIs are stable", () => {
 
 // ─── Prompt catalog tests ───────────────────────────────────────────────────
 
-test("MCP prompt catalog has exactly 5 prompts", () => {
-  assert.equal(EXPECTED_PROMPTS.length, 5);
+test("MCP prompt catalog has exactly 6 prompts", () => {
+  assert.equal(EXPECTED_PROMPTS.length, 6);
 });
 
 test("MCP prompt names are stable", () => {

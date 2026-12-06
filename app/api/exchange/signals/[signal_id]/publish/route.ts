@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateCompany } from "@/lib/exchange/server";
 import { publishSignal } from "@/lib/exchange/signal-server";
 import { ExchangeSignalInputSchema } from "@/lib/exchange-gateway/src/signal-schema";
+import { declaresStarter, stewardConfirmsRequest, STARTER_LABEL_ERROR } from "@/lib/exchange/starter-label";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
 /**
@@ -60,9 +61,15 @@ export async function POST(
     );
   }
 
+  const stewardConfirmed = stewardConfirmsRequest(domain);
+  if (declaresStarter(parsed.data) && !stewardConfirmed) {
+    return NextResponse.json({ error: STARTER_LABEL_ERROR }, { status: 403, headers: distributedRateLimitHeaders(rl, "signal-admin") });
+  }
+
   try {
     const result = await publishSignal({
       signalId: signal_id,
+      stewardConfirmed,
       signal: parsed.data,
       publisherDomain: domain,
       stewardDomain: process.env.EXCHANGE_REFERENCE_DOMAIN ?? "signalaf.com",

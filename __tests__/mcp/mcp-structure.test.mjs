@@ -47,8 +47,9 @@ test("protocol.ts exports PROTOCOL_VERSION = 2025-06-18", () => {
   assert.match(protocolSource, /PROTOCOL_VERSION\s*=\s*["']2025-06-18["']/);
 });
 
-test("protocol.ts exports SUPPORTED_VERSIONS with 2025-06-18 and 2025-03-26", () => {
-  assert.match(protocolSource, /SUPPORTED_VERSIONS.*2025-06-18.*2025-03-26/s);
+test("protocol.ts has no route-side version allowlist or negotiation helper (the SDK owns negotiation)", () => {
+  assert.doesNotMatch(protocolSource, /export\s+const\s+SUPPORTED_VERSIONS/);
+  assert.doesNotMatch(protocolSource, /export\s+function\s+negotiateProtocolVersion/);
 });
 
 test("route.ts does NOT import SUPPORTED_VERSIONS (delegates to SDK)", () => {
@@ -78,10 +79,6 @@ test("protocol.ts re-exports allowedOrigin from security.ts", () => {
 
 test("security.ts exports allowedOrigin helper", () => {
   assert.match(securitySource, /export\s+function\s+allowedOrigin/);
-});
-
-test("protocol.ts exports negotiateProtocolVersion helper", () => {
-  assert.match(protocolSource, /export\s+function\s+negotiateProtocolVersion/);
 });
 
 test("protocol.ts sets Cache-Control: no-store on responses", () => {
@@ -249,6 +246,7 @@ const EXPECTED_PROMPTS = [
   "explain-my-signature",
   "diagnose-inefficiency",
   "field-anomaly-report",
+  "measure-yourself",
 ];
 
 for (const promptName of EXPECTED_PROMPTS) {
@@ -268,8 +266,8 @@ test("server.ts server name is 'sigrank'", () => {
   assert.match(serverSource, /name:\s*["']sigrank["']/);
 });
 
-test("server.ts presents Upsilon while preserving the sigrank protocol name", () => {
-  assert.match(serverSource, /title:\s*["']Upsilon/);
+test("server.ts presents SigRank while preserving the sigrank protocol name and engine description", () => {
+  assert.match(serverSource, /title:\s*SIGRANK_DISCOVERY_TITLE/);
   assert.match(serverSource, /name:\s*["']sigrank["']/);
   assert.match(serverSource, /SigRank is its public leaderboard and proof surface/);
 });

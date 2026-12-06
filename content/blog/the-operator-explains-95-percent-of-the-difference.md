@@ -2,6 +2,7 @@
 type: article
 title: "The Operator Explains 95% of the Difference. The Tool Explains 1%."
 description: "We benchmark AI models constantly. SigRank asks a different question: how effectively are humans and AI systems operating together?"
+seo_title: "Operator Explains 95% of the Difference, Tool 1% · SignalAF"
 seo_description: "Early SigRank pilot evidence explores how operator behavior, interventions, and workflow structure shape collaborative human-AI performance."
 tags: [article, sigrank, signalaf, human-ai-performance-intelligence, ai-operators, enterprise-ai, token-telemetry, operator-performance, benchmarking, moses]
 timestamp: 2026-11-05T18:10:00Z

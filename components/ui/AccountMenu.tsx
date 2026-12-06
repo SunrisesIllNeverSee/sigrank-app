@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { avatarAlt } from "@/lib/ui/avatar-alt";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -116,10 +117,11 @@ export function AccountMenu() {
 
   return (
     <div ref={rootRef} className="relative flex items-center gap-3">
-      {/* Get ranked — primary conversion CTA (logged-out only; hidden once signed in). */}
+      {/* Get ranked — primary conversion CTA (logged-out only; hidden once signed in).
+          Points at /signup (owner 2026-11-11: signup and login are separate pages). */}
       {loaded && !operator && (
         <Link
-          href="/login"
+          href="/signup"
           className="rounded-md px-3 py-1.5 font-sans text-sm font-semibold transition-colors"
           style={{ background: "rgb(var(--nav-text))", color: "rgb(var(--nav-accent))" }}
         >
@@ -142,7 +144,7 @@ export function AccountMenu() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={operator.avatarUrl}
-                alt=""
+                alt={avatarAlt(displayName)}
                 width={20}
                 height={20}
                 className="h-5 w-5 rounded-full object-cover"

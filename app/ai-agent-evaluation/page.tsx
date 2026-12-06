@@ -18,6 +18,7 @@ import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
 
 export const metadata: Metadata = withOG({
   title: "AI Agent Evaluation — Measuring the Operator Directing the Agent",
+  titleAbsolute: "AI Agent Evaluation — The Operator Behind the Agent",
   description:
     "AI agent evaluation focuses on the agent. But agents are directed by operators. SigRank measures the operator directing the agent — privacy-preserving token telemetry, the Yield metric, and ed25519-signed snapshots.",
   path: "/ai-agent-evaluation",

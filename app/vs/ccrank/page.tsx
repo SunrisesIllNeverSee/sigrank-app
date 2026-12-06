@@ -21,9 +21,11 @@ import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
+import { FieldEvidence } from "@/components/compare/FieldEvidence";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs ccrank — Derived Ratios vs an Evaluation Framework",
+  titleAbsolute: "SigRank vs ccrank — Ratios vs Evaluation Framework",
   description:
     "ccrank tracks Claude, Codex, Cursor, Kimi, Grok, GLM, Pi & OpenCode and lets you switch between Tokens, Cost, Output/$, Cache Rate, and Output Ratio. SigRank integrates those signals into a defined operator-evaluation framework — Υ Yield, Leverage, SNR, Velocity, archetypes, and signed telemetry.",
   path: "/vs/ccrank",
@@ -366,6 +368,7 @@ sigrank submit      # reads logs, scores, signs, publishes`}
           </Link>
         </p>
       </section>
+      <FieldEvidence tool="ccrank" />
     </div>
   );
 }

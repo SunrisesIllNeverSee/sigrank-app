@@ -20,6 +20,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
 import { recordMcpCall, hashIp, type McpResult } from "@/lib/exchange/mcp-observability";
+import { requestHost } from "@/lib/infra/request-host";
+import { isExchangeTool } from "@/lib/exchange/mcp-server";
+import { TOOLS } from "@/lib/mcp/tools";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +94,8 @@ export async function POST(req: NextRequest) {
     transport: "webmcp",
     operation: "tools_call",
     tool_name: toolName,
+    // Unauthenticated beacon: only a tool we actually publish is stored by name.
+    known_tool: isExchangeTool(toolName) || TOOLS.some((t: { name: string }) => t.name === toolName),
     target_domain: rawDomain,
     result: (["success", "error", "denied", "rate_limited", "invalid_request"].includes(result)
       ? result
@@ -98,6 +103,7 @@ export async function POST(req: NextRequest) {
     duration_ms: durationMs,
     ip_hash: ipHash,
     client_name: req.headers.get("mcp-client-name") ?? undefined,
+    host: requestHost(req),
     client_version: req.headers.get("mcp-client-version") ?? undefined,
     metadata: { source: "webmcp_beacon" },
   });

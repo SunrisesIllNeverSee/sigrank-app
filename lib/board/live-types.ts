@@ -29,6 +29,11 @@ export interface LiveOperator {
    *  On live data codenames are `signal-…` slugs, NOT human names — never
    *  render this as the primary identity. */
   codename: string;
+  /** operator_id, server-side only: used by the integrity-mark feed and stripped before the payload ships. */
+  oid?: string;
+  /** Window + flag count of the operator's latest signed integrity block (flag-gated; absent when off). */
+  integrityWindow?: string | null;
+  integrityFlags?: number | null;
   /** Share slug — identical to codename (API codename verbatim). */
   slug: string;
   /** Primary display identity — operatorDisplayName() (display_name ??
@@ -55,6 +60,9 @@ export interface LiveOperator {
   archetype: string;
   /** Claimed profile. */
   claimed: boolean;
+  /** /user/<codename> is index-eligible (lib/seo/indexing-policy.ts). Links to
+   *  profiles that are not get rel=nofollow. Absent = not known eligible. */
+  indexable?: boolean;
   /** Non-compounding row — canonical metrics render "—". */
   nc: boolean;
   /** Workflow mode tag when resolved ("hitl" | "agentic" | "hybrid"), else null. */

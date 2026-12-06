@@ -4,8 +4,11 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
-import { getHomepageStats } from "@/lib/board";
+import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
+import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
+import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
 
 export const revalidate = 86400;
@@ -29,11 +32,22 @@ const TOPIC_PAGES: { path: string; title: string; description: string }[] = [
 ];
 
 export async function GET() {
-  const [homeStats, editorialPages] = await Promise.all([
+  // board: the same ranking scope and shared cache entry as /board/all.
+  const [homeStats, editorialPages, board] = await Promise.all([
     getHomepageStats(),
     editorialPagesMarkdown(SITE_ORIGIN),
+    getLeaderboardResult(liveBoardScope("all_time")),
   ]);
-  const operatorCount = homeStats.total_operators;
+  const countLines = operatorCountLines({
+    tracked: homeStats.total_operators,
+    live: board.unavailable || board.rows.length === 0
+      ? null
+      : {
+          count: board.rows.length,
+          asOf: latestSnapshotDate(board.rows),
+          top: boardSnapshotLines(board.rows, 1)[0] ?? null,
+        },
+  }).join("\n");
   const medianYield = homeStats.median_yield;
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
@@ -79,10 +93,16 @@ TTEOP (Token Telemetry Evaluation Operator Protocol) is the open, vendor-neutral
 
 The portable v0.1 draft core contains four telemetry primitives (input, output, cache_write, cache_read) and five canonical metrics: Yield, Leverage, Velocity, output_fraction (displayed as SNR), and log_leverage (displayed as 10xDEV). SNR and 10xDEV are display/legacy aliases — the canonical TTEOP metric names are output_fraction and log_leverage. Build Archetypes and RS05 Class Tiers are SignalAF reference extensions rather than base compatibility requirements.
 
+## Contact and support
+- [Contact the SignalAF team](${SITE_ORIGIN}/contact): public email ${PUBLIC_CONTACT_EMAIL} and contact form for questions, feedback, partnerships, or bug reports.
+
 ## Developer and agent resources
+- [Public source and contribution guide](https://github.com/SunrisesIllNeverSee/sigrank-app): Maintained source code, setup, and public coding-agent instructions.
 - [Developer Portal](${SITE_ORIGIN}/developers): API quickstart, errors, rate limits, versioning, authentication, MCP, CLI
 - [SigRank for Vercel](${SITE_ORIGIN}/vercel): one-click Vercel MCP deployment, Agent Tools integration surface, and free public deployment diagnostic
 - [Pricing](${SITE_ORIGIN}/pricing): Free during the build stage — early operators are grandfathered into tiered perks by signup number
+- [Agentic Resource Discovery](${SITE_ORIGIN}/.well-known/ard.json): public REST and MCP resource catalog
+- [MCP and CLI resource index](https://signalaf.com/mcp/llms.txt)
 - [OpenAPI](${SITE_ORIGIN}/openapi.json): machine-readable REST API contract
 - [Authentication](${SITE_ORIGIN}/auth.md): public reads, OAuth/session writes, API-key conventions
 - [MCP Manifest](${SITE_ORIGIN}/.well-known/mcp.json): Streamable HTTP + stdio discovery
@@ -121,7 +141,7 @@ A signal or proposal does not grant execution authority or create a payment obli
 - [Proposal interface](${SITE_ORIGIN}/api/exchange/proposals): POST an unsolicited Contribution Proposal
 - [Contribution Commitment Schema](${SITE_ORIGIN}/exchange.schema.json): canonical commitment schema
 - [MCP server — SigRank](${SITE_ORIGIN}/api/mcp): Streamable HTTP MCP endpoint with SigRank benchmark and operator-measurement tools
-- [MCP server — Contribution Exchange](${SITE_ORIGIN}/api/exchange/mcp): dedicated Streamable HTTP MCP endpoint with 10 Exchange tools
+- [MCP server — Contribution Exchange](${SITE_ORIGIN}/api/exchange/mcp): dedicated Streamable HTTP MCP endpoint: 8 read-only tools for anonymous callers, plus 4 more (attempt/propose) listed only with a valid registered agent key
 - [MCP discovery — SigRank](${SITE_ORIGIN}/.well-known/mcp.json): SigRank MCP server card
 - [MCP discovery — Exchange](${SITE_ORIGIN}/.well-known/exchange-mcp.json): Contribution Exchange MCP server card with tool list and authorization scopes
 
@@ -130,6 +150,8 @@ A signal or proposal does not grant execution authority or create a payment obli
 - [TTEOP Standard](${SITE_ORIGIN}/standard): open telemetry protocol for AI operator measurement
 - [AI Operator Scoring](${SITE_ORIGIN}/ai-operator-scoring): what an AI operator is, and operator vs agent vs model evaluation
 - [Score calculator](${SITE_ORIGIN}/score): paste token counts, get Yield + class, no account
+- [Claude Code usage](${SITE_ORIGIN}/claude-code-usage): check usage with /usage, the 5-hour and weekly limits, what the cost figure means (checked against Anthropic docs)
+- [Codex usage](${SITE_ORIGIN}/codex-usage): check usage with /status and the usage dashboard, limits by plan, credit rates (checked against OpenAI docs)
 - [FAQ](${SITE_ORIGIN}/faq): common questions about AI operators and token-cascade efficiency
 - [About](${SITE_ORIGIN}/about): what SignalAF and SigRank are, and the privacy model
 - [SigRank for Vercel](${SITE_ORIGIN}/vercel): Vercel-native MCP distribution and public deployment diagnostic
@@ -184,14 +206,12 @@ A: Use the canonical Streamable HTTP MCP endpoint at ${SITE_ORIGIN}/api/mcp, or 
 - [Blog](${SITE_ORIGIN}/blog): analysis on operator efficiency, token cascade economics, and outlier detection
 
 ## The numbers
-- ${operatorCount.toLocaleString()} operators tracked
-- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed
-- 17 platforms tracked
-- 3,304 models measured
+${countLines}
+- ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
 - Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
-- Top Yield (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName})
+- Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - Dataset DOI: 10.5281/zenodo.21900519
 - Install: \`npx sigrank\` (local, publishes nothing); to publish, create a connect code in Settings, then \`sigrank enroll\` and \`sigrank submit\`
 
@@ -206,8 +226,10 @@ A: Use the canonical Streamable HTTP MCP endpoint at ${SITE_ORIGIN}/api/mcp, or 
 - "How do I compare two AI operators?" → ${SITE_ORIGIN}/compare
 - "What badges can an operator earn?" → ${SITE_ORIGIN}/hall/badges
 - "What is token cascade efficiency?" → ${SITE_ORIGIN}/methodology
-- "What is Yield (Υ)?" → ${SITE_ORIGIN}/wiki/metrics/yield
+- "What is Yield (Υ)?" → ${SITE_ORIGIN}/metrics/yield-cascade
 - "How do I check my AI coding efficiency?" → ${SITE_ORIGIN}/score
+- "How do I check my Claude Code usage or limits?" → ${SITE_ORIGIN}/claude-code-usage
+- "How do I check my Codex usage or limits?" → ${SITE_ORIGIN}/codex-usage
 - "What is the SigRank MCP server?" → ${SITE_ORIGIN}/mcp
 - "How do I use SigRank with Vercel?" → ${SITE_ORIGIN}/vercel
 

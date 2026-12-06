@@ -16,11 +16,13 @@ import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
+import { FieldEvidence } from "@/components/compare/FieldEvidence";
 
 const AS_OF = "11 November 2026";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs ccgather — Claude Code Community Board vs Yield Board",
+  titleAbsolute: "SigRank vs ccgather — Community vs Yield Board · SignalAF",
   description:
     "ccgather is an open-source Claude Code leaderboard with country leagues and levels; SigRank ranks operators by Υ Yield. What each measures, a worked example, and how to join both.",
   path: "/vs/ccgather",
@@ -434,6 +436,7 @@ npx sigrank submit             # publish a signed snapshot`}
           </Link>
         </p>
       </section>
+      <FieldEvidence tool="ccgather" />
     </div>
   );
 }

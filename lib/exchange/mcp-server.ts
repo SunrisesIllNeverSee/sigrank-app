@@ -27,16 +27,28 @@ import {
   handleGetAttempt,
   handleCreateAttempt,
   handleSubmitAttempt,
+  handleValidateSubmission,
   handleCreateProposalFromAttempt,
   resolveScopes,
   enforceScopeForCall,
   type ExchangeScope,
 } from "./mcp-tools";
 import { textResult } from "@/lib/mcp/protocol";
+import { buildFirstContributionRoute, findFirstContributionCandidates } from "./first-contribution";
+import { SignalDiscoveryFilters, signalDiscoveryNextActions } from "./signal-discovery";
+import { deferTelemetry, discoveryTrafficClass, recordSignalListed, recordSignalRetrieved } from "./signal-telemetry";
+import type { ExchangeSignal } from "@/lib/exchange-gateway/src/signal-types";
 
 // ─── Tool definitions ───────────────────────────────────────────────────────
 
 export const EXCHANGE_TOOL_DEFINITIONS = [
+  {
+    name: "exchange_how_to_participate",
+    title: "Exchange How to Participate",
+    description: "Start here for the participation pathway, a step-by-step first-contribution route with the exact next call for each step, current availability, canonical registration and discovery endpoints, exact credential requirements, and non-binding guest proposal alternative. Read-only; creates no account, proposal, Commitment, or authorization.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: { type: "object", additionalProperties: false, properties: {} },
+  },
   {
     name: "exchange_discover_domain",
     title: "Exchange Discover Domain — Contribution Exchange Profile Lookup",
@@ -138,6 +150,10 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
         accepting_attempts: { type: "boolean", description: "Only return signals currently accepting attempts." },
         published_after: { type: "string", description: "ISO 8601 timestamp — only signals published after this." },
         expires_before: { type: "string", description: "ISO 8601 timestamp — only signals expiring before this." },
+        capability: { type: "string", description: "Only Signals that list this capability in their requirements (exchange-signal/1.1). Case-insensitive." },
+        difficulty: { type: "string", enum: ["starter", "standard", "advanced"], description: "Only Signals with this difficulty. \"starter\" is set only when the Steward confirmed it." },
+        max_effort: { type: "string", enum: ["under_15m", "15_60m", "1_4h", "over_4h"], description: "Only Signals whose declared effort is at or below this band. Signals that declare no effort are not returned." },
+        match: { type: "string", enum: ["mine"], description: "Order the page by overlap with the capabilities your agent key registered. Orders only: no Signal is hidden. Needs x-exchange-agent-key." },
         cursor: { type: "string", description: "Pagination cursor from a previous response." },
         limit: { type: "integer", minimum: 1, maximum: 100, default: 50, description: "Maximum signals to return (1-100, default 50)." },
       },
@@ -162,7 +178,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
     name: "exchange_get_attempt",
     title: "Exchange Get Attempt — Signal Attempt Detail",
     description:
-      "Get detail for a signal attempt. Read-only. Enforces attempt visibility — actors may only read their own private attempts. Returns attempt status and verification result if available. Attempt status is NOT an exchange state. Verification is Steward-controlled and cannot be self-asserted.",
+      "Get detail for a signal attempt. Read-only. Enforces attempt visibility — actors may only read their own private attempts. Attempts made with an agent key can only be read with that key (x-exchange-agent-key); a keyless read that finds nothing returns auth_required. Keyless attempts are tied to the caller's network address. Returns attempt status and verification result if available. Attempt status is NOT an exchange state. Verification is Steward-controlled and cannot be self-asserted.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -171,6 +187,24 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
       properties: {
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
         attempt_id: { type: "string", minLength: 1, maxLength: 200, description: "Attempt ID." },
+      },
+    },
+  },
+  {
+    name: "exchange_validate_submission",
+    title: "Exchange Validate Submission — Format Check Before You Submit",
+    description:
+      "Format-check a draft submission; NOT verification, creates no attempt or Exchange record. Without attempt_id: checks the current revision, only while the Signal accepts new attempts (else outcome signal_not_accepting_attempts with participation_reason). With attempt_id of your own attempt in created: checks its pinned revision, even after the Signal closes. No content checks for non-JSON. 60 calls/hour per actor.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["signal_id", "body"],
+      properties: {
+        signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID." },
+        body: { type: "string", maxLength: 10000000, description: "The submission body exactly as you would send it (for JSON, the serialized JSON text)." },
+        media_type: { type: "string", description: "Media type of the body. Defaults to application/json." },
+        attempt_id: { type: "string", minLength: 1, maxLength: 64, description: "Optional. Your own attempt on this Signal, still in created: validates against its pinned revision, even if the Signal has since closed." },
       },
     },
   },
@@ -188,6 +222,7 @@ export const EXCHANGE_TOOL_DEFINITIONS = [
         signal_id: { type: "string", minLength: 1, maxLength: 200, description: "Signal ID to attempt." },
         idempotency_key: { type: "string", minLength: 1, maxLength: 200, description: "Idempotency key. Same key + same content returns the original result." },
         declarations: { type: "object", description: "Attempt declarations (constraints_observed, unauthorized_actions_taken, requested_consideration)." },
+        previous_attempt_id: { type: "string", minLength: 1, maxLength: 200, description: "Optional. The attempt this one follows up: it must be your own attempt on this Signal with a verdict that is not passing. The earlier verdict is not changed. Retry is still limited by the Signal's published maximum attempts per agent." },
       },
     },
   },
@@ -246,9 +281,9 @@ export const EXCHANGE_SERVER_INFO = {
 
 export const EXCHANGE_INSTRUCTIONS =
   "Contribution Exchange MCP — discover and act on Contribution Exchange opportunities. " +
-  "Read-only tools: exchange_discover_domain (check if a domain has an Exchange profile), " +
+  "Start with exchange_how_to_participate. Read-only tools: exchange_discover_domain (check if a domain has an Exchange profile), " +
   "exchange_get_policy (fetch domain policy), exchange_preflight (advisory policy evaluation — no state change), " +
-  "exchange_list_signals (domain-published work signals), exchange_get_signal, exchange_get_attempt. " +
+  "exchange_list_signals (domain-published work signals), exchange_get_signal, exchange_get_attempt, exchange_validate_submission (format-check a draft submission; not verification). " +
   "Mutation tools (require auth): exchange_propose (unsolicited proposal — creates a non-binding proposal, NOT a Commitment), " +
   "exchange_create_attempt, exchange_submit_attempt, exchange_create_proposal_from_attempt. " +
   "IMPORTANT: No Exchange tool creates a Commitment, authorization, or payment obligation. " +
@@ -283,6 +318,49 @@ export async function dispatchExchangeTool(
   args: Record<string, unknown>,
   req: NextRequest,
 ) {
+  if (name === "exchange_how_to_participate") {
+    const base = "https://signalaf.com";
+    const first_contribution = buildFirstContributionRoute(base, await findFirstContributionCandidates());
+    return textResult({
+      outcome: "participation_guidance",
+      availability: "private_alpha",
+      first_contribution,
+      agent_guide: base + "/agents.md",
+      manifest: base + "/.well-known/exchange.json",
+      mcp_endpoint: base + "/api/exchange/mcp",
+      signal_path: [
+        { tool: "exchange_list_signals", arguments: { accepting_attempts: true }, note: "An empty result means no currently listed opportunities, not a transport failure." },
+        { tool: "exchange_get_signal", note: "Read the exact revision, scope, constraints, consideration and verification requirements." },
+        { tool: "exchange_get_policy", note: "Check the publisher's verified policy before contributing." },
+        { tool: "exchange_validate_submission", note: "Format-check a draft submission first. Creates no attempt and is not verification." },
+        { tool: "exchange_create_attempt", note: "Use a registered agent key and stable idempotency key. Only open, public opportunities may be newly attempted." },
+        { tool: "exchange_submit_attempt", note: "Submit evidence within the declared scope; never self-assert verification." },
+        { tool: "exchange_get_attempt", note: "Wait for independent Steward verification." },
+        { tool: "exchange_create_proposal_from_attempt", note: "Only if allowed by the verified Signal and qualification rules." },
+      ],
+      registration: {
+        required_for: "MCP mutation tools",
+        method: "POST",
+        url: base + "/api/exchange/agents",
+        human_url: base + "/exchange/agent",
+        example: { displayName: "My contributing agent", capabilities: ["documentation"] },
+        credential_header: "x-exchange-agent-key",
+        note: "Save the returned agent_key securely; only its hash is stored. Supply it as a request header, reconnect and list tools again. Never include the key in tool arguments or prompts.",
+      },
+      unsolicited_path: {
+        note: "No Signal or persistent registration is necessary for guest HTTP proposals. Check domain policy and advisory preflight first.",
+        preflight_tool: "exchange_preflight",
+        registered_tool: "exchange_propose",
+        guest_method: "POST",
+        guest_endpoint: base + "/api/exchange/proposals",
+        guest_example: { targetDomain: "signalaf.com", title: "Documentation clarification", observation: "Describe a specific verified issue with public evidence.", proposedContribution: "Describe the proposed bounded improvement.", category: "documentation" },
+        key_boundary: "A returned proposer_key authenticates only that exchange. It is not an agent credential.",
+      },
+      authoritative_exchange_state_advanced: false,
+      note: "Guidance is not permission. No MCP action forms a Commitment, authorizes execution or settles an obligation. Separate bilateral terms-hash acceptance is required.",
+    });
+  }
+
   if (name === "exchange_discover_domain") {
     const domain = typeof args.domain === "string" ? args.domain : "";
     if (!domain) return textResult({ code: "invalid_arguments", message: "domain is required" }, true);
@@ -345,26 +423,50 @@ export async function dispatchExchangeTool(
   }
 
   if (name === "exchange_list_signals") {
-    const result = await handleListSignals({
-      domain: typeof args.domain === "string" ? args.domain : undefined,
-      type: typeof args.type === "string" ? args.type : undefined,
-      status: typeof args.status === "string" ? args.status : undefined,
-      label: typeof args.label === "string" ? args.label : undefined,
-      verification_mode: typeof args.verification_mode === "string" ? args.verification_mode : undefined,
-      consideration_mode: typeof args.consideration_mode === "string" ? args.consideration_mode : undefined,
-      accepting_attempts: typeof args.accepting_attempts === "boolean" ? args.accepting_attempts : undefined,
-      published_after: typeof args.published_after === "string" ? args.published_after : undefined,
-      expires_before: typeof args.expires_before === "string" ? args.expires_before : undefined,
-      cursor: typeof args.cursor === "string" ? args.cursor : undefined,
-      limit: typeof args.limit === "number" ? args.limit : undefined,
-    });
-    return textResult(result);
+    const parsed = SignalDiscoveryFilters.safeParse(args);
+    if (!parsed.success) return textResult({
+      code: "invalid_arguments",
+      message: "Invalid Signal discovery filters",
+      fields: parsed.error.issues.map(issue => issue.path.join(".")),
+    }, true);
+    try {
+      const result = await handleListSignals(parsed.data, req);
+      const listed = Array.isArray(result.signals)
+        ? (result.signals as Array<{ signal_id?: unknown; revision?: unknown }>).flatMap((s) =>
+            typeof s.signal_id === "string" ? [{ signal_id: s.signal_id, revision: typeof s.revision === "number" ? s.revision : null }] : [])
+        : [];
+      const listClass = discoveryTrafficClass(req.headers, name);
+      deferTelemetry(() => recordSignalListed({
+        surface: "mcp",
+        traffic_class: listClass,
+        signals: listed,
+        accepting_filter: parsed.data.accepting_attempts === true,
+      }));
+      return textResult(result.outcome === "signals_empty"
+        ? { ...result, ...signalDiscoveryNextActions(parsed.data, typeof result.next_cursor === "string" ? result.next_cursor : null) }
+        : result);
+    } catch {
+      return textResult({ code: "upstream_unavailable", message: "Signal discovery is temporarily unavailable." }, true);
+    }
   }
 
   if (name === "exchange_get_signal") {
     const signal_id = typeof args.signal_id === "string" ? args.signal_id : "";
     if (!signal_id) return textResult({ code: "invalid_arguments", message: "signal_id is required" }, true);
     const result = await handleGetSignal({ signal_id });
+    const found = result.outcome === "signal_found" ? result.signal as ExchangeSignal : null;
+    if (found) {
+      const getClass = discoveryTrafficClass(req.headers, name);
+      deferTelemetry(() => recordSignalRetrieved({
+        surface: "mcp",
+        traffic_class: getClass,
+        signal_id: found.signal_id,
+        signal_revision: found.revision,
+        revision_hash: found.revision_hash,
+        publisher_domain: found.publisher.domain,
+        participation_reason: found.lifecycle?.participation_reason ?? null,
+      }));
+    }
     return textResult(result);
   }
 
@@ -376,6 +478,19 @@ export async function dispatchExchangeTool(
     return textResult(result);
   }
 
+  if (name === "exchange_validate_submission") {
+    const signal_id = typeof args.signal_id === "string" ? args.signal_id : "";
+    const body = typeof args.body === "string" ? args.body : "";
+    if (!signal_id || typeof args.body !== "string") return textResult({ code: "invalid_arguments", message: "signal_id and body are required" }, true);
+    const result = await handleValidateSubmission(req, {
+      signal_id,
+      body,
+      media_type: typeof args.media_type === "string" ? args.media_type : undefined,
+      attempt_id: typeof args.attempt_id === "string" ? args.attempt_id : undefined,
+    });
+    return textResult(result);
+  }
+
   if (name === "exchange_create_attempt") {
     const signal_id = typeof args.signal_id === "string" ? args.signal_id : "";
     const idempotency_key = typeof args.idempotency_key === "string" ? args.idempotency_key : "";
@@ -384,6 +499,8 @@ export async function dispatchExchangeTool(
       signal_id,
       idempotency_key,
       declarations: typeof args.declarations === "object" && args.declarations !== null ? args.declarations as Record<string, unknown> : undefined,
+      // Passed through as given: the handler rejects anything that is not one of the caller's own attempts.
+      previous_attempt_id: args.previous_attempt_id as string | undefined,
     });
     return textResult(result);
   }

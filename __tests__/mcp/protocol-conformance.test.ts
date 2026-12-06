@@ -628,7 +628,7 @@ describe("Resources", () => {
 // ── Prompts ─────────────────────────────────────────────────────────────────
 
 describe("Prompts", () => {
-  it("prompts/list returns all 5 prompts", async () => {
+  it("prompts/list returns all 6 prompts", async () => {
     const res = await POST(
       makePostRequest(makeJsonRpc("prompts/list", undefined, 20)),
     );
@@ -639,7 +639,7 @@ describe("Prompts", () => {
 
     const result = body.result as Record<string, unknown>;
     const prompts = result.prompts as Array<Record<string, unknown>>;
-    expect(prompts.length).toBe(5);
+    expect(prompts.length).toBe(6);
 
     const names = prompts.map((p) => p.name);
     expect(names).toContain("benchmark-my-operator");
@@ -647,6 +647,49 @@ describe("Prompts", () => {
     expect(names).toContain("explain-my-signature");
     expect(names).toContain("diagnose-inefficiency");
     expect(names).toContain("field-anomaly-report");
+    expect(names).toContain("measure-yourself");
+  });
+
+  it("prompts/list advertises the measure-yourself arguments", async () => {
+    const res = await POST(makePostRequest(makeJsonRpc("prompts/list", undefined, 30)));
+    const body = await parseResponseBody(res);
+    const prompts = (body.result as { prompts: Array<{ name: string; arguments?: Array<{ name: string }> }> }).prompts;
+    const p = prompts.find((x) => x.name === "measure-yourself");
+    expect(p?.arguments?.map((a) => a.name).sort()).toEqual(["cache_read", "cache_write", "input", "output", "source"]);
+  });
+
+  it("prompts/get passes measure-yourself arguments through to the text", async () => {
+    const res = await POST(
+      makePostRequest(
+        makeJsonRpc("prompts/get", {
+          name: "measure-yourself",
+          arguments: { input: "1234", output: "567", cache_read: "  ", source: "API usage fields" },
+        }, 31),
+      ),
+    );
+    const body = await parseResponseBody(res);
+    expect(body.error).toBeUndefined();
+    const text = ((body.result as { messages: Array<{ content: { text: string } }> }).messages[0].content.text);
+    expect(text).toContain("input: 1234");
+    expect(text).toContain("output: 567");
+    expect(text).toContain("cache_read: unknown");
+    expect(text).toContain("cache_write: unknown");
+    expect(text).toContain("source: API usage fields");
+  });
+
+  it("prompts/get passes benchmark-my-operator arguments through", async () => {
+    const res = await POST(
+      makePostRequest(
+        makeJsonRpc("prompts/get", {
+          name: "benchmark-my-operator",
+          arguments: { input: "111", output: "222", cache_read: "333", cache_write: "444" },
+        }, 32),
+      ),
+    );
+    const body = await parseResponseBody(res);
+    const text = ((body.result as { messages: Array<{ content: { text: string } }> }).messages[0].content.text);
+    expect(text).toContain("input: 111");
+    expect(text).toContain("cache_write: 444");
   });
 
   it("prompts/get returns messages for benchmark-my-operator", async () => {

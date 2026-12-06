@@ -17,6 +17,7 @@ import { recordValue } from "@/lib/analytics/record-value";
 import { HallHeader } from "./HallHeader";
 import { MetricTopTen } from "./MetricTopTen";
 import { RecordTicker } from "./RecordTicker";
+import { isIndexableLeaderboardRow, profileLinkRel } from "@/lib/seo/indexing-policy";
 
 /** Op-ratio variant board ids (Y.10–Y.12). */
 const OP_RATIO_IDS = new Set(["Y.10", "Y.11", "Y.12"]);
@@ -138,6 +139,7 @@ export function HallClient({ windowsData, windowsDataAll }: Props) {
           holder: top.operator.display_name || top.operator.codename,
           value: v,
           href: `/user/${top.operator.codename}`,
+          rel: profileLinkRel(isIndexableLeaderboardRow(top)),
           outlier: isOutlierRow(top),
         };
       }).filter((x): x is NonNullable<typeof x> => x !== null),

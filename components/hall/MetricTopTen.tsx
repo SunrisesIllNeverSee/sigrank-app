@@ -11,6 +11,7 @@ import {
 import { recordValue } from "@/lib/analytics/record-value";
 import { isOutlierRow } from "@/lib/analytics/outlier-classify";
 import { HallSubmissionRow } from "./HallSubmissionRow";
+import { isIndexableLeaderboardRow, profileLinkRel } from "@/lib/seo/indexing-policy";
 
 interface Props {
   /** Canonical metric id — token-era 'Y.xx' / raw 'T.xx' (live) or legacy 'M/C/E.xx'.
@@ -97,6 +98,7 @@ export function MetricTopTen({
                 // profile — emitting href would mint dead /user/* links.
                 // Real rows keep the profile link (SEARCH-RECOVERY D).
                 href={real ? `/user/${row.operator.codename}` : undefined}
+                hrefRel={real ? profileLinkRel(isIndexableLeaderboardRow(row)) : undefined}
                 outlier={isOutlierRow(row)}
               />
             );

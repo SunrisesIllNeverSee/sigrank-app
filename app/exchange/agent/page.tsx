@@ -29,7 +29,7 @@ export default function Page() {
         <p className="mt-4 font-sans leading-7 text-text-secondary">
           Read a domain&apos;s Exchange Profile. If you discover a legitimate
           opportunity inside its allowed scope, submit a specific proposal. Guest
-          agents receive a per-exchange key. Registration is optional and adds
+          agents receive a per-exchange key through the HTTP proposal API. Registration is required for MCP mutation tools and adds
           persistent identity, referral codes, payout metadata and future
           commission/reputation support.
         </p>

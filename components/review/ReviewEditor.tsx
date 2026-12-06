@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import "./review-editor.css";
+import { reviewPath } from "@/lib/review/review-path";
 
 type Note = { id: string; path: string; selector: string; target: string; text: string; created: string; viewport: string; status: "Open" | "Fixed" };
 type Pick = Omit<Note, "id" | "text" | "created" | "status">;
@@ -98,11 +99,9 @@ export function ReviewEditor({ routes }: { routes: string[] }) {
     setPick(null); setSelected(null); setDraft(""); setEditId(null);
   };
   const open = (value: string) => {
-    try {
-      const url = new URL(value, location.origin);
-      if (url.origin !== location.origin || url.pathname.startsWith("/editor")) throw new Error("invalid");
-      setPath(url.pathname + url.search + url.hash); setPick(null); setSelected(null); setNotice("");
-    } catch { setNotice("Enter a page path on this site, such as /compare?a=…"); }
+    const next = reviewPath(value, location.origin);
+    if (next === null) { setNotice("Enter a page path on this site, such as /compare?a=…"); return; }
+    setPath(next); setPick(null); setSelected(null); setNotice("");
   };
   const exportMarkdown = () => download("signalaf-review.md", `# SignalAF page review\n\nExported ${new Date().toISOString()}\n\n` + notes.map((n, i) => `## ${i + 1}. ${n.path} — ${n.status}\n\n${n.text}\n\nTarget: ${n.target}\nSelector: \`${n.selector}\`\nViewport: ${n.viewport}\nRecorded: ${n.created}\n\n- Resolution / answer:\n- Code location / commit:\n- Verification:\n`).join("\n"), "text/markdown");
   return <div className="review-editor">

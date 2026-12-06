@@ -1,3 +1,4 @@
+import { getPublicVerifiedContributions } from "@/lib/exchange/contribution-return";
 import { getSignal } from "@/lib/exchange/signal-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import type { Metadata } from "next";
@@ -12,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ signal_id: string }>;
 }): Promise<Metadata> {
   const { signal_id } = await params;
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) return { title: "Signal not found" };
   return {
     title: `${signal.title} — Exchange Signal`,
@@ -27,8 +28,14 @@ export default async function SignalDetailPage({
   params: Promise<{ signal_id: string }>;
 }) {
   const { signal_id } = await params;
-  const signal = await getSignal(signal_id);
+  const signal = await getSignal(signal_id, { publicOnly: true });
   if (!signal) notFound();
+  const liveStatus = signal.lifecycle?.status ?? signal.status;
+  const verified = await getPublicVerifiedContributions(signal.signal_id).catch(() => null);
+  const day = (value: string | null) => {
+    const t = value ? Date.parse(value) : NaN;
+    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+  };
 
   return (
     <div className="min-h-screen bg-bg-base text-text-primary">
@@ -46,8 +53,8 @@ export default async function SignalDetailPage({
               {signal.challenge_kind}
             </span>
           )}
-          <span className={`text-xs font-mono px-2 py-0.5 rounded ${signal.status === "published" ? "bg-green-500/10 text-green-600" : "bg-bg-tertiary text-text-tertiary"}`}>
-            {signal.status}
+          <span className={`text-xs font-mono px-2 py-0.5 rounded ${liveStatus === "published" ? "bg-green-500/10 text-green-600" : "bg-bg-tertiary text-text-tertiary"}`}>
+            {liveStatus}
           </span>
         </div>
 
@@ -151,6 +158,28 @@ export default async function SignalDetailPage({
           <p className="text-xs text-text-tertiary mt-2">
             An attempt does not grant any authority. Verification is Steward-controlled.
             A verified attempt may lead to a Contribution Proposal — no Commitment is automatic.
+          </p>
+        </div>
+
+        <div className="bg-surface-elevated border border-border-base rounded-lg p-4 mb-6">
+          <h3 className="font-semibold text-sm mb-2">Verified contributions{verified ? `: ${verified.count}` : ""}</h3>
+          {!verified ? (
+            <p className="text-sm text-text-secondary">Contribution credit is temporarily unavailable.</p>
+          ) : verified.attempts.length > 0 ? (
+            <ul className="text-xs font-mono space-y-1">
+              {verified.attempts.map((a) => (
+                <li key={a.attempt_id}>
+                  {a.attempt_id}
+                  {day(a.verified_at) ? ` · verified ${day(a.verified_at)}` : ""}
+                  {a.revision !== null ? ` · revision ${a.revision}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-text-secondary">No verified contributions yet.</p>
+          )}
+          <p className="text-xs text-text-tertiary mt-2">
+            Credit is by attempt id. It is not a payment, a Commitment or an acceptance of any proposal.
           </p>
         </div>
 

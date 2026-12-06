@@ -48,13 +48,20 @@ export const ProposalAuthoritySchema = z.object({
   other: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
 })
 
+/** Estimated effort. Shared by Proposals and Signal requirements so one vocabulary covers both. */
+export const ProposalEffortSchema = z.object({
+  agentMinutes: z.number().nonnegative().max(1_000_000).optional(),
+  humanMinutes: z.number().nonnegative().max(1_000_000).optional(),
+  elapsedHours: z.number().nonnegative().max(100_000).optional(),
+})
+
 const ProposalDetailFields = {
   category: z.string().trim().min(1).max(100).default('other'),
   confidence: z.object({ score: z.number().min(0).max(1), basis: z.string().trim().max(2000).optional() }).optional(),
   impact: z.object({ expectedChange: z.string().trim().min(1).max(4000), assumptions: z.array(z.string().trim().min(1).max(1000)).max(20).default([]) }).optional(),
   requiredAuthorization: ProposalAuthoritySchema.default(DEFAULT_PROPOSAL_AUTHORITY),
   verification: z.object({ method: z.string().trim().min(1).max(500), criteria: z.array(z.string().trim().min(1).max(1000)).min(1).max(50) }).optional(),
-  effort: z.object({ agentMinutes: z.number().nonnegative().max(1_000_000).optional(), humanMinutes: z.number().nonnegative().max(1_000_000).optional(), elapsedHours: z.number().nonnegative().max(100_000).optional() }).optional(),
+  effort: ProposalEffortSchema.optional(),
 }
 
 export const ContributionCommitmentSchema = z.object({

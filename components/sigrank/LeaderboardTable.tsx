@@ -32,6 +32,8 @@ import { PlatformIcon } from "./PlatformIcon";
 import { track } from "@/lib/infra/posthog/events";
 import type { BoardMode } from "@/lib/board/workflow-mode";
 import { BoardCapture } from "@/components/board/BoardCapture";
+import { IntegrityMark } from "@/components/sigrank/IntegrityMark";
+import { profileLinkRel } from "@/lib/seo/indexing-policy";
 
 // ── Palette — THEME-REACTIVE (owner 2026-06-20). Chrome keys are theme tokens; the
 // SPECIES colors stay literal (semantic identity for the class glyph, theme-invariant).
@@ -886,6 +888,7 @@ export function LeaderboardTable({
                 ) : (
                 <Link
                   href={`/user/${encodeURIComponent(e.codename)}`}
+                  rel={profileLinkRel(e.indexable)}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -1345,6 +1348,7 @@ export function LeaderboardTable({
                           ) : (
                           <Link
                             href={`/user/${encodeURIComponent(e.codename)}`}
+                            rel={profileLinkRel(e.indexable)}
                             style={st.opLink}
                           >
                             <span
@@ -1366,6 +1370,7 @@ export function LeaderboardTable({
                               </span>
                               {e.anonId}
                               {winChip(e)}
+                              <IntegrityMark window={e.integrityWindow} flags={e.integrityFlags} />
                             </span>
                             {e.subLabel || e.location ? (
                               <span style={st.opSub}>
@@ -1692,6 +1697,7 @@ export function LeaderboardTable({
                           ) : (
                           <Link
                             href={`/user/${encodeURIComponent(e.codename)}`}
+                            rel={profileLinkRel(e.indexable)}
                             style={st.opLink}
                           >
                             <span

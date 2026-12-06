@@ -44,6 +44,8 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/token-cascade": "CORE",
   "/pricing": "CORE",
   "/ai-operator-scoring": "CORE",
+  "/claude-code-usage": "CORE", // usage pages batch (Nov 2026): claude code usage/cost/limits
+  "/codex-usage": "CORE", // usage pages batch (Nov 2026): codex usage/limits/cost
 
   // ── Board windows (emitted via BOARD_WINDOWS, classified here) ──────────
   "/board/all": "CORE",
@@ -75,10 +77,11 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/docs/integrations/vercel": "SUPPORTED",
   "/exchange": "SUPPORTED",
   "/exchange/signals": "SUPPORTED",
+  "/exchange/rules-of-engagement": "SUPPORTED",
+  "/contribution-exchange": "SUPPORTED",
 
   // ── Metric definitions (definitional intent; 3 are sentinel-backed) ─────
   "/metrics/yield-cascade": "SUPPORTED",
-  "/metrics/compression-ratio": "SUPPORTED",
   "/metrics/signal-to-noise-ratio": "SUPPORTED",
   "/metrics/efficiency": "SUPPORTED",
   "/metrics/cache-hit-rate": "SUPPORTED",
@@ -106,12 +109,12 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
 
   // ── Established comparisons (major-tool intent; 3 sentinel-backed) ──────
   "/vs/ccusage": "SUPPORTED",
-  "/vs/cursor": "SUPPORTED",
+  "/vs/cursor": "SUPPORTED", // stays: SEARCH-RECOVERY sentinel page
   "/vs/lmsys-arena": "SUPPORTED",
   "/vs/vals-ai": "SUPPORTED",
-  "/vs/copilot": "SUPPORTED",
-  "/vs/braintrust": "SUPPORTED",
-  "/vs/langchain": "SUPPORTED",
+  "/vs/copilot": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/braintrust": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/langchain": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
   "/vs/langfuse": "SUPPORTED",
   "/vs/viberank": "SUPPORTED", // rebuilt as unique content (2026-11)
   "/vs/ccgather": "SUPPORTED", // rebuilt as unique content (2026-11)
@@ -122,15 +125,15 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/vs/tokentracker": "SUPPORTED",
   "/vs/tokscale": "SUPPORTED",
   "/vs/wakatime": "SUPPORTED",
-  "/vs/aider": "SUPPORTED",
-  "/vs/cline": "SUPPORTED",
-  "/vs/continue": "SUPPORTED",
-  "/vs/roo-code": "SUPPORTED",
-  "/vs/windsurf": "SUPPORTED",
-  "/vs/zed": "SUPPORTED",
-  "/vs/tabnine": "SUPPORTED",
-  "/vs/amazon-q": "SUPPORTED",
-  "/vs/sourcegraph-cody": "SUPPORTED",
+  "/vs/aider": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/cline": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/continue": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/roo-code": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/windsurf": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/zed": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/tabnine": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/amazon-q": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
+  "/vs/sourcegraph-cody": "HOLD", // editor/IDE or LLM-ops tool, not a competitor (2026-11-11)
   "/vs/swe-bench": "SUPPORTED",
   "/vs/chatbot-arena": "SUPPORTED",
   "/vs/ai-productivity-dashboards": "SUPPORTED",
@@ -156,14 +159,6 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/wiki/signal-drift": "SUPPORTED",
   "/wiki/four-degrees": "SUPPORTED",
   "/wiki/verification": "SUPPORTED",
-  "/wiki/metrics/yield": "SUPPORTED",
-  "/wiki/metrics/leverage": "SUPPORTED",
-  "/wiki/metrics/velocity": "SUPPORTED",
-  "/wiki/metrics/snr": "SUPPORTED",
-  "/wiki/metrics/output-flow-share": "SUPPORTED",
-  "/wiki/metrics/context-activity-ratio": "SUPPORTED",
-  "/wiki/metrics/active-output-share": "SUPPORTED",
-  "/wiki/metrics/scale-v": "SUPPORTED", // canon metric (Scale V), added 2026-10-12
 
   // ── Blog — established essays (1 sentinel-backed) ───────────────────────
   "/blog/the-operator-explains-95-percent-of-the-difference": "SUPPORTED",
@@ -273,6 +268,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/vercel/config": "UTILITY", // serves noindex,nofollow — removed from STATIC_ROUTES (closeout A)
   "/terms": "UTILITY",
   "/login": "UTILITY", // serves noindex,follow
+  "/signup": "UTILITY", // serves noindex,follow
   "/upgrade/success": "UTILITY", // Stripe success_url — noindex,follow
   "/upgrade/canceled": "UTILITY", // Stripe cancel_url — noindex,follow
   "/search": "UTILITY", // flag-gated site search (404 while off)
@@ -298,6 +294,16 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/operator-performance": "REDIRECT", // 308 → /ai-operator-scoring
   "/ai-benchmarking": "REDIRECT", // 308 → /ai-operator-scoring
   "/cascade-analysis": "REDIRECT", // 308 → /token-cascade
+  "/metrics/compression-ratio": "REDIRECT", // 308 → /metrics#compression-ratio (2026-11 metrics consolidation)
+  "/wiki/metrics": "REDIRECT", // 308 → /metrics (no index page existed)
+  "/wiki/metrics/yield": "REDIRECT", // 308 → /metrics/yield-cascade
+  "/wiki/metrics/leverage": "REDIRECT", // 308 → /metrics/leverage
+  "/wiki/metrics/velocity": "REDIRECT", // 308 → /metrics/velocity
+  "/wiki/metrics/snr": "REDIRECT", // 308 → /metrics/signal-to-noise-ratio
+  "/wiki/metrics/output-flow-share": "REDIRECT", // 308 → /metrics#output-flow-share
+  "/wiki/metrics/context-activity-ratio": "REDIRECT", // 308 → /metrics#context-activity-ratio
+  "/wiki/metrics/active-output-share": "REDIRECT", // 308 → /metrics#active-output-share
+  "/wiki/metrics/scale-v": "REDIRECT", // 308 → /metrics#scale-v
 };
 
 /** Classes that are candidates for sitemap promotion. */
@@ -312,6 +318,17 @@ export function isSitemapPromoted(path: string): boolean {
   return cls !== undefined && SITEMAP_CLASSES.has(cls);
 }
 
+/**
+ * Is this path a member of sitemap.xml? Promoted by class AND not hidden from
+ * Google. sitemap.xml lists only URLs we want Google to index, so a
+ * googlebot-noindex page is left out until it is taken off the noindex list
+ * (owner decision 2026-12-01: sitemap = the intended indexable set). The page
+ * itself is unchanged, and llms.txt keeps using isSitemapPromoted.
+ */
+export function isSitemapMember(path: string): boolean {
+  return isSitemapPromoted(path) && !isGoogleOnlyNoindex(path);
+}
+
 /** All routes in a class (deterministic order for tests/audits). */
 export function routesInClass(cls: RouteClass): string[] {
   return Object.keys(ROUTE_CLASSES).filter((p) => ROUTE_CLASSES[p] === cls).sort();
@@ -320,16 +337,18 @@ export function routesInClass(cls: RouteClass): string[] {
 // ── Google-only noindex (2026-11 spam-update cleanup) ─────────────────────
 //
 // Templated comparison / alternatives / guides pages and the persona
-// "best X" blog posts stay live, stay in sitemap.xml and llms.txt, and stay
-// indexable by Bing and AI crawlers. Only Google is told not to index them:
+// "best X" blog posts stay live, stay in llms.txt, and stay indexable by Bing
+// and AI crawlers. Only Google is told not to index them:
 // Next emits <meta name="robots" content="index, follow"> plus
 // <meta name="googlebot" content="noindex, follow">. robots.txt is untouched
 // and no X-Robots-Tag header is used (that would hit every bot).
 //
-// DELIBERATE: these googlebot-noindex URLs stay in sitemap.xml and llms.txt
-// because Bing and AI crawlers (OAI-SearchBot, PerplexityBot, Bingbot) use
-// them. Google Search Console will therefore report "Submitted URL marked
-// 'noindex'" for them; that is expected, not a bug.
+// SITEMAP (changed 2026-12-01, owner decision "align the sitemap with the
+// pages we intend to have indexed"): these googlebot-noindex URLs are no
+// longer listed in sitemap.xml (see isSitemapMember), which ends the
+// "Submitted URL marked 'noindex'" reports in Search Console. They stay in
+// llms.txt. A page returns to the sitemap by itself when it is added to a
+// KEEP set below (i.e. when it is unhidden from Google).
 //
 // Hubs (/vs, /alternatives, /guides, /blog) and the pages listed in the
 // KEEP sets stay fully indexable. GOOGLE_INDEX_KEEP_VS lists /vs/<x> pages
@@ -370,8 +389,27 @@ function isChildOf(path: string, hub: string): boolean {
   return rest.length > 0 && !rest.includes("/");
 }
 
+/** Root /ai-* model-evaluation pages: off-topic (SigRank ranks users, not
+ *  models), so Google is told not to index them. They stay HOLD (no sitemap). */
+export const GOOGLE_NOINDEX_EXACT: ReadonlySet<string> = new Set([
+  "/ai-evaluation",
+  "/ai-evaluation-tools",
+  "/ai-evaluation-frameworks",
+  "/ai-agent-evaluation",
+  "/ai-evaluator",
+  "/ai-evaluation-platform",
+  "/ai-evaluation-news",
+  "/ai-compliance-standards",
+  "/ai-model-evaluation",
+  "/ai-model-safety-evaluation-benchmark-continuous-testing",
+  "/best-ai-evaluation-tools-for-production",
+  "/evaluating-ai",
+  "/confirmation-hacking-ai-evaluation",
+]);
+
 /** Should Google (only) be told not to index this page? */
 export function isGoogleOnlyNoindex(path: string): boolean {
+  if (GOOGLE_NOINDEX_EXACT.has(path)) return true;
   if (isChildOf(path, "/vs")) return !GOOGLE_INDEX_KEEP_VS.has(path);
   if (isChildOf(path, "/alternatives")) return !GOOGLE_INDEX_KEEP_ALTERNATIVES.has(path);
   if (isChildOf(path, "/guides")) return !GOOGLE_INDEX_KEEP_GUIDES.has(path);

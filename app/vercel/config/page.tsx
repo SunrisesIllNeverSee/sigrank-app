@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
+import { LOCAL_TOOL_COUNT, REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
 import { VercelMcpCopyButton } from "@/components/vercel/VercelAcquisition";
 import { TestMcpButton } from "@/components/vercel/TestMcpButton";
 
@@ -96,7 +97,7 @@ async function VercelConfigContent({
         <ul className="mt-4 space-y-3 font-sans text-sm text-text-secondary">
           <li className="flex gap-3">
             <span className="text-gold">→</span>
-            <span><strong className="text-text-primary">25 MCP tools</strong> — yield calculation, token cascade analysis, operator benchmarking, signed submission, and TTEOP (Token Telemetry Evaluation Operator Protocol) record generation.</span>
+            <span><strong className="text-text-primary">{LOCAL_TOOL_COUNT} local + {REMOTE_TOOL_COUNT} remote MCP tools</strong> — yield calculation, token cascade analysis, operator benchmarking, signed submission, and TTEOP (Token Telemetry Evaluation Operator Protocol) record generation.</span>
           </li>
           <li className="flex gap-3">
             <span className="text-gold">→</span>

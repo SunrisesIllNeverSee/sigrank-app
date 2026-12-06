@@ -7,7 +7,7 @@
  * from the real leaderboard data — not hardcoded — so the quotable stats stay
  * current.
  *
- * JSON-LD: Dataset (sigrankDataset) + FAQPage + Breadcrumb.
+ * JSON-LD: Dataset (liveBoardDataset, the live ranking) + FAQPage + Breadcrumb.
  * Moat: describes the scoring SHAPE only — RS.xx weights stay server-side.
  */
 
@@ -22,7 +22,7 @@ import { WorkspaceShell } from "@/components/live/WorkspaceShell";
 import { EditorialNav } from "@/components/live/EditorialSidebar";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { sigrankDataset, faqPage, breadcrumb, SIGRANK_DATASET_PUBLISHED } from "@/lib/jsonld";
+import { liveBoardDataset, latestSnapshotDate, faqPage, breadcrumb } from "@/lib/jsonld";
 import { BUILD_ARCHETYPES } from "@/lib/analytics/build-archetypes";
 
 export const metadata: Metadata = withOG({
@@ -45,8 +45,7 @@ function fmtYield(y: number): string {
 export default async function MethodologyPage() {
   // Live all_time board query (ISR revalidate=86400, so this runs once/day).
   // Fetches ALL snapshots (no window_type filter) so operators who only
-  // submitted 7d/30d/90d also appear. Only claimed/live operators — the
-  // full seeded board is on sigeconomy.com/all-time.
+  // submitted 7d/30d/90d also appear. Only claimed/live operators.
   const rows = await getLeaderboard({
     window: "all_time",
     windowFilter: false,
@@ -185,8 +184,20 @@ export default async function MethodologyPage() {
     <div className="ws-doc flex flex-col gap-8 py-2">
       <JsonLd
         data={[
-          // Dataset dateModified = the real v3.1 data revision, not render time.
-          sigrankDataset({ updated: SIGRANK_DATASET_PUBLISHED }),
+          // The page states the live ranking's numbers, so the Dataset describes
+          // the live ranking with the same count and platform total. The July
+          // 2026 study Dataset (Zenodo DOI) is on /research.
+          // Left out when no ranked rows were read (no "0 operators" Dataset).
+          ...(operatorCount > 0
+            ? [
+                liveBoardDataset({
+                  operatorCount,
+                  platformCount: platforms.size || undefined,
+                  path: "/board/all",
+                  asOf: latestSnapshotDate(liveRows),
+                }),
+              ]
+            : []),
           breadcrumb([{ name: "Methodology", path: "/methodology" }]),
           faqPage([
             {
@@ -493,6 +504,81 @@ export default async function MethodologyPage() {
           The leaderboard is for discovery, not judgment. No single metric can
           fully prevent gaming, so the goal is to make gaming harder and more
           detectable than honest participation.
+        </p>
+      </section>
+
+      {/* ── Integrity checks ────────────────────────────────────────────── */}
+      <section id="integrity" className="flex flex-col gap-3">
+        <h2 className="font-mono text-xs uppercase tracking-[0.14em] text-text-dim">
+          Integrity checks
+        </h2>
+        <p className="text-base text-text-secondary">
+          A signature shows which machine sent a window and that the counts were
+          read correctly. It does not show that the activity behind them is
+          genuine. Tokenpull Integrity is an optional, read-only tool that runs
+          on the operator&rsquo;s own machine and reports evidence about the
+          same transcripts and telemetry the snapshot was built from. When an
+          operator publishes the result, a summary is signed with the snapshot
+          and shown on their profile as a status block. It is not a metric: it
+          is not scored, does not change rank, and no row is hidden or
+          reordered because of it.
+        </p>
+        <ul className="list-inside list-disc space-y-1 text-base text-text-secondary">
+          <li>
+            <span className="text-text-primary">Record integrity.</span>{" "}
+            Malformed or reused ids, unknown models, timestamps running
+            backwards, broken parent chains, and per-request token numbers that
+            are impossible.
+          </li>
+          <li>
+            <span className="text-text-primary">Source agreement.</span>{" "}
+            Transcripts compared with live OpenTelemetry: requests one record
+            has and the other lacks while telemetry was running, and totals
+            that diverge.
+          </li>
+          <li>
+            <span className="text-text-primary">Cache pumping.</span>{" "}
+            Yield inflation: the same large context re-sent with tiny output,
+            or cache-read ratios far outside the operator&rsquo;s own range.
+          </li>
+          <li>
+            <span className="text-text-primary">Human-operator likelihood.</span>{" "}
+            A probability, from session behaviour such as reply timing,
+            interruptions, queued prompts and permission decisions, that a
+            person operated the session.
+          </li>
+          <li>
+            <span className="text-text-primary">Cross-adapter conformance.</span>{" "}
+            The same input gives the same extracted count through the Claude
+            Code, Codex and Devin readers.
+          </li>
+          <li>
+            <span className="text-text-primary">Double counting.</span>{" "}
+            The same request stored more than once, or the same sessions in
+            overlapping windows or on more than one device.
+          </li>
+        </ul>
+        <p className="text-base text-text-secondary">
+          Each check reports a flag count and a score. A flag means worth a
+          look, not cheating: on genuine data, flags are mostly data quirks such
+          as a resumed session with out-of-order timestamps. The checks cannot
+          prove that a person typed something. They make gaming detectable and
+          expensive, because faking every signal consistently over hundreds of
+          turns costs more than one faked number.
+        </p>
+        <p className="text-base text-text-secondary">
+          What leaves the machine: scores, counts, the tool version, a short
+          hash and the window. No prompt or response text, file paths, line
+          numbers, session ids or user ids are read into the summary or
+          transmitted. Block names and counts are bounded and checked on
+          receipt.
+        </p>
+        <p className="text-base text-text-secondary">
+          The thresholds were tuned on one operator&rsquo;s data, so the
+          false-alarm rate on other operators is not yet known. A small
+          &ldquo;integrity checked&rdquo; mark on board rows will appear only
+          after that rate has been measured on real operators; until then the
+          full detail is on the profile of each operator who publishes it.
         </p>
       </section>
 

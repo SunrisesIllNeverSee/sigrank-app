@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAttempt } from "@/lib/exchange/signal-server";
+import { getAttempt, getVerification, getAttemptQualification } from "@/lib/exchange/signal-server";
+import { pendingReviewFor } from "@/lib/exchange/resubmission";
 import { requestIdentity } from "@/lib/exchange/server";
-import { resolveValidatedActor } from "@/lib/exchange/mcp-tools";
+import { ATTEMPT_AUTH_REQUIRED, resolveValidatedActor } from "@/lib/exchange/mcp-tools";
 import { checkDistributedRateLimit, distributedRateLimitHeaders } from "@/lib/infra/distributed-rate-limit";
 
 /**
@@ -22,9 +23,16 @@ export async function GET(
   if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: actor.status, headers: distributedRateLimitHeaders(rl, "signal-attempt-read") });
   const { actorId } = actor;
   const attempt = await getAttempt(signal_id, attempt_id, actorId);
+  if (!attempt && !actor.actorKey) {
+    return NextResponse.json({ ...ATTEMPT_AUTH_REQUIRED, attempt_id }, { status: 401, headers: { "WWW-Authenticate": 'ExchangeAgentKey header="x-exchange-agent-key"', ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
+  }
   if (!attempt) {
     return NextResponse.json({ error: "Attempt not found" }, { status: 404, headers: distributedRateLimitHeaders(rl, "signal-attempt-read") });
   }
 
-  return NextResponse.json(attempt, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
+  const verification = await getVerification(attempt_id);
+  const qualification = await getAttemptQualification(attempt, verification);
+  // A submitted attempt with no verdict yet shows its review status and the Signal's published turnaround, if any.
+  const review = await pendingReviewFor(attempt);
+  return NextResponse.json({ ...attempt, qualification, ...(review ? { review } : {}) }, { headers: { "Cache-Control": "private, no-store", ...distributedRateLimitHeaders(rl, "signal-attempt-read") } });
 }

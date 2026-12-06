@@ -63,7 +63,7 @@ const ALTS = [
   {
     href: "/alternatives/ai-operator-ranking-tools",
     title: "Best AI Operator Ranking Tools (2026)",
-    desc: "The 6 best AI operator ranking tools in 2026. SigRank, LMSYS, BigCode, Hugging Face Open LLM Leaderboard, Chatbot Arena, and SigArena — which ranks operators, not models.",
+    desc: "The 5 best AI operator ranking tools in 2026. SigRank, LMSYS, BigCode, Hugging Face Open LLM Leaderboard and Chatbot Arena — and which one ranks operators, not models.",
   },
   {
     href: "/alternatives/token-cost-tracking-tools",
@@ -83,7 +83,7 @@ const ALTS = [
   {
     href: "/alternatives/mcp-ai-developer-tools",
     title: "Best MCP Tools for AI Developers (2026)",
-    desc: "The 6 best MCP tools for AI developers in 2026. SigRank MCP, Claude Code MCP, Continue MCP, Smithery, Glama MCP Registry, and MCP.so — which gives agents self-awareness of their own metrics.",
+    desc: "The 5 best MCP tools for AI developers in 2026. SigRank MCP, Claude Code MCP, Continue MCP, Glama MCP Registry, and MCP.so — which gives agents self-awareness of their own metrics.",
   },
 ];
 

@@ -9,7 +9,9 @@
 
 import { NextResponse } from "next/server";
 import { SITE_ORIGIN } from "@/lib/seo";
+import { SIGRANK_DISCOVERY_TITLE, SIGRANK_DISCOVERY_DESCRIPTION } from "@/lib/mcp/discovery-cards";
 import { TOOLS } from "@/lib/mcp/tools";
+import { MCP_ADVERTISED_PROTOCOL_VERSIONS, MCP_LATEST_PROTOCOL_VERSION } from "@/lib/mcp/contract";
 import { SIGRANK_STANDARD_VERSION } from "@/lib/mcp/standard";
 
 export const revalidate = 3600;
@@ -18,15 +20,16 @@ export async function GET() {
   const card = {
     $schema: "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
     version: "1.0",
-    protocolVersion: "2026-07-28",
-    supportedProtocolVersions: ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"],
+    protocolVersion: MCP_LATEST_PROTOCOL_VERSION,
+    supportedProtocolVersions: [...MCP_ADVERTISED_PROTOCOL_VERSIONS],
     serverInfo: {
       name: "sigrank",
-      title: "Upsilon — SignalAF Measurement Engine",
+      title: SIGRANK_DISCOVERY_TITLE,
       version: "1.0.0",
     },
     description:
-      `Upsilon is SignalAF's commercial measurement engine and the reference implementation for ${SIGRANK_STANDARD_VERSION}. It exposes privacy-preserving operator records and calculations; SigRank is the public leaderboard and proof surface. Use the metrics for operator-layer measurement, not as cognition, model-quality, work-quality, productivity, or business-value claims.`,
+      `${SIGRANK_DISCOVERY_DESCRIPTION} Upsilon is SignalAF's commercial measurement engine and the reference implementation for ${SIGRANK_STANDARD_VERSION}. It exposes privacy-preserving operator records and calculations; SigRank is the public leaderboard and proof surface. Use the metrics for operator-layer measurement, not as cognition, model-quality, work-quality, productivity, or business-value claims.`,
+    serverCard: `${SITE_ORIGIN}/api/mcp/server-card`,
     transports: [
       {
         type: "streamable-http",
@@ -49,6 +52,7 @@ export async function GET() {
       "explain-my-signature",
       "diagnose-inefficiency",
       "field-anomaly-report",
+      "measure-yourself",
     ],
     install: "npx sigrank",
     docs: `${SITE_ORIGIN}/developers`,

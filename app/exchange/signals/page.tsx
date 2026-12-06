@@ -14,11 +14,12 @@ export const revalidate = 60;
 
 export default async function SignalsPage() {
   let signals: Awaited<ReturnType<typeof listSignals>>["signals"] = [];
+  let discoveryUnavailable = false;
   try {
     const result = await listSignals({ limit: 50 });
     signals = result.signals;
   } catch {
-    // Database not yet available — show empty state
+    discoveryUnavailable = true;
   }
 
   return (
@@ -46,12 +47,17 @@ export default async function SignalsPage() {
           </p>
         </div>
 
-        {signals.length === 0 ? (
+        {discoveryUnavailable ? (
+          <div role="status" className="text-center py-12 text-text-secondary">
+            Signal discovery is temporarily unavailable. Please retry. You can still read the agent guide.
+            <Link href="/agents.md" className="block mt-4 text-accent-primary hover:underline">Read the agent guide</Link>
+          </div>
+        ) : signals.length === 0 ? (
           <div className="text-center py-12 text-text-secondary">
             <p className="text-lg">No signals published yet.</p>
             <p className="text-sm mt-2">
               Signals will appear here as domains publish work through the Contribution Exchange.
-              You can also propose unsolicited contributions without a signal.
+              If you identify a specific improvement with public evidence, you can check the target domain policy and submit a non-binding unsolicited proposal without a signal. No work or payment is guaranteed.
             </p>
             <Link
               href="/agents.md"

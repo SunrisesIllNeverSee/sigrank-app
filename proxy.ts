@@ -5,41 +5,10 @@ import { crawlerHit } from "@/lib/infra/ai-crawler";
 import { captureServer } from "@/lib/infra/posthog/server";
 import { anonymousAnalystRoute, anonymousAnalystChallenge } from "@/lib/mcp/plugin/anonymous-origin";
 
-const HOME_MARKDOWN = `# SigRank SignalAF — The Evaluation Platform for AI Operators
+import { handleAgentFront } from "./agent-front";
+import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
 
-Models are benchmarked constantly. The people operating them are not.
-
-SigRank is an AI operator benchmark that measures token-cascade efficiency from privacy-preserving telemetry. It evaluates the human operating an AI system rather than ranking the model alone. The core input is four token pillars: input, output, cache creation, and cache read. No prompt content, source code, file names, or transcripts are required for the public benchmark.
-
-## What SignalAF measures
-
-- **Yield (Υ):** cache_read × output / input², the headline token-cascade efficiency metric.
-- **Leverage:** cache_read / input, measuring reusable context amplification.
-- **Velocity:** output / input, measuring output generated per unit of input.
-- **Signal-to-noise ratio:** output / (input + output).
-- **10xDEV:** log10(Leverage), a logarithmic view of context amplification.
-- **Operator archetype, class, rank, and longitudinal movement** are separate concepts: shape, qualification/scale, field position, and change over time.
-
-## When to use SignalAF
-
-Use SignalAF when an agent or developer needs to benchmark an AI operator, compare operator efficiency against the public field, inspect an operator's measured telemetry profile, calculate Yield from token counts, retrieve the public leaderboard, or help an operator diagnose token-cascade inefficiency without reading prompt content.
-
-Do not use SignalAF as a model-quality benchmark, as proof of downstream business productivity, or as a substitute for task-outcome evaluation. The public benchmark measures operator telemetry and comparative operating form.
-
-## Agent and developer entry points
-
-- Developer portal: https://signalaf.com/developers
-- OpenAPI: https://signalaf.com/openapi.json
-- REST leaderboard: https://signalaf.com/api/v1/leaderboard
-- MCP manifest: https://signalaf.com/.well-known/mcp.json
-- MCP documentation: https://signalaf.com/mcp
-- Authentication: https://signalaf.com/auth.md
-- Agent index: https://signalaf.com/llms.txt
-- Methodology: https://signalaf.com/methodology
-- Wiki: https://signalaf.com/wiki
-- Public leaderboard: https://signalaf.com/board/all
-- CLI: npx sigrank
-`;
+const HOMEPAGE_DISCOVERY_LINKS = '</.well-known/ard.json>; rel="ard", </.well-known/api-catalog>; rel="api-catalog", </index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain"';
 
 type Representation = "text/html" | "text/markdown";
 
@@ -125,7 +94,7 @@ function negotiatedHomepage(request: NextRequest): Response | null {
         // and caching it with Vary: Accept fragments the HTML cache.
         "Cache-Control": "private, no-store",
         Vary: vary,
-        Link: '</llms.txt>; rel="alternate"; type="text/plain"',
+        Link: HOMEPAGE_DISCOVERY_LINKS,
       },
     });
   }
@@ -161,6 +130,16 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
       headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
     });
   }
+  // Ora connection is monitor-only; never bypass the analyst origin guard
+  // or let third-party reporting change application routing.
+  if (event && request.nextUrl.hostname === "signalaf.com") {
+    try {
+      const ora = await handleAgentFront(request, event);
+      if (ora && request.nextUrl.pathname === "/__ora/status") return ora;
+    } catch {
+      // Observability must fail open.
+    }
+  }
   // ─── /api/search — proxy to analytics worker (AI Search binding) ──────
   if (request.nextUrl.pathname === "/api/search") {
     const proxyUrl = new URL("https://moses-analytics.sigrank.workers.dev/api/search");
@@ -194,9 +173,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const negotiated = negotiatedHomepage(request);
   if (negotiated) return negotiated;
 
-  // No markdown 404 here: middleware can't tell whether a path exists, and a
-  // blanket markdown 404 broke every real page for agents preferring
-  // text/markdown (e.g. Claude's WebFetch). Non-home pages fall through as HTML.
+  // Next config handles the Markdown 404 after real routes have resolved.
 
   const path = request.nextUrl.pathname;
   const isHomepage = path === "/";
@@ -214,6 +191,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // so cache collision is impossible regardless.
     if (isHomepage && bot.isBot) {
       response.headers.set("Vary", "Accept, Accept-Encoding");
+    }
+    if (isHomepage) {
+      response.headers.append("Link", HOMEPAGE_DISCOVERY_LINKS);
     }
     // Deprecation policy discovery — point agents at the versioning
     // and deprecation policy on every /api/v1/ response.
@@ -257,9 +237,15 @@ export const config = {
     { source: "/:path*", has: [{ type: "host", value: "analyst.signalaf.com" }] },
     // The crawler files, so we can see which AI crawlers read them. Other
     // .txt and .xml files stay excluded and are served without the proxy.
+    "/__ora/status",
     "/robots.txt",
     "/llms.txt",
     "/llms-full.txt",
+    "/agents.md",
+    "/openapi.json",
+    "/.well-known/:path*",
+    "/ask/:path*",
+    "/mcp/:path*",
     "/sitemap.xml",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|css|js|map|woff|woff2|ttf|eot|otf)).*)",
   ],

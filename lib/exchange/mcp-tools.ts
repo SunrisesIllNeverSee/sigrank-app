@@ -41,17 +41,27 @@ import {
   listSignals,
   getSignal,
   getAttempt,
+  getAttemptSignal,
+  getAttemptQualification,
+  qualificationMatchesAttempt,
   getVerification,
-  isAcceptingAttempts,
+  getSignalParticipation,
   countActorAttempts,
   countConcurrentAttempts,
   createAttempt,
   submitAttempt,
 } from "./signal-server";
 import { checkDistributedRateLimit } from "@/lib/infra/distributed-rate-limit";
+import { buildVerificationReceipt } from "./contribution-return";
+import { pendingReviewFor, validatePreviousAttempt } from "./resubmission";
 import { anonymousActorId } from "@/lib/infra/ip-hash";
 import { rateLimitAllowAsync } from "./rate-limit";
 import { createHash } from "node:crypto";
+import { validateSubmissionFormat } from "./submission-validation";
+import { documentParticipation, PARTICIPATION_MESSAGES, SignalNotAcceptingError } from "./signal-eligibility";
+import { applyMatchMine, type MatchSummary } from "./signal-matching";
+import type { EffortBand } from "./signal-requirements";
+import { attemptRefusalBody, checkValidateRateLimit, notAcceptingBody, validateForSignal } from "./submission-validate-server";
 import { isProhibitedHostSync, isProhibitedHostResolved, pinnedExchangeFetch } from "./ssrf";
 
 // ─── Authorization scopes ────────────────────────────────────────────────────
@@ -68,8 +78,8 @@ export type ExchangeScope = "exchange:read" | "exchange:attempt" | "exchange:pro
  * - exchange:attempt is granted when a valid agent key is presented (the actor
  *   identity is derived from the validated credential, NOT from a caller-supplied
  *   header — see {@link resolveActorId})
- * - exchange:propose is granted when a valid agent key or proposer key is
- *   presented (validated against the database or the reference admin key)
+ * - exchange:propose is granted to a registered agent or the reference bootstrap key.
+ *   Per-exchange proposer keys are resource-specific, never global agent credentials.
  *
  * Scopes are never granted on header presence alone. The key must validate
  * against a known record before the scope is assigned. This prevents actor-ID
@@ -97,44 +107,21 @@ export async function resolveScopes(req: NextRequest): Promise<Set<ExchangeScope
 }
 
 /**
- * Validate an agent/proposer key against known records.
- *
- * Checks (in order):
- * 1. The reference admin key (env EXCHANGE_REFERENCE_ADMIN_KEY) — a bootstrap
- *    credential for the reference domain.
- * 2. Any exchange_agents row whose agent_key_hash matches the supplied key.
- * 3. Any exchange_records contribution_proposal row whose proposer_key_hash
- *    matches the supplied key (proposer keys returned by exchange_propose).
- *
- * Returns true if the key matches any record, false otherwise.
+ * Validate a global agent credential. Proposal keys authorize only their
+ * originating exchange via the proposal-specific REST routes, never new
+ * attempts or proposals. Do not convert possession of a proposal key into
+ * a new global identity.
  */
 export async function validateAgentKey(key: string): Promise<boolean> {
-  const keyHash = hashSecret(key);
-
-  // 1. Reference admin key
   const referenceKey = process.env.EXCHANGE_REFERENCE_ADMIN_KEY;
   if (referenceKey && safeEqual(key, referenceKey)) return true;
 
-  const admin = getExchangeAdmin();
-
-  // 2. Registered agent key
-  const { data: agent } = await admin
+  const { data: agent, error } = await getExchangeAdmin()
     .from("exchange_agents")
     .select("id")
-    .eq("agent_key_hash", keyHash)
+    .eq("agent_key_hash", hashSecret(key))
     .maybeSingle();
-  if (agent) return true;
-
-  // 3. Proposer key (returned by a prior exchange_propose call)
-  const { data: proposal } = await admin
-    .from("exchange_records")
-    .select("id")
-    .eq("kind", "contribution_proposal")
-    .eq("proposer_key_hash", keyHash)
-    .maybeSingle();
-  if (proposal) return true;
-
-  return false;
+  return !error && !!agent;
 }
 
 /**
@@ -1008,9 +995,13 @@ export async function handleListSignals(args: {
   accepting_attempts?: boolean;
   published_after?: string;
   expires_before?: string;
+  capability?: string;
+  difficulty?: "starter" | "standard" | "advanced";
+  max_effort?: EffortBand;
+  match?: "mine";
   cursor?: string;
   limit?: number;
-}): Promise<Record<string, unknown>> {
+}, req?: NextRequest): Promise<Record<string, unknown>> {
   const result = await listSignals({
     domain: args.domain,
     type: args.type as never,
@@ -1021,18 +1012,35 @@ export async function handleListSignals(args: {
     accepting_attempts: args.accepting_attempts,
     published_after: args.published_after,
     expires_before: args.expires_before,
+    capability: args.capability,
+    difficulty: args.difficulty,
+    max_effort: args.max_effort,
     cursor: args.cursor,
     limit: args.limit,
   });
 
+  // match=mine only reorders the page by overlap with the capabilities the
+  // calling agent registered. It never removes a Signal.
+  const now = new Date();
+  let signals = result.signals;
+  let match: MatchSummary | undefined;
+  if (args.match === "mine") {
+    const actorKey = req ? (req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key")) : null;
+    const valid = actorKey ? await validateAgentKey(actorKey).catch(() => false) : false;
+    ({ signals, match } = await applyMatchMine(signals, valid ? actorKey : null));
+  }
+
   return {
-    signals: result.signals.map((s) => ({
+    // An empty page with a next_cursor is not the end of the list.
+    outcome: signals.length > 0 || result.next_cursor ? "signals_found" : "signals_empty",
+    ...(match ? { match } : {}),
+    signals: signals.map((s) => { const participation = documentParticipation(s, now); return {
       signal_id: s.signal_id,
       revision: s.revision,
       revision_hash: s.revision_hash,
       canonical_url: s.canonical_url,
       type: s.type,
-      status: s.status,
+      status: s.lifecycle?.status ?? s.status,
       title: s.title,
       summary: s.summary,
       publisher_domain: s.publisher.domain,
@@ -1041,10 +1049,15 @@ export async function handleListSignals(args: {
       consideration_creates_obligation: s.consideration.creates_obligation,
       follow_on_mode: s.follow_on.mode,
       follow_on_qualification_required: s.follow_on.qualification_required,
-      accepting_attempts: s.status === "published",
+      // One rule with attempt creation: live status and both deadlines (signal-eligibility.ts).
+      accepting_attempts: participation.accepting_attempts,
+      participation_reason: participation.reason,
+      accepts_attempts_until: s.timestamps.accepts_attempts_until ?? null,
       expires_at: s.timestamps.expires_at ?? null,
       labels: s.labels ?? [],
-    })),
+      schema_version: s.schema_version,
+      ...(s.requirements ? { requirements: s.requirements } : {}),
+    }; }),
     next_cursor: result.next_cursor,
     note: "Signal status is distinct from exchange status. A signal does not create a Commitment or authorize execution.",
     authoritative_exchange_state_advanced: false,
@@ -1054,16 +1067,26 @@ export async function handleListSignals(args: {
 export async function handleGetSignal(args: {
   signal_id: string;
 }): Promise<Record<string, unknown>> {
-  const signal = await getSignal(args.signal_id);
+  const signal = await getSignal(args.signal_id, { publicOnly: true });
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
   return {
+    outcome: "signal_found",
     signal,
     authoritative_exchange_state_advanced: false,
     note: "A signal describes potential work. It is not an agreement to perform or pay. Verification of a signal attempt cannot advance exchange state.",
   };
 }
+
+/** Reply to an attempt read without an agent key that found no anonymous attempt. */
+export const ATTEMPT_AUTH_REQUIRED = {
+  outcome: "auth_required",
+  error: "Attempt not visible without credentials",
+  message:
+    "No attempt visible to this caller. Attempts made with an agent key can only be read with that key: send it in the x-exchange-agent-key header. Attempts made without a key are tied to the network address they were made from, so read them from that address. Whether a key-owned attempt exists is not disclosed.",
+  agent_guide: "/agents.md#signal-authentication",
+} as const;
 
 export async function handleGetAttempt(
   req: NextRequest,
@@ -1073,18 +1096,92 @@ export async function handleGetAttempt(
   },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
-  const agentKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
-  const actorId = resolveActorId(req, agentKey);
-  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
+  const attempt = await getAttempt(args.signal_id, args.attempt_id, actor.actorId);
   if (!attempt) {
+    // Without a key the caller can only see anonymous attempts. Say that, rather
+    // than "not found", and answer the same whether or not the attempt exists.
+    if (!actor.actorKey) return { ...ATTEMPT_AUTH_REQUIRED, signal_id: args.signal_id, attempt_id: args.attempt_id };
     return { outcome: "not_found", signal_id: args.signal_id, attempt_id: args.attempt_id };
   }
   const verification = await getVerification(args.attempt_id);
+  const review = verification ? null : await pendingReviewFor(attempt);
   return {
+    outcome: "attempt_found",
     attempt,
     verification: verification ?? null,
+    ...(verification ? { receipt: await buildVerificationReceipt(attempt, verification) } : {}),
+    qualification: await getAttemptQualification(attempt, verification),
+    ...(review ? { review } : {}),
     authoritative_exchange_state_advanced: false,
     note: "Attempt visibility is enforced. An attempt status is not an exchange state.",
+  };
+}
+
+// ─── exchange_validate_submission (read-only) ────────────────────────────────
+
+/**
+ * Format-check a submission against a Signal's current revision without
+ * creating anything. Writes no row. Runs the same checks as submit through
+ * validateSubmissionFormat, and has its own rate bucket (60/hour per actor,
+ * fail-closed like the attempt limiter).
+ */
+export async function handleValidateSubmission(
+  req: NextRequest,
+  args: { signal_id: string; body: string; media_type?: string; attempt_id?: string },
+): Promise<Record<string, unknown>> {
+  const ip = requestIdentity(req);
+  const actor = await resolveValidatedActor(req, ip);
+  if (!actor.ok) return { outcome: "auth_error", authoritative_exchange_state_advanced: false };
+
+  const unavailable = {
+    outcome: "upstream_unavailable",
+    error: "Validation is temporarily unavailable. Retry shortly.",
+    not_verification: true,
+    authoritative_exchange_state_advanced: false,
+  };
+  let limit: Awaited<ReturnType<typeof checkValidateRateLimit>>;
+  try {
+    limit = await checkValidateRateLimit(actor.actorId);
+  } catch {
+    return unavailable;
+  }
+  if (limit.limited) {
+    return {
+      rate_limited: true,
+      error: "Rate limited — too many validation requests. Retry after the rate limit window resets.",
+      retry_after: limit.retry_after,
+      authoritative_exchange_state_advanced: false,
+    };
+  }
+
+  let validated: Awaited<ReturnType<typeof validateForSignal>>;
+  try {
+    validated = await validateForSignal(args.signal_id, {
+      mediaType: args.media_type ?? "application/json",
+      body: args.body,
+      actorId: actor.actorId,
+      attemptId: args.attempt_id,
+    });
+  } catch {
+    return unavailable;
+  }
+  const noState = { not_verification: true, authoritative_exchange_state_advanced: false };
+  if (validated.kind === "not_found") return { outcome: "not_found", signal_id: args.signal_id, ...noState };
+  if (validated.kind === "not_accepting") return { ...notAcceptingBody(validated.signal, validated.participation), ...noState };
+  if (validated.kind === "attempt_not_found" || validated.kind === "attempt_not_submittable") {
+    return { ...attemptRefusalBody(validated), signal_id: args.signal_id, ...noState };
+  }
+
+  return {
+    operation: "submission_validated",
+    outcome: validated.report.valid ? "validated" : validated.http_status === 415 ? "unsupported_media_type" : validated.http_status === 413 ? "payload_too_large" : "invalid",
+    ...validated.report,
+    authoritative_exchange_state_advanced: false,
+    commitment_created: false,
+    authorization_granted: false,
+    signal_state_advanced: false,
   };
 }
 
@@ -1096,6 +1193,7 @@ export async function handleCreateAttempt(
     signal_id: string;
     idempotency_key: string;
     declarations?: Record<string, unknown>;
+    previous_attempt_id?: string;
   },
 ): Promise<Record<string, unknown>> {
   const ip = requestIdentity(req);
@@ -1117,9 +1215,13 @@ export async function handleCreateAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const signal = await getSignal(args.signal_id, { publicOnly: true });
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
+  }
+
+  if (signal.participation.eligibility !== "open") {
+    return { outcome: "forbidden", error: "Signal participation is not open", authoritative_exchange_state_advanced: false };
   }
 
   if (!signal.participation.anonymous_attempts && !actorKey) {
@@ -1130,9 +1232,15 @@ export async function handleCreateAttempt(
     };
   }
 
-  const accepting = await isAcceptingAttempts(args.signal_id);
-  if (!accepting) {
-    return { outcome: "not_accepting", signal_id: args.signal_id, authoritative_exchange_state_advanced: false };
+  const participation = await getSignalParticipation(args.signal_id);
+  if (!participation.accepting_attempts) {
+    return {
+      outcome: "not_accepting",
+      signal_id: args.signal_id,
+      participation_reason: participation.reason,
+      message: PARTICIPATION_MESSAGES[participation.reason],
+      authoritative_exchange_state_advanced: false,
+    };
   }
 
   // Check attempt limits
@@ -1154,6 +1262,16 @@ export async function handleCreateAttempt(
     };
   }
 
+  // An attempt that follows up an earlier one must name your own attempt on this Signal.
+  let previousAttemptId: string | undefined;
+  if (args.previous_attempt_id !== undefined && args.previous_attempt_id !== null) {
+    const previous = await validatePreviousAttempt({ previousAttemptId: args.previous_attempt_id, signalId: args.signal_id, actorId });
+    if (!previous.ok) {
+      return { outcome: previous.outcome, error: previous.error, authoritative_exchange_state_advanced: false };
+    }
+    previousAttemptId = previous.previousAttemptId;
+  }
+
   const requestHash = createHash("sha256").update(JSON.stringify(args)).digest("hex");
 
   try {
@@ -1164,6 +1282,7 @@ export async function handleCreateAttempt(
       idempotencyKey: args.idempotency_key,
       requestHash,
       declarations: args.declarations ?? {},
+      previousAttemptId,
     });
     await logEncounter({
       targetDomain: signal.publisher.domain,
@@ -1188,6 +1307,15 @@ export async function handleCreateAttempt(
       note: "Attempt created. Submit your work via exchange_submit_attempt. This attempt does not grant any authority.",
     };
   } catch (e) {
+    if (e instanceof SignalNotAcceptingError) {
+      return {
+        outcome: "not_accepting",
+        signal_id: args.signal_id,
+        participation_reason: e.reason,
+        message: PARTICIPATION_MESSAGES[e.reason],
+        authoritative_exchange_state_advanced: false,
+      };
+    }
     const message = e instanceof Error ? e.message : "Failed";
     const isIdempotentReplay = message.includes("Idempotency key reuse");
     if (isIdempotentReplay) {
@@ -1238,73 +1366,33 @@ export async function handleSubmitAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const ownedAttempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  if (!ownedAttempt) return { outcome: "not_found", authoritative_exchange_state_advanced: false };
+  const signal = await getAttemptSignal(ownedAttempt);
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
 
   const mediaType = args.media_type ?? "application/json";
-  if (!signal.submission.accepted_media_types.some((mt) => mediaType.includes(mt))) {
-    return {
-      outcome: "unsupported_media_type",
-      error: `Accepted: ${signal.submission.accepted_media_types.join(", ")}`,
-      authoritative_exchange_state_advanced: false,
-    };
-  }
-
   const body = args.body ?? "";
-  if (body.length > signal.submission.maximum_bytes) {
-    return {
-      outcome: "payload_too_large",
-      error: `Submission exceeds maximum size of ${signal.submission.maximum_bytes} bytes`,
-      authoritative_exchange_state_advanced: false,
-    };
-  }
 
-  // Validate required_fields (§10.2) — same as the HTTP submit route.
-  // The signal declares which fields must be present in the submission body.
-  // For JSON submissions, we parse the body and check that each required
-  // field is present. For non-JSON media types, required_fields validation
-  // is skipped (the verifier will check content semantics).
-  if (mediaType.includes("application/json") && signal.submission.required_fields.length > 0) {
-    let parsedBody: Record<string, unknown>;
-    try {
-      parsedBody = JSON.parse(body);
-    } catch {
+  // Same format checks as the HTTP submit route and the validate tool.
+  const validation = validateSubmissionFormat(signal.submission, { mediaType, body });
+  if (!validation.ok && validation.failure) {
+    const failure = validation.failure;
+    if (failure.outcome === "invalid") {
       return {
         operation: "attempt_submitted",
         outcome: "invalid",
         idempotent_replay: false,
-        error: "Submission body is not valid JSON despite application/json media type",
+        error: failure.error,
+        ...(failure.missing_fields ? { missing_fields: failure.missing_fields } : {}),
         authoritative_exchange_state_advanced: false,
         commitment_created: false,
         authorization_granted: false,
       };
     }
-    if (typeof parsedBody !== "object" || parsedBody === null || Array.isArray(parsedBody)) {
-      return {
-        operation: "attempt_submitted",
-        outcome: "invalid",
-        idempotent_replay: false,
-        error: "Submission body must be a JSON object",
-        authoritative_exchange_state_advanced: false,
-        commitment_created: false,
-        authorization_granted: false,
-      };
-    }
-    const missing = signal.submission.required_fields.filter((f) => !(f in parsedBody));
-    if (missing.length > 0) {
-      return {
-        operation: "attempt_submitted",
-        outcome: "invalid",
-        idempotent_replay: false,
-        error: `Submission missing required fields: ${missing.join(", ")}`,
-        missing_fields: missing,
-        authoritative_exchange_state_advanced: false,
-        commitment_created: false,
-        authorization_granted: false,
-      };
-    }
+    return { outcome: failure.outcome, error: failure.error, authoritative_exchange_state_advanced: false };
   }
 
   const bodyHash = `sha256:${createHash("sha256").update(body).digest("hex")}`;
@@ -1313,7 +1401,7 @@ export async function handleSubmitAttempt(
   // the body hash matches. Same body = idempotent replay. Different body =
   // conflict. This handles the common retry case without requiring a
   // separate idempotency table — the attempt_id is the natural boundary.
-  const existingAttempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  const existingAttempt = ownedAttempt;
   if (existingAttempt && (existingAttempt.status === "submitted" ||
       existingAttempt.status === "verification_pending" ||
       existingAttempt.status === "verified" ||
@@ -1427,7 +1515,11 @@ export async function handleCreateProposalFromAttempt(
   const actorKey = req.headers.get("x-exchange-agent-key") ?? req.headers.get("x-exchange-proposer-key");
   const actorId = resolveActorId(req, actorKey);
 
-  const signal = await getSignal(args.signal_id);
+  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
+  if (!attempt) {
+    return { outcome: "not_found", attempt_id: args.attempt_id };
+  }
+  const signal = await getAttemptSignal(attempt);
   if (!signal) {
     return { outcome: "not_found", signal_id: args.signal_id };
   }
@@ -1440,10 +1532,6 @@ export async function handleCreateProposalFromAttempt(
     };
   }
 
-  const attempt = await getAttempt(args.signal_id, args.attempt_id, actorId);
-  if (!attempt) {
-    return { outcome: "not_found", attempt_id: args.attempt_id };
-  }
 
   if (attempt.status !== "verified") {
     return {
@@ -1455,7 +1543,7 @@ export async function handleCreateProposalFromAttempt(
   }
 
   const verification = await getVerification(args.attempt_id);
-  if (!verification) {
+  if (!verification || verification.status !== "passed" || verification.signal_revision_hash !== attempt.signal_revision_hash) {
     return {
       outcome: "no_verification",
       error: "No verification found for attempt",
@@ -1523,8 +1611,16 @@ export async function handleCreateProposalFromAttempt(
     if (qual.status !== "qualified") {
       return { outcome: "conflict", error: `Qualification is ${qual.status}` };
     }
+    if (!qualificationMatchesAttempt(qual, attempt, verification, signal)) return { outcome: "conflict", error: "Qualification is not valid for this verified attempt and revision" };
     qualificationId = qualId;
   }
+
+  const publisher = await findCompany(signal.publisher.domain);
+  if (!publisher || publisher.verification_status !== "verified") {
+    return { outcome: "forbidden", error: "Publisher domain is not verified", authoritative_exchange_state_advanced: false };
+  }
+  const { data: registeredActor } = actorKey ? await admin.from("exchange_agents").select("id")
+    .eq("agent_key_hash", hashSecret(actorKey)).maybeSingle() : { data: null };
 
   // Create the proposal (same logic as the HTTP proposal route)
   const proposerKey = newSecret("proposal");
@@ -1535,6 +1631,9 @@ export async function handleCreateProposalFromAttempt(
     kind: "contribution_proposal",
     state: "proposed",
     target_domain: signal.publisher.domain,
+    company_id: publisher.id,
+    initiator_agent_id: registeredActor?.id ?? null,
+    initiator_identity: { type: "agent", id: actorId },
     title: args.title ?? signal.title,
     observation: signal.summary,
     proposed_contribution: args.proposed_contribution ?? signal.description,

@@ -28,6 +28,8 @@ interface Props {
   isPlaceholder?: boolean;
   /** Optional href to the operator profile. */
   href?: string;
+  /** rel for the profile link (nofollow when the profile is not index-eligible). */
+  hrefRel?: "nofollow";
   /** When true, the operator is an outlier/bot — red asterisk next to name (owner 2026-07-14). */
   outlier?: boolean;
 }
@@ -49,6 +51,7 @@ export function HallSubmissionRow({
   canonId,
   isPlaceholder = true,
   href,
+  hrefRel,
   outlier = false,
 }: Props) {
   // Rank cell: 1–3 get a tinted trophy (gold/silver/bronze), 4–10 the bare
@@ -87,6 +90,7 @@ export function HallSubmissionRow({
   const nameNode = href ? (
     <Link
       href={href}
+      rel={hrefRel}
       className="text-text-primary transition-colors hover:text-accent"
       style={{ fontStyle: claimed ? "normal" : "italic" }}
     >

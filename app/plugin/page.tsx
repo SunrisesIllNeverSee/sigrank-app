@@ -15,7 +15,9 @@ const ADMIN_TOOLS = [
   { name: "get_leaderboard", summary: "Reads the public board for 7d, 30d, 90d or all time.", access: "Read-only" },
   { name: "get_operator", summary: "Reads one public operator profile by codename.", access: "Read-only" },
   { name: "compare_operators", summary: "Compares two public operators over a common window.", access: "Read-only" },
-  { name: "get_field_stats", summary: "Reads distributions and field size for the public board.", access: "Read-only" },
+  { name: "get_field_stats", summary: "Reads full-field token means, medians, extrema, distributions and sample sizes.", access: "Read-only" },
+  { name: "get_platform_stats", summary: "Compares platform token distributions with sample sizes, overlap and period coverage.", access: "Read-only" },
+  { name: "get_historical_board", summary: "Explores the frozen July 31, 2026 reference board with sorting, statistics and paginated rows.", access: "Read-only" },
   {
     name: "report_beta_bug",
     summary: "Emails a bug report to hello@signalaf.com, only when the user explicitly asks to send it.",
@@ -40,6 +42,8 @@ export default function PluginPage() {
           Explore the live 7-day, 30-day, 90-day and all-time boards, read public operator profiles,
           compare operating structures, and understand field statistics. The plugin helps explain
           relationships among fresh input, generated output, context construction and reuse.
+          Sort by the metric you want to explore, read full-field token statistics, or compare platform groups.
+          The frozen July 2026 reference board is available through a separate historical tool.
           In Codex, an existing local SigRank identity can locate its public profile by codename.
           In Claude, look up any operator by its public codename.
         </p>
@@ -74,12 +78,21 @@ export default function PluginPage() {
             <p className="mt-3">
               In Claude Code, add the plugin from its GitHub marketplace:
             </p>
-            <pre className="mt-3 overflow-x-auto rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
-              /plugin install signalaf-analyst --marketplace SunrisesIllNeverSee/signalaf-analyst-claude
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
+              {"/plugin marketplace add SunrisesIllNeverSee/signalaf-analyst-claude\n/plugin install signalaf-analyst@signalaf"}
             </pre>
             <p className="mt-3">
-              It works the same in Claude chat and Cowork. The plugin connects to the same public,
-              sign-in-free Analyst server as ChatGPT and Codex, so results match across hosts.
+              For Claude chat and Cowork, open <strong className="text-text-primary">Customize → Connectors</strong>
+              {" "}(or <strong className="text-text-primary">Settings → Connectors</strong>), choose{" "}
+              <strong className="text-text-primary">Add custom connector</strong>, and enter this server URL:
+            </p>
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
+              {ANALYST_MCP_URL}
+            </pre>
+            <p className="mt-3">
+              Name it <strong className="text-text-primary">SignalAF Analyst</strong>, select{" "}
+              <strong className="text-text-primary">No sign in</strong> if asked, and enable the connector
+              for your chat. It uses the same public Analyst server as ChatGPT and Codex.
             </p>
             <a
               className="mt-3 inline-block text-gold underline underline-offset-4"
@@ -107,11 +120,17 @@ export default function PluginPage() {
       <section className="mt-10 space-y-4 font-sans text-sm leading-relaxed text-text-secondary">
         <h2 className="font-mono text-xl font-bold text-text-primary">Get on the board</h2>
         <p>
-          This connector reads public board records; it does not measure you. To appear on the board, use the SigRank CLI
-          (<span className="font-mono">npx sigrank</span>): create a connect code in{" "}
+          This connector reads public board records; it does not measure you. To appear on the board,
+          create a connect code in{" "}
           <Link className="text-gold underline underline-offset-4" href="/settings">Settings</Link>,
-          run <span className="font-mono">sigrank enroll</span>, then{" "}
-          <span className="font-mono">sigrank submit</span>. The CLI is separate from this plugin.
+          then run these SigRank CLI commands in order:
+        </p>
+        <pre className="whitespace-pre-wrap break-words rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
+          {"npx sigrank enroll\nnpx sigrank submit --dry-run\nnpx sigrank submit"}
+        </pre>
+        <p>
+          Review the dry-run payload before publishing a signed submission. The CLI is separate
+          from this plugin.
         </p>
       </section>
 
@@ -153,7 +172,11 @@ export default function PluginPage() {
           <strong className="text-text-primary">Data handling.</strong> The server receives only tool
           arguments: codenames, time windows, board views and filters, and, for a bug report, the
           report text and an optional reply email. It does not receive prompts, conversation content or
-          account identity. Lookups are not stored in a SignalAF database. A short diagnostic log line
+          account identity used to sign in to SignalAF. AI clients may also supply pseudonymous
+          user and conversation identifiers. When enabled, Plugins Radar receives these identifiers
+          with tool names, status, timing, response size and language to measure connector usage.
+          Argument values and fingerprints, results, error text, IP addresses, raw user-agent strings
+          and location fields are excluded from Radar events. Lookups are not stored in a SignalAF database. A short diagnostic log line
           (method, tool name, client name and user agent, but no arguments) is written only when a
           request stalls or times out, and our hosting provider keeps standard request logs under its
           own retention. Rate-limit counters keyed by IP address expire within about an hour. Bug

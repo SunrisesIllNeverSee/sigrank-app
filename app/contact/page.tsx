@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { EditorialWorkspaceFrame } from "@/components/live/EditorialWorkspaceFrame";
@@ -53,6 +54,13 @@ export default function ContactPage() {
       }
     >
       <div id="contact-form" className="mx-auto max-w-lg px-4 py-12">
+        <p className="mb-6 text-sm text-text-secondary">
+          Contact the SignalAF team at{" "}
+          <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className="text-gold underline underline-offset-4">
+            {PUBLIC_CONTACT_EMAIL}
+          </a>{" "}
+          or use the form below for questions, feedback, partnerships, or bug reports.
+        </p>
         <ContactForm />
       </div>
     </EditorialWorkspaceFrame>

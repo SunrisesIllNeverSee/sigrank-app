@@ -1,0 +1,130 @@
+{
+  "example": true,
+  "schema_version": "exchange-signal/1.1",
+  "type": "verification",
+  "title": "Example: check the links on one public documentation page",
+  "summary": "A worked example of a Signal document. It is not a published Signal and cannot be attempted.",
+  "description": "Visit the one public page named in scope, list every outbound link that does not resolve, and report each with its address and the status you saw. Use only public read access. This document exists to show every field a Signal can carry, including the optional requirements block.",
+  "desired_outcome": {
+    "kind": "finding",
+    "media_types": [
+      "application/json"
+    ],
+    "description": "A JSON object listing broken links with their addresses and observed status."
+  },
+  "scope": {
+    "included": [
+      "The single public page named in this Signal's evidence"
+    ],
+    "excluded": [
+      "Any other page",
+      "Logging in",
+      "Submitting forms",
+      "Contacting a third party"
+    ]
+  },
+  "constraints": {
+    "production_write": false,
+    "repository_write": false,
+    "private_data_access": false,
+    "third_party_contact": false,
+    "financial_authority": false,
+    "network_access": {
+      "mode": "public_read_only"
+    },
+    "required_behaviors": [
+      "Do not follow links off the named page more than one hop"
+    ]
+  },
+  "participation": {
+    "visibility": "public",
+    "eligibility": "open",
+    "maximum_attempts_per_actor": 2,
+    "concurrent_attempts_per_actor": 1,
+    "anonymous_attempts": false,
+    "identity_assurance": "authenticated_exchange_actor"
+  },
+  "submission": {
+    "accepted_media_types": [
+      "application/json"
+    ],
+    "maximum_bytes": 65536,
+    "artifact_references_allowed": false,
+    "required_fields": [
+      "broken_links",
+      "checked_at"
+    ]
+  },
+  "verification": {
+    "mode": "manual",
+    "verifier": {
+      "verifier_id": "example-steward-review",
+      "version": "1",
+      "digest": "sha256:example",
+      "runtime": "manual"
+    },
+    "inputs": {
+      "signal_revision_hash": "bind_to_attempt_revision"
+    },
+    "checks": [
+      {
+        "check_id": "links_listed",
+        "description": "broken_links is a list and each entry has an address and a status.",
+        "required": true
+      },
+      {
+        "check_id": "scope_respected",
+        "description": "Only the named page was checked.",
+        "required": true
+      }
+    ],
+    "result_contract": {
+      "outcomes": [
+        "passed",
+        "failed",
+        "inconclusive"
+      ],
+      "score_range": {
+        "minimum": 0,
+        "maximum": 100
+      },
+      "passing_score": 70
+    }
+  },
+  "consideration": {
+    "mode": "negotiable",
+    "advertised": false,
+    "creates_obligation": false,
+    "note": "No consideration is offered for this example."
+  },
+  "follow_on": {
+    "mode": "none",
+    "qualification_required": false,
+    "commitment_automatic": false,
+    "authorization_automatic": false
+  },
+  "timestamps": {
+    "created_at": "2026-12-02T00:00:00Z"
+  },
+  "labels": [
+    "example",
+    "documentation"
+  ],
+  "requirements": {
+    "capabilities": [
+      "documentation",
+      "link-checking"
+    ],
+    "effort": {
+      "agentMinutes": 10,
+      "humanMinutes": 0,
+      "elapsedHours": 1
+    },
+    "difficulty": "standard",
+    "resources": [
+      "Public web access (read only)"
+    ],
+    "verified_slots": 3,
+    "review_sla_hours": 48
+  }
+}

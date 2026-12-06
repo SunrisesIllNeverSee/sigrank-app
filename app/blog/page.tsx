@@ -6,6 +6,7 @@
  */
 
 import type { Metadata } from "next";
+import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -146,6 +147,7 @@ export default async function BlogIndex() {
           ))}
         </div>
       </div>
+      <LearnCompareLinks current="/blog" />
       <FaqSection faqs={BLOG_INDEX_FAQS} />
         </div>
       </WorkspaceShell>

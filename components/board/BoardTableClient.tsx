@@ -248,5 +248,7 @@ function mapApiEntry(api: Record<string, unknown>): LeaderboardEntryWithPlatform
     status: (api.status as string) ?? undefined,
     isSeed: (api.is_placeholder as boolean) ?? false,
     percentile: (api.percentile as number) ?? null,
+    integrityWindow: (api.integrity_window as string) ?? null,
+    integrityFlags: (api.integrity_flags as number) ?? null,
   } as LeaderboardEntryWithPlatforms;
 }

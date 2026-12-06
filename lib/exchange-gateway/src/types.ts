@@ -219,8 +219,14 @@ export interface ExchangeManifest {
   }
   signals?: {
     schema: string
+    schema_1_1?: string
+    examples?: string
     collection: string
     human: string
+    feed_json?: string
+    feed_atom?: string
+    skill?: string
+    skill_zip?: string
     authentication: string
     supported_types: string[]
   }

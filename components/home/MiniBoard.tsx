@@ -1,4 +1,5 @@
 import React from "react";
+import { isIndexableLeaderboardRow, profileLinkRel } from "@/lib/seo/indexing-policy";
 import Link from "next/link";
 import type { LeaderboardRow } from "@/lib/board";
 
@@ -95,6 +96,7 @@ export function MiniBoard({
             <li key={row.operator.operator_id}>
               <Link
                 href={`/user/${row.operator.codename}`}
+                rel={profileLinkRel(isIndexableLeaderboardRow(row))}
                 className="group flex items-center gap-2 rounded px-1.5 py-1 transition-colors hover:bg-bg-elevated"
               >
                 <span className="w-4 shrink-0 font-mono text-[10px] text-text-dim">

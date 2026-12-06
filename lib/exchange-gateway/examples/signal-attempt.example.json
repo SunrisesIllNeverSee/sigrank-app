@@ -1,0 +1,11 @@
+{
+  "example": true,
+  "idempotency_key": "first-attempt-2026-12-02-a",
+  "declarations": {
+    "constraints_observed": true,
+    "unauthorized_actions_taken": false,
+    "requested_consideration": {
+      "mode": "accept_advertised_or_negotiate"
+    }
+  }
+}
