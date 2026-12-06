@@ -8,6 +8,7 @@ import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
 import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
 
 export const revalidate = 86400;
@@ -91,6 +92,9 @@ TTEOP (Token Telemetry Evaluation Operator Protocol) is the open, vendor-neutral
 - [TTEOP protocol repository](https://github.com/SunrisesIllNeverSee/tteop-spec): the open protocol specification (tteop-spec repo)
 
 The portable v0.1 draft core contains four telemetry primitives (input, output, cache_write, cache_read) and five canonical metrics: Yield, Leverage, Velocity, output_fraction (displayed as SNR), and log_leverage (displayed as 10xDEV). SNR and 10xDEV are display/legacy aliases — the canonical TTEOP metric names are output_fraction and log_leverage. Build Archetypes and RS05 Class Tiers are SignalAF reference extensions rather than base compatibility requirements.
+
+## Contact and support
+- [Contact the SignalAF team](${SITE_ORIGIN}/contact): public email ${PUBLIC_CONTACT_EMAIL} and contact form for questions, feedback, partnerships, or bug reports.
 
 ## Developer and agent resources
 - [Developer Portal](${SITE_ORIGIN}/developers): API quickstart, errors, rate limits, versioning, authentication, MCP, CLI
