@@ -53,6 +53,16 @@ describe("LearnCompareLinks (server HTML)", () => {
     expect(renderToStaticMarkup(<LearnCompareLinks />)).not.toContain("aria-current");
   });
 
+  it("keeps all 22 links in the closed board disclosure server HTML", () => {
+    const compact = renderToStaticMarkup(<LearnCompareLinks current="/board/all" collapsed />);
+    const doc = new DOMParser().parseFromString(compact, "text/html");
+    const disclosure = doc.querySelector("details.ws-learn-disclosure");
+    expect(disclosure?.hasAttribute("open")).toBe(false);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("Explore SigRank");
+    expect(hrefsOf(compact)).toEqual(hrefs);
+    expect(hrefsOf(compact)).toHaveLength(22);
+  });
+
   it("adds no nofollow and hides nothing", () => {
     expect(html).not.toMatch(/nofollow|sr-only|hidden|display:\s*none/);
   });
@@ -62,7 +72,7 @@ describe("the link block is rendered where it is needed", () => {
   const src = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
   it("on every board window, not only the homepage", () => {
     const board = src("app/board/[window]/board-window.tsx");
-    expect(board).toMatch(/<LearnCompareLinks current=\{home \? "\/" : `\/board\/\$\{win\.slug\}`\} \/>/);
+    expect(board).toMatch(/<LearnCompareLinks current=\{home \? "\/" : `\/board\/\$\{win\.slug\}`\} collapsed \/>/);
     expect(board).not.toMatch(/home && <LearnCompareLinks/);
   });
   it.each([

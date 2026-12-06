@@ -347,7 +347,7 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
             {/* Every window, not only the homepage (2026-12-01): these are
                 the server-rendered <a href> links between the board windows
                 (the WINDOW control is a <select>) and to the core pages. */}
-            <LearnCompareLinks current={home ? "/" : `/board/${win.slug}`} />
+            <LearnCompareLinks current={home ? "/" : `/board/${win.slug}`} collapsed />
             <FaqSection faqs={boardFaqs} id="board-faq" variant="workspace" collapsed />
           </>
         }
