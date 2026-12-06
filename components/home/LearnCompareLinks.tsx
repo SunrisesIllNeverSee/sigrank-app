@@ -72,7 +72,7 @@ function labelFor(path: string, prefix: "vs" | "alternatives"): string {
   return prefix === "vs" ? `SigRank vs ${name}` : name;
 }
 
-export function LearnCompareLinks({ current }: { current?: string } = {}) {
+export function LearnCompareLinks({ current, collapsed = false }: { current?: string; collapsed?: boolean } = {}) {
   const compare = [...GOOGLE_INDEX_KEEP_VS].map((href) => ({
     href,
     label: labelFor(href, "vs"),
@@ -88,7 +88,7 @@ export function LearnCompareLinks({ current }: { current?: string } = {}) {
     { heading: "Compare", links: compare },
     { heading: "Alternatives", links: alternatives },
   ];
-  return (
+  const links = (
     <nav aria-label="Leaderboards, product, learn and compare" className="ws-learn">
       {groups.map((g) => (
         <div key={g.heading} className="ws-learn-col">
@@ -106,4 +106,10 @@ export function LearnCompareLinks({ current }: { current?: string } = {}) {
       ))}
     </nav>
   );
+  return collapsed ? (
+    <details className="ws-learn-disclosure">
+      <summary>Explore SigRank</summary>
+      {links}
+    </details>
+  ) : links;
 }
