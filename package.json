@@ -50,7 +50,7 @@
     "clackboard": "^1.1.2",
     "gray-matter": "^4.0.3",
     "html-to-image": "^1.11.13",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "posthog-js": "^1.455.4",
     "posthog-node": "^6.2.0",
     "react": "^19.3.1",
