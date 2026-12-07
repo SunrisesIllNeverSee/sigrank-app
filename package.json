@@ -57,7 +57,7 @@
     "react-dom": "^19.3.1",
     "react-is": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "recharts": "^3.9.2",
+    "recharts": "^3.11.3",
     "remark-gfm": "^4.0.1",
     "resend": "^6.41.0",
     "server-only": "^0.0.1",
