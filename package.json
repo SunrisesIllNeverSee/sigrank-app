@@ -38,7 +38,7 @@
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "@pluginsradar/analytics": "0.2.0",
-    "@posthog/mcp": "1.8.2",
+    "@posthog/mcp": "1.13.0",
     "@stripe/stripe-js": "^10.4.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
