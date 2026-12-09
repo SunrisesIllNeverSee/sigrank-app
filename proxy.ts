@@ -194,12 +194,13 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     }
   }
   // ─── /api/search — proxy to analytics worker (AI Search binding) ──────
+  // The worker picks its index from X-Original-Host: signalaf.com → signalaf-search.
   if (request.nextUrl.pathname === "/api/search") {
     const proxyUrl = new URL("https://moses-analytics.sigrank.workers.dev/api/search");
     request.nextUrl.searchParams.forEach((v, k) => proxyUrl.searchParams.set(k, v));
     const searchReq = new Request(proxyUrl.toString(), {
       method: request.method,
-      headers: { "Content-Type": "application/json", "X-Original-Host": "sigeconomy.com" },
+      headers: { "Content-Type": "application/json", "X-Original-Host": "signalaf.com" },
       body: request.method === "POST" ? await request.text() : undefined,
     });
     const searchResp = await fetch(searchReq);
