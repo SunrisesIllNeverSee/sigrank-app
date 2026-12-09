@@ -67,11 +67,11 @@ import { CompareHeadToHead } from "@/components/compare/CompareRadars";
 import { scoreRadarField } from "@/lib/radar/points";
 import { COMPARE_THEME_OPERAND_COLORS } from "@/components/compare/compare-palette";
 import "@/components/compare/compare-workspace.css";
+import { COMPARE_FAQS, COMPARE_DESCRIPTION } from "@/lib/seo/compare-data";
 
 export const metadata: Metadata = withOG({
   title: "Compare AI Operators",
-  description:
-    "Head-to-head operator comparison across the cascade layer — Υ Yield, SNR, Leverage, Velocity, 10xDEV & blended cost — with a shape radar.",
+  description: COMPARE_DESCRIPTION,
   path: "/compare",
 });
 
@@ -139,25 +139,6 @@ function toOperand(row: LeaderboardRow): CompareOperand {
     ],
   };
 }
-
-/** Single source for the FAQPage JSON-LD and the visible FAQ section. */
-const COMPARE_FAQS = [
-  {
-    question: "How do I compare two AI operators on SigRank?",
-    answer:
-      "Visit signalaf.com/compare and select two operators using the dropdown selectors. The comparison shows Yield (Υ), SNR, Leverage, Velocity, 10xDEV, and blended cost side by side, plus each operator's own raw and metric radars and a shared Yield-over-time chart. You can share the comparison via URL.",
-  },
-  {
-    question: "What metrics does the SigRank comparison show?",
-    answer:
-      "The head-to-head comparison shows six cascade metrics: Yield (Υ = cache_read × output / input²), SNR (signal-to-noise ratio), Leverage (cache reuse efficiency), Velocity (output per token), 10xDEV (log-normalized value above replacement), and blended cost ($/1M tokens). Individual raw and metric radar charts describe each live operator, with their recorded Yield history beneath.",
-  },
-  {
-    question: "Can I compare myself against another AI operator?",
-    answer:
-      "Yes. If you are enrolled on SigRank, the Compare Against Me feature lets you select yourself as one of the comparison operands. You can compare your cascade metrics against any other operator on the leaderboard to see exactly where and why you differ.",
-  },
-];
 
 export default async function ComparePage({
   searchParams,

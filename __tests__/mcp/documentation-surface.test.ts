@@ -103,3 +103,44 @@ describe("bounded public documentation infrastructure", () => {
     expect((await ask(request("/ask", { data: "x".repeat(9000) }))).status).toBe(413);
   });
 });
+
+describe("contact discoverability", () => {
+  const queries = ["contact email", "how do I contact the SignalAF team", "contact SignalAF support", "what is the SignalAF email address"];
+  it("ranks the contact document first for contact questions", async () => {
+    for (const query of queries) {
+      const results = await searchPublicDocuments(query);
+      expect(results[0]?.uri, query).toBe("sigrank://docs/contact");
+      expect(results[0].excerpt).toContain("hello@signalaf.com");
+    }
+  });
+  it("ranks it first through /ask and the docs MCP search_documentation", async () => {
+    for (const query of queries) {
+      const answer = await (await ask(request("/ask", { query: { text: query } }))).json();
+      expect(answer.results[0]["@id"], query).toBe("sigrank://docs/contact");
+      expect(answer.results[0].url).toBe("https://signalaf.com/contact");
+      const result = (await rpc("tools/call", { name: "search_documentation", arguments: { query } })).payload.result;
+      expect(JSON.parse(result.content[0].text).results[0].uri, query).toBe("sigrank://docs/contact");
+    }
+  });
+  it("still finds other documents by their own words", async () => {
+    expect((await searchPublicDocuments("formula"))[0]).toBeDefined();
+    expect((await searchPublicDocuments("developer guide API MCP setup"))[0].uri).toBe("sigrank://docs/developers");
+  });
+  it("supports a signalaf.com URL filter and reports unsupported filters clearly", async () => {
+    const scoped = await (await ask(request("/ask", { query: { text: "email", site: "https://signalaf.com/contact" } }))).json();
+    expect(scoped.results.map((item: { "@id": string }) => item["@id"])).toEqual(["sigrank://docs/contact"]);
+    const wrong = await (await ask(request("/ask", { query: { text: "email", site: "https://example.com" } }))).json();
+    expect(wrong.error.code).toBe("UNSUPPORTED_FILTER");
+    expect(wrong.error.message).toContain("signalaf.com");
+  });
+  it("keeps prefix and plural matches and requires a path boundary for site filters", async () => {
+    const hit = async (query: string) => (await searchPublicDocuments(query, 7)).map((item) => item.uri);
+    expect((await hit("leader")).length).toBeGreaterThan(0);
+    expect((await hit("token")).length).toBeGreaterThan(0);
+    expect(await hit("classes")).toEqual(await hit("class"));
+    expect((await hit("classes")).length).toBeGreaterThan(0);
+    expect((await hit("status")).length).toBeGreaterThan(0);
+    expect((await searchPublicDocuments("email", 5, { pathPrefix: "/contact" })).map((item) => item.uri)).toEqual(["sigrank://docs/contact"]);
+    expect(await searchPublicDocuments("email", 5, { pathPrefix: "/cont" })).toEqual([]);
+  });
+});

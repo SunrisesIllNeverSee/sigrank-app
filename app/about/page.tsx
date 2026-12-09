@@ -18,28 +18,13 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { aboutPage, breadcrumb, faqPage } from "@/lib/jsonld";
 import { FaqSection } from "@/components/seo/FaqSection";
 import { ABOUT_MORE_FAQS } from "@/lib/seo/page-faqs";
+import { PILLARS, ABOUT_CORE_FAQS, ABOUT_DESCRIPTION, ABOUT_LEDE_MAIN, ABOUT_LEDE_TAIL } from "@/lib/seo/about-data";
 
 export const metadata: Metadata = withOG({
   title: "About",
-  description:
-    "SigRank is a privacy-preserving leaderboard that scores AI operators on token-telemetry metrics computed locally \u2014 token counts, never prompt content.",
+  description: ABOUT_DESCRIPTION,
   path: "/about",
 });
-
-const PILLARS: { h: string; b: string }[] = [
-  {
-    h: "Token telemetry only",
-    b: "The local agent reads token counts and content lengths — never the words of your prompts. Only the resulting numeric scores ever leave your device.",
-  },
-  {
-    h: "Platform-neutral",
-    b: "Whether you run Claude, ChatGPT, Gemini, Pi, or multi, there is one canonical metric stack and one ranking, regardless of which model you drive.",
-  },
-  {
-    h: "Operator-owned",
-    b: "You stay anonymous behind a codename and sign up when you want in; the score is yours, computed from your own telemetry.",
-  },
-];
 
 export default function AboutPage() {
   return (
@@ -55,54 +40,14 @@ export default function AboutPage() {
         data={aboutPage({
           path: "/about",
           name: "About SigRank",
-          description:
-            "SigRank is a privacy-preserving leaderboard that scores AI operators on token-telemetry metrics computed locally \u2014 token counts, never prompt content.",
+          description: ABOUT_DESCRIPTION,
         })}
       />
       {/* FAQPage mirrors the visible FAQ section below (same questions, plain-
           text answers) — keep the two in sync when either changes. */}
       <JsonLd
         data={faqPage([
-          {
-            question: "Who is the best AI user?",
-            answer:
-              "The operator with the highest Yield (Υ) score on the leaderboard. Yield measures token-cascade efficiency: Υ = cache_read × output / input².",
-          },
-          {
-            question: "How can I tell if I'm good at using AI?",
-            answer:
-              "Run npx sigrank to measure your Yield (Υ) score, or use the score calculator to paste your stats without installing anything.",
-          },
-          {
-            question: "How do you quantify an AI user?",
-            answer:
-              "SigRank uses four token pillars: cache_read (reused context), cache_write (new context stored), input (tokens sent), and output (tokens produced), and Yield (Υ = cache_read × output / input²) combines them into one number. Only the counts leave your machine — never prompt content.",
-          },
-          {
-            question: "What makes someone good at using AI?",
-            answer:
-              "Strong operators show high cache hit rates (reusing context), a high velocity (more output per input), and high leverage (cached context amplification). SigRank measures this objectively from token telemetry, not from time spent or subjective quality.",
-          },
-          {
-            question: "Is there a user-based AI leaderboard?",
-            answer:
-              "Yes, SigRank is one. Instead of ranking AI models (like LMSYS Chatbot Arena), it ranks the accounts that use AI tools by token-cascade efficiency. Each operator runs a local scanner that submits signed token counts. No prompt content is shared.",
-          },
-          {
-            question: "How is SigRank different from LMSYS Chatbot Arena?",
-            answer:
-              "LMSYS ranks AI models by human voting, while SigRank ranks AI operators by objective token-cascade efficiency. LMSYS answers “which model is best?” and SigRank answers “who is the best AI user?”",
-          },
-          {
-            question: "How do you score an AI user?",
-            answer:
-              "SigRank scores with Yield (Υ = cache_read × output / input²), computed from four token pillars read locally by the sigrank CLI. Each operator gets a yield score and a class tier (IGNITER through ARCH+). TRANSMITTER is a separate peak badge, not a tier. See the class checker for the tier mapping.",
-          },
-          {
-            question: "What is a good yield score?",
-            answer:
-              "Yield is unbounded and relative — benchmark against the live leaderboard. Rough bands: below 0.5 is low, 0.5–2 is moderate, 2–10 is high, and 10+ is very high. Class tier is separate — it is based on total tokens, not yield (see the class checker). Run npx sigrank and compare your score on the leaderboard.",
-          },
+          ...ABOUT_CORE_FAQS,
           // Rendered visibly by the "More questions" FaqSection below.
           ...ABOUT_MORE_FAQS,
         ])}
@@ -113,12 +58,8 @@ export default function AboutPage() {
       />
       {/* lede moved out of the pinned masthead (owner 2026-10-17) */}
       <p className="ws-hero-lede">
-        SignalAF (not Signal Messenger) is the web platform for SigRank, an
-        AI operator evaluation leaderboard. SigRank ranks the{" "}
-        <span className="text-text-primary">operator</span>, not the model,
-        by who gets the most signal per token (cascade yield, leverage,
-        10×DEV) across every platform on one leaderboard.{" "}
-        <span className="text-gold">Volume alone is noise. Yield is signal.</span>
+        {ABOUT_LEDE_MAIN}{" "}
+        <span className="text-gold">{ABOUT_LEDE_TAIL}</span>
       </p>
 
       <section className="grid gap-4 sm:grid-cols-3">
