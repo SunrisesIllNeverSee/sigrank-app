@@ -27,7 +27,7 @@ test("homepage markdown negotiation exposes the required media type, Vary, q par
   // Bot-gated Vary: middleware sets Vary for AI bots only (no CDN
   // fragmentation for browser visitors).
   assert.match(middleware, /bot\.isBot/);
-  assert.match(middleware, /isHomepage && bot\.isBot/);
+  assert.match(middleware, /bot\.isBot && \(isHomepage/);
   // vercel.json must NOT append Vary to the homepage — that fragments
   // the CDN cache across browser Accept variations.
   const rootRoute = vercel.routes?.find((route) => route.src === "^/$");

@@ -45,7 +45,7 @@ test("being an AI bot cannot activate or route into Contribution Exchange", asyn
 
   assert.doesNotMatch(middleware, /exchange/i);
   assert.match(middleware, /detectBot/);
-  assert.match(middleware, /request\.nextUrl\.pathname !== "\/"/);
+  assert.match(middleware, /pathname !== "\/"/);
   assert.match(middleware, /HOME_MARKDOWN/);
 });
 

@@ -44,8 +44,8 @@ describe("homepage discovery across representations", () => {
     expect(unavailable.status).toBe(406);
   });
 
-  it("lets real pages resolve normally when a crawler prefers Markdown", async () => {
-    const page = await proxy(request("/developers", "text/markdown"));
+  it("lets pages without a Markdown twin resolve normally when a crawler prefers Markdown", async () => {
+    const page = await proxy(request("/about", "text/markdown"));
     expect(page.headers.get("x-middleware-next")).toBe("1");
   });
 });

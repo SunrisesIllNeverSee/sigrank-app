@@ -207,7 +207,11 @@ export function organization() {
       width: 200,
       height: 200,
     },
-    sameAs: ["https://x.com/signalaf"],
+    sameAs: [
+      "https://x.com/signalaf",
+      "https://github.com/SunrisesIllNeverSee",
+      "https://www.npmjs.com/package/sigrank",
+    ],
   };
 }
 

@@ -7,6 +7,8 @@ import { anonymousAnalystRoute, anonymousAnalystChallenge } from "@/lib/mcp/plug
 
 import { handleAgentFront } from "./agent-front";
 import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
+import { developerGuideMarkdown } from "@/lib/seo/developer-guide";
+import { pricingMarkdown } from "@/lib/seo/pricing-data";
 import { robotsWithSchemaMap } from "@/app/robots";
 import { SITE_ORIGIN } from "@/lib/seo";
 
@@ -79,13 +81,56 @@ function preferredRepresentation(header: string | null): Representation | null {
   return best;
 }
 
+// AI agents that fetch a page on behalf of a person. When one of these accepts
+// any format (no Accept header, or "*/*"), it gets the Markdown representation
+// of pages that have one. An agent that asks for HTML still gets HTML, and
+// browsers and search crawlers are never matched here.
+const USER_FETCH_AGENT = /(?:^|[\s/;(])(?:ChatGPT-User|Claude-User|Perplexity-User)(?:[\s/;)]|$)/i;
+
+function agentAcceptsAnyFormat(request: NextRequest): boolean {
+  const ua = request.headers.get("user-agent") || "";
+  if (!USER_FETCH_AGENT.test(ua)) return false;
+  const accept = (request.headers.get("accept") || "").trim();
+  return accept === "" || accept === "*/*";
+}
+
+/** Pages that carry a Markdown twin: the twin's URL and body. */
+const MARKDOWN_TWINS: Record<string, { href: string; body: () => string }> = {
+  "/developers": { href: "/developers.md", body: developerGuideMarkdown },
+  "/pricing": { href: "/pricing.md", body: pricingMarkdown },
+};
+
+const TWIN_VARY = "Accept, Accept-Encoding, User-Agent";
+
 function negotiatedHomepage(request: NextRequest): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
-  if (request.nextUrl.pathname !== "/") return null;
+  const pathname = request.nextUrl.pathname.length > 1
+    ? request.nextUrl.pathname.replace(/\/+$/, "")
+    : request.nextUrl.pathname;
+
+  if (pathname !== "/") {
+    const twin = MARKDOWN_TWINS[pathname];
+    if (!twin) return null;
+    // An explicit markdown preference is honored for any client; the
+    // user-agent shortcut covers agents that accept any format.
+    const wantsMarkdown =
+      preferredRepresentation(request.headers.get("accept")) === "text/markdown" ||
+      agentAcceptsAnyFormat(request);
+    if (!wantsMarkdown) return null;
+    return new Response(request.method === "HEAD" ? null : twin.body(), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        Vary: TWIN_VARY,
+        Link: `<${twin.href}>; rel="alternate"; type="text/markdown"`,
+      },
+    });
+  }
 
   const accept = request.headers.get("accept");
-  const preferred = preferredRepresentation(accept);
-  const vary = "Accept, Accept-Encoding";
+  const preferred = agentAcceptsAnyFormat(request) ? "text/markdown" : preferredRepresentation(accept);
+  const vary = TWIN_VARY;
 
   if (preferred === "text/markdown") {
     return new Response(request.method === "HEAD" ? null : HOME_MARKDOWN, {
@@ -197,8 +242,13 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // Next.js 15.5 may strip this on the final HTML response; the
     // markdown response already carries Vary and is private/no-store,
     // so cache collision is impossible regardless.
-    if (isHomepage && bot.isBot) {
-      response.headers.set("Vary", "Accept, Accept-Encoding");
+    // Content on these paths depends on Accept and User-Agent. Gated to AI bots
+    // so browser visitors keep an unfragmented CDN cache.
+    if (bot.isBot && (isHomepage || path === "/developers" || path === "/pricing")) {
+      response.headers.set("Vary", TWIN_VARY);
+    }
+    if (path === "/developers" || path === "/pricing") {
+      response.headers.append("Link", `<${MARKDOWN_TWINS[path].href}>; rel="alternate"; type="text/markdown"`);
     }
     if (isHomepage) {
       response.headers.append("Link", HOMEPAGE_DISCOVERY_LINKS);
