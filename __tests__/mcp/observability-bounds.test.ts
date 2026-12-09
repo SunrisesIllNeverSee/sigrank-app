@@ -13,6 +13,7 @@ vi.mock("@supabase/supabase-js", () => ({
 import { recordMcpCall } from "@/lib/exchange/mcp-observability";
 import { boundClientField } from "@/lib/mcp/client-attribution";
 import { mcpAnalyticsOptions } from "@/lib/mcp/analytics";
+import { classifyMcpError, MCP_ERROR_CATEGORIES } from "@/lib/mcp/error-category";
 
 const base = { server_id: "sigrank", transport: "remote_mcp", operation: "tools_call", result: "success" } as const;
 
@@ -137,5 +138,93 @@ describe("no tool arguments or responses on PostHog $mcp_* events", () => {
     for (const k of ["$mcp_parameters", "$mcp_response", "$mcp_error_message", "$mcp_intent", "$mcp_missing_capability", "$mcp_feedback_text"]) expect(out, k).not.toHaveProperty(k);
     expect(out.$mcp_tool_name).toBe("t");
     expect(out.$mcp_duration_ms).toBe(5);
+  });
+});
+
+describe("mcp_error_category on PostHog $mcp_* events", () => {
+  const send = (event: string, props: Record<string, unknown>) =>
+    (mcpAnalyticsOptions(["t"]).beforeSend!({ event, properties: { $mcp_tool_name: "t", $mcp_client_name: "claude-ai", ...props } } as never) as { properties: Record<string, unknown> }).properties;
+  const err = (message: string, type = "Error") => send("$mcp_tool_call", { $mcp_is_error: true, $mcp_error_type: type, $mcp_error_message: message });
+
+  it.each([
+    ['{"code":"invalid_arguments","message":"codename is required"}', "validation"],
+    ['{"code":"invalid_change","detail":"x"}', "validation"],
+    ['{"code":"no_changes"}', "validation"],
+    ['{"status":"error","error":{"code":"INVALID_ARGUMENT","message":"Unsupported window."}}', "validation"],
+    ['{"error":{"code":"UNSUPPORTED_SCOPE"}}', "validation"],
+    ['{"error":{"code":"INVALID_CURSOR"}}', "validation"],
+    ["window must be 7d, 30d, 90d, or all.", "validation"],
+    ["tokens is required.", "validation"],
+    ['{"code":"operator_not_found","message":"No operator with codename \\"x\\"."}', "not_found"],
+    ['{"code":"no_telemetry"}', "not_found"],
+    ['{"code":"tool_not_found","message":"Unknown tool: foo"}', "not_found"],
+    ['{"error":{"code":"NOT_FOUND"}}', "not_found"],
+    ['{"code":"missing_scope"}', "auth"],
+    ["Sign-in required", "auth"],
+    ['{"error":{"code":"RATE_LIMITED","retryable":true}}', "rate_limited"],
+    ['{"error":{"code":"UPSTREAM_UNAVAILABLE"}}', "unavailable"],
+    ['{"code":"board_unavailable"}', "unavailable"],
+    ['{"code":"upstream_unavailable"}', "unavailable"],
+    ["request timed out", "unavailable"],
+    ['{"error":{"code":"INTERNAL_ERROR"}}', "internal"],
+    ['{"code":"internal_error"}', "internal"],
+    ["something exploded in the weird way", "internal"],
+  ])("%s -> %s", (message, category) => {
+    expect(err(message).mcp_error_category).toBe(category);
+    expect(classifyMcpError("Error", message)).toBe(category);
+    expect(MCP_ERROR_CATEGORIES).toContain(classifyMcpError("Error", message));
+  });
+
+  it.each([
+    ['{"code":"constructor"}', "internal"],
+    ['{"code":"__proto__"}', "internal"],
+    ['{"error":{"code":"toString"}}', "internal"],
+    ["permission denied for table operators", "internal"],
+    ["Could not find the table 'public.x' in the schema cache", "internal"],
+    ["Module not found: Can't resolve 'x'", "internal"],
+    ['relation "x" not found', "internal"],
+    ["invalid response from upstream", "internal"],
+    ['{"details":{"code":"invalid_arguments"},"code":"internal_error"}', "internal"],
+    ['{"details":{"code":"rate_limited"},"code":"invalid_arguments"}', "validation"],
+    ['{"error":"Method not found","tool":"__verifymcp_auth_probe_abc__"}', "not_found"],
+    ['{"error":"Method not found"}', "not_found"],
+  ])("tightened: %s -> %s", (message, category) => {
+    const out = classifyMcpError("Error", message);
+    expect(out).toBe(category);
+    expect(MCP_ERROR_CATEGORIES).toContain(out);
+  });
+
+  it("non-boolean $mcp_is_error gets no category", () => {
+    for (const v of ["true", 1, null]) {
+      expect(send("$mcp_tool_call", { $mcp_is_error: v, $mcp_error_message: "x" })).not.toHaveProperty("mcp_error_category");
+    }
+  });
+
+  it("SDK validation error type maps to validation; empty or missing input is internal", () => {
+    expect(err("whatever", "validation").mcp_error_category).toBe("validation");
+    expect(classifyMcpError(undefined, undefined)).toBe("internal");
+    expect(classifyMcpError("Error", "")).toBe("internal");
+  });
+
+  it("only emits vocabulary values, never message text, and still deletes the message", () => {
+    const out = err('{"code":"invalid_arguments","message":"secret-operator-name"}');
+    expect(MCP_ERROR_CATEGORIES).toContain(out.mcp_error_category);
+    expect(out).not.toHaveProperty("$mcp_error_message");
+    expect(JSON.stringify(out)).not.toContain("secret-operator-name");
+  });
+
+  it("is also set on $mcp_unknown_tool errors and absent on success or other events", () => {
+    expect(send("$mcp_unknown_tool", { $mcp_is_error: true, $mcp_error_message: "Tool not found" }).mcp_error_category).toBe("not_found");
+    expect(send("$mcp_tool_call", { $mcp_is_error: false })).not.toHaveProperty("mcp_error_category");
+    expect(send("$mcp_tool_call", {})).not.toHaveProperty("mcp_error_category");
+    expect(send("$mcp_initialize", { $mcp_is_error: true, $mcp_error_message: "x" })).not.toHaveProperty("mcp_error_category");
+  });
+
+  it("does not change traffic_class attribution", () => {
+    const base = { $mcp_client_name: "claude-ai", $mcp_client_version: "1.0" };
+    const ok = send("$mcp_tool_call", { ...base, $mcp_is_error: false });
+    const bad = send("$mcp_tool_call", { ...base, $mcp_is_error: true, $mcp_error_message: "x" });
+    expect(ok.traffic_class).toBe("client");
+    expect(bad.traffic_class).toBe("client_error"); // unchanged existing attribution
   });
 });

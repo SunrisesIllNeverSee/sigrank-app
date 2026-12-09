@@ -9,6 +9,9 @@
  *   - `sigrank_traffic`: "probe" for monitors, registries, indexers and other
  *     bots, else "client". Most traffic to both servers is bots, so filter on
  *     `sigrank_traffic = client` to see real use.
+ *   - `mcp_error_category` (error events only): validation | not_found | auth |
+ *     rate_limited | unavailable | internal, from lib/mcp/error-category.ts.
+ *     Measure server reliability on `internal` + `unavailable` only.
  *
  * Patterns come from the client names seen in PostHog (project 491591) on
  * 2026-11-11: real apps were `claude-ai` / `Claude-User/1.0 (Anthropic MCP
@@ -19,8 +22,10 @@ import { instrument, getRequestHeaders, type MCPAnalyticsOptions } from "@postho
 import type { PostHog } from "posthog-node";
 
 import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
+import { classifyMcpError } from "@/lib/mcp/error-category";
 import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
 export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
+export { MCP_ERROR_CATEGORIES, classifyMcpError, type McpErrorCategory } from "@/lib/mcp/error-category";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -84,6 +89,11 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
         props.is_probe = isProbeCall(clientName, userAgent, toolName);
         props.sigrank_traffic = props.is_probe ? "probe" : "client";
         props.mcp_tool_known = toolName && isKnownTool ? isKnownTool(toolName) : null;
+        // Bounded failure category, computed from the error text BEFORE that text
+        // is deleted below. Only the fixed-vocabulary label is sent; absent on success.
+        if (props.$mcp_is_error === true) {
+          props.mcp_error_category = classifyMcpError(props.$mcp_error_type, props.$mcp_error_message);
+        }
       }
       // Bounded attribution fields (same names as exchange_mcp_calls.metadata).
       // $mcp_client_name/version are the SDK's clientInfo from initialize.
