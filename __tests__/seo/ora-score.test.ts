@@ -77,7 +77,7 @@ describe("user-fetch agent markdown", () => {
   });
 
   it("does not touch pages without a markdown twin", async () => {
-    const res = await proxy(req("/about", "Claude-User/1.0", "*/*"));
+    const res = await proxy(req("/methodology", "Claude-User/1.0", "*/*"));
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 });

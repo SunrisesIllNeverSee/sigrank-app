@@ -9,6 +9,9 @@ import { handleAgentFront } from "./agent-front";
 import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
 import { developerGuideMarkdown } from "@/lib/seo/developer-guide";
 import { pricingMarkdown } from "@/lib/seo/pricing-data";
+import { compareMarkdown } from "@/lib/seo/compare-data";
+import { aboutMarkdown } from "@/lib/seo/about-data";
+import { faqMarkdown } from "@/lib/seo/faq-data";
 import { robotsWithSchemaMap } from "@/app/robots";
 import { SITE_ORIGIN } from "@/lib/seo";
 
@@ -98,6 +101,9 @@ function agentAcceptsAnyFormat(request: NextRequest): boolean {
 const MARKDOWN_TWINS: Record<string, { href: string; body: () => string }> = {
   "/developers": { href: "/developers.md", body: developerGuideMarkdown },
   "/pricing": { href: "/pricing.md", body: pricingMarkdown },
+  "/compare": { href: "/compare.md", body: compareMarkdown },
+  "/about": { href: "/about.md", body: aboutMarkdown },
+  "/faq": { href: "/faq.md", body: faqMarkdown },
 };
 
 const TWIN_VARY = "Accept, Accept-Encoding, User-Agent";
@@ -244,10 +250,10 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // so cache collision is impossible regardless.
     // Content on these paths depends on Accept and User-Agent. Gated to AI bots
     // so browser visitors keep an unfragmented CDN cache.
-    if (bot.isBot && (isHomepage || path === "/developers" || path === "/pricing")) {
+    if (bot.isBot && (isHomepage || path in MARKDOWN_TWINS)) {
       response.headers.set("Vary", TWIN_VARY);
     }
-    if (path === "/developers" || path === "/pricing") {
+    if (path in MARKDOWN_TWINS) {
       response.headers.append("Link", `<${MARKDOWN_TWINS[path].href}>; rel="alternate"; type="text/markdown"`);
     }
     if (isHomepage) {

@@ -45,7 +45,7 @@ describe("homepage discovery across representations", () => {
   });
 
   it("lets pages without a Markdown twin resolve normally when a crawler prefers Markdown", async () => {
-    const page = await proxy(request("/about", "text/markdown"));
+    const page = await proxy(request("/methodology", "text/markdown"));
     expect(page.headers.get("x-middleware-next")).toBe("1");
   });
 });

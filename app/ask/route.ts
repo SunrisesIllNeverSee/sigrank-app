@@ -9,6 +9,15 @@ const requestSchema = z.object({
   prefer: z.object({ streaming: z.boolean().optional(), mode: z.string().optional(), response_format: z.string().optional() }).optional(),
   meta: z.object({ version: z.string().optional(), remember: z.boolean().optional() }).optional(),
 });
+/** Accepts signalaf.com, https://signalaf.com, or a signalaf.com URL whose path narrows the search. */
+function siteScope(site: string | undefined): { pathPrefix: string } | null {
+  if (!site) return { pathPrefix: "" };
+  try {
+    const url = new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`);
+    if (!["signalaf.com", "www.signalaf.com"].includes(url.hostname)) return null;
+    return { pathPrefix: url.pathname };
+  } catch { return null; }
+}
 function failure(code: string, message: string, status = 200) {
   return Response.json({ _meta: { response_type: "failure", version: "0.55" }, error: { code, message } }, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -25,10 +34,11 @@ export async function POST(req: NextRequest) {
   const { query, prefer, meta } = input.data;
   if (meta?.version && meta.version !== "0.55") return failure("UNSUPPORTED_VERSION", "Supported NLWeb version: 0.55");
   if (meta?.remember) return failure("UNSUPPORTED_MODE", "This stateless endpoint cannot remember interactions");
-  if (query.site && !["signalaf.com", "https://signalaf.com"].includes(query.site)) return failure("NO_RESULTS", "Only the SignalAF public documentation corpus is available");
+  const scope = siteScope(query.site);
+  if (!scope) return failure("UNSUPPORTED_FILTER", "query.site must be signalaf.com or a signalaf.com URL such as https://signalaf.com/contact; only the SignalAF public documentation corpus is available");
   if (prefer?.mode && prefer.mode !== "list") return failure("UNSUPPORTED_MODE", "Only list retrieval is supported; no generated summaries");
   if (prefer?.response_format && prefer.response_format !== "conversational_search") return failure("UNSUPPORTED_FORMAT", "Use conversational_search");
-  const matches = await searchPublicDocuments(query.text);
+  const matches = await searchPublicDocuments(query.text, 5, { pathPrefix: scope.pathPrefix });
   if (!matches.length) return failure("NO_RESULTS", "No matching public reference documents");
   const results = matches.map((match) => ({ "@type": "TechArticle", "@id": match.uri,
     name: match.name, url: match.url, description: match.description, text: match.excerpt,
