@@ -2,7 +2,7 @@
  * scripts/dns-aid/records.mjs — DNS for AI Discovery (DNS-AID) record definitions.
  *
  * Single source of truth for the DNS-AID records published under each domain's
- * `_agents` namespace. Consumed by both `cloudflare-dns-aid.mjs` (sigeconomy.com)
+ * `_agents` namespace. Consumed by both `cloudflare-dns-aid.mjs`
  * and `porkbun-dns-aid.mjs` (signalaf.com).
  *
  * Spec: DNS-AID publishes ServiceMode SVCB / HTTPS records at well-known
@@ -41,7 +41,7 @@
 /**
  * Build the DNS-AID record set for a domain.
  *
- * @param {string} domain  - apex domain (e.g. "sigeconomy.com")
+ * @param {string} domain  - apex domain (e.g. "signalaf.com")
  * @returns {DnsAidRecord[]}
  */
 export function buildRecords(domain) {
@@ -99,11 +99,7 @@ export function buildRecords(domain) {
 
 /** Domains to publish DNS-AID records for, keyed by publisher. */
 export const DOMAINS = {
-  // Cloudflare-managed zone → cloudflare-dns-aid.mjs
-  cloudflare: {
-    domain: "sigeconomy.com",
-    zoneId: "451ccf3ac9ae20feb61820442a6233b8",
-  },
+  // Cloudflare script has no default zone: pass DOMAIN and ZONE_ID explicitly.
   // Porkbun-managed zone → porkbun-dns-aid.mjs
   porkbun: {
     domain: "signalaf.com",
