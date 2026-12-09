@@ -87,6 +87,7 @@ describe("entity linking and discovery surfaces", () => {
     const sameAs = organization().sameAs;
     expect(sameAs).toContain("https://github.com/SunrisesIllNeverSee");
     expect(sameAs).toContain("https://www.npmjs.com/package/sigrank");
+    expect(sameAs).toContain("https://www.linkedin.com/company/mos2es");
   });
 
   it("serves a pricing.md with a top-level heading", async () => {

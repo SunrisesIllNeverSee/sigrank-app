@@ -211,6 +211,7 @@ export function organization() {
       "https://x.com/signalaf",
       "https://github.com/SunrisesIllNeverSee",
       "https://www.npmjs.com/package/sigrank",
+      "https://www.linkedin.com/company/mos2es",
     ],
   };
 }
