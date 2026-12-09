@@ -26,7 +26,7 @@ test('compare SQL: concurrency, replay, conflict, isolation, rollback, expiry', 
     await execFile('pg_ctl', ['-D', data, '-l', path.join(root, 'server.log'), '-o', `-h '' -k ${root} -p ${port}`, 'start']);
     started = true;
     await sql('create role anon; create role authenticated; create role service_role bypassrls; create table public.site_counters(key text primary key, value bigint not null, updated_at timestamptz); insert into public.site_counters values (\'comparisons_ran\',0,now()); grant select,update on public.site_counters to service_role;');
-    await sql(await readFile(new URL('../../supabase/migrations/20261209080748_0070_compare_idempotency.sql', import.meta.url), 'utf8'));
+    await sql(await readFile(new URL('../../supabase/migrations/20261209081628_0070_compare_idempotency.sql', import.meta.url), 'utf8'));
     const results = await Promise.all(Array.from({ length: 12 }, () => call()));
     assert.equal(results.filter(r => r.endsWith('created')).length, 1);
     assert.equal(results.filter(r => r.endsWith('replayed')).length, 11);
