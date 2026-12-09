@@ -12,6 +12,8 @@ const problemContent = {
   },
 };
 
+const errorJson = { "application/json": { schema: { type: "object", required: ["error"], properties: { error: { type: "string" }, detail: { type: "string" } } } } };
+
 const commonErrors = {
   "400": { $ref: "#/components/responses/BadRequest" },
   "429": { $ref: "#/components/responses/RateLimited" },
@@ -213,11 +215,11 @@ export async function GET() {
           parameters: [{ name: "Idempotency-Key", in: "header", required: false, description: "Random token identifying this event.", schema: { type: "string", minLength: 16, maxLength: 128, pattern: "^[A-Za-z0-9._~-]+$" } }],
           responses: {
             "200": { description: "Event recorded or replayed", headers: { "Idempotency-Replayed": { description: "true when a previous request with this key was replayed (keyed requests only).", schema: { type: "boolean" } } }, content: { "application/json": { schema: { type: "object", required: ["ok"], properties: { ok: { type: "boolean", enum: [true] } } } } } },
-            "400": { description: "Invalid idempotency key", content: problemContent },
-            "409": { description: "Key reused with different body bytes", content: problemContent },
-            "413": { description: "Keyed request body exceeds 8192 bytes", content: problemContent },
-            "429": { description: "Rate limited", content: problemContent },
-            "503": { description: "Durable idempotency unavailable; retry with the same key", content: problemContent },
+            "400": { description: "Invalid idempotency key", content: errorJson },
+            "409": { description: "Key reused with different body bytes", content: errorJson },
+            "413": { description: "Keyed request body exceeds 8192 bytes", content: errorJson },
+            "429": { description: "Rate limited", content: errorJson },
+            "503": { description: "Durable idempotency unavailable; retry with the same key", content: errorJson },
           },
         },
       },

@@ -28,6 +28,10 @@ begin
     p_key_hash !~ '^[0-9a-f]{64}$' or p_request_hash !~ '^[0-9a-f]{64}$' then
     raise exception 'Invalid request identity';
   end if;
+  -- Bounded opportunistic purge of expired rows (uses compare_idempotency_expiry);
+  -- no external cleanup job is needed.
+  delete from public.compare_idempotency where ctid in (
+    select ctid from public.compare_idempotency where expires_at < clock_timestamp() limit 50);
   -- Serialize same-key claims including expiry/reclaim. Hash collisions only
   -- serialize unrelated keys; the full key is still used for identity.
   perform pg_advisory_xact_lock(hashtextextended('compare-bump:' || p_key_hash, 0));
@@ -47,5 +51,5 @@ end;
 $$;
 revoke execute on function public.increment_compare_idempotently(text,text) from public, anon, authenticated;
 grant execute on function public.increment_compare_idempotently(text,text) to service_role;
--- Expired rows may be deleted by an authorized scheduled maintenance job; expiry
--- correctness does not depend on deletion. No job is installed by this proposal.
+-- Expired rows are purged (up to 50 per call) by the function itself; expiry
+-- correctness does not depend on deletion.
