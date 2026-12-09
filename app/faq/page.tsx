@@ -17,12 +17,11 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { EditorialWorkspaceFrame } from "@/components/live/EditorialWorkspaceFrame";
 import { breadcrumb, faqPage } from "@/lib/jsonld";
 import { FaqSection, faqGroupId } from "@/components/seo/FaqSection";
-import { ALL_FAQS, FAQ_GROUPS } from "@/lib/seo/faq-data";
+import { ALL_FAQS, FAQ_GROUPS, FAQ_DESCRIPTION } from "@/lib/seo/faq-data";
 
 export const metadata: Metadata = withOG({
   title: "FAQ — SigRank",
-  description:
-    "Answers to the most common questions about AI operator performance: who is the best AI user, how to measure up, what is token cascade efficiency, and what makes a top AI operator.",
+  description: FAQ_DESCRIPTION,
   path: "/faq",
 });
 

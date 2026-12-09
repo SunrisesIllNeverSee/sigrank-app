@@ -133,4 +133,14 @@ describe("contact discoverability", () => {
     expect(wrong.error.code).toBe("UNSUPPORTED_FILTER");
     expect(wrong.error.message).toContain("signalaf.com");
   });
+  it("keeps prefix and plural matches and requires a path boundary for site filters", async () => {
+    const hit = async (query: string) => (await searchPublicDocuments(query, 7)).map((item) => item.uri);
+    expect((await hit("leader")).length).toBeGreaterThan(0);
+    expect((await hit("token")).length).toBeGreaterThan(0);
+    expect(await hit("classes")).toEqual(await hit("class"));
+    expect((await hit("classes")).length).toBeGreaterThan(0);
+    expect((await hit("status")).length).toBeGreaterThan(0);
+    expect((await searchPublicDocuments("email", 5, { pathPrefix: "/contact" })).map((item) => item.uri)).toEqual(["sigrank://docs/contact"]);
+    expect(await searchPublicDocuments("email", 5, { pathPrefix: "/cont" })).toEqual([]);
+  });
 });

@@ -45,24 +45,36 @@ export async function publicDocumentationItems() {
 }
 
 const STOPWORDS = new Set(("a an and are as at be by can do does for from how i in is it me my of on or our the to us we what when where which who why with you your").split(" "));
-const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const stem = (word: string) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
+const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]{2,}|[Υυ]/gu) ?? [];
+/** Singular form for plain plurals only: classes -> class, metrics -> metric; analysis, class, status stay. */
+function stem(word: string) {
+  if (word.length <= 3) return word;
+  if (word.endsWith("sses")) return word.slice(0, -2);
+  if (word.endsWith("s") && !/(ss|is|us)$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+const WEIGHTS = [8, 3, 1] as const;
 
-/** Whole-word lexical score. A hit in the title counts most, then the description, then the body. */
+/** Whole-word hits score fully (title > description > body); a prefix or substring hit scores a quarter, so earlier loose matches still return. */
 function scoreDocument(terms: string[], name: string, description: string, text: string) {
-  const sets = [name, description, text].map((value) => new Set(words(value).map(stem)));
-  return terms.reduce((total, term) => total + (sets[0].has(term) ? 8 : 0) + (sets[1].has(term) ? 3 : 0) + (sets[2].has(term) ? 1 : 0), 0);
+  const fields = [name, description, text].map((value) => ({
+    lower: value.toLowerCase(),
+    set: new Set(words(value).flatMap((word) => [word, stem(word)])),
+  }));
+  return terms.reduce((total, term) => total + fields.reduce((sum, field, index) =>
+    sum + (field.set.has(term) ? WEIGHTS[index] : field.lower.includes(term) ? WEIGHTS[index] / 4 : 0), 0), 0);
 }
 
 export async function searchPublicDocuments(query: string, limit = 5, options: { pathPrefix?: string } = {}) {
   const raw = [...new Set(words(query))].slice(0, 32);
   const meaningful = raw.filter((term) => !STOPWORDS.has(term));
   const terms = [...new Set((meaningful.length ? meaningful : raw).map(stem))];
+  const pathMatches = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   if (!terms.length) return [];
   const prefix = options.pathPrefix && options.pathPrefix !== "/" ? options.pathPrefix.replace(/\/+$/, "") : "";
   const matches = await Promise.all(DOC_RESOURCES.map(async (resource) => {
     const url = SOURCE_URLS[resource.uri];
-    if (prefix && !new URL(url).pathname.startsWith(prefix)) return null;
+    if (prefix && !pathMatches(new URL(url).pathname, prefix)) return null;
     const document = await readPublicDocument(resource.uri);
     const text = document?.contents.map((content) => content.text).join("\n") ?? "";
     const score = scoreDocument(terms, resource.name, resource.description, text);

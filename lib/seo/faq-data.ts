@@ -84,11 +84,15 @@ export const FAQ_GROUPS = [
   })),
 ];
 
-const FAQ_DESCRIPTION =
+export const FAQ_DESCRIPTION =
   "Answers to the most common questions about AI operator performance: who is the best AI user, how to measure up, what is token cascade efficiency, and what makes a top AI operator.";
 
 export function faqMarkdown() {
   const byQuestion = new Map(ALL_FAQS.map((faq) => [faq.question, faq]));
+  const sections = FAQ_GROUPS.flatMap((group) => {
+    const faqs = group.questions.map((question) => byQuestion.get(question)).filter((faq): faq is Faq => Boolean(faq));
+    return faqs.length ? [`## ${group.label}\n\n${faqs.map((faq) => `### ${faq.question}\n\n${faq.answer}`).join("\n\n")}`] : [];
+  });
   return `---
 title: "FAQ: SigRank"
 description: ${JSON.stringify(FAQ_DESCRIPTION)}
@@ -97,10 +101,6 @@ canonical: ${SITE_ORIGIN}/faq
 
 # Frequently asked questions
 
-${FAQ_GROUPS.map((group) => `## ${group.label}\n\n${group.questions
-  .map((question) => byQuestion.get(question))
-  .filter((faq): faq is Faq => Boolean(faq))
-  .map((faq) => `### ${faq.question}\n\n${faq.answer}`)
-  .join("\n\n")}`).join("\n\n")}
+${sections.join("\n\n")}
 `;
 }
