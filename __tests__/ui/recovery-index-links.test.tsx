@@ -33,7 +33,7 @@ describe("LearnCompareLinks (server HTML)", () => {
 
   it("links the core pages that had no body link before", () => {
     for (const p of [
-      "/claude-code-usage", "/codex-usage", "/board/7d", "/board/90d", "/sigrank",
+      "/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/board/7d", "/board/90d", "/sigrank",
       "/methodology", "/science", "/metrics", "/tools/yield-calculator",
     ]) {
       expect(hrefs).toContain(p);

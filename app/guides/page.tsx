@@ -36,6 +36,11 @@ const GUIDES = [
     desc: "How to check Codex usage with /status and the usage dashboard, the limits on each plan, and the credit rates. Checked against OpenAI docs.",
   },
   {
+    href: "/gemini-cli-usage",
+    title: "Gemini CLI Usage: Check Token Usage With /stats",
+    desc: "How to check Gemini CLI token usage with /stats, what cached tokens mean, and how SigRank reads the token counts. Checked against Google's Gemini CLI docs.",
+  },
+  {
     href: "/guides/how-to-measure-ai-coding-efficiency",
     title: "How to Measure AI Coding Efficiency",
     desc: "Measure your AI coding efficiency using the four token pillars and the Υ Yield metric with ccusage and sigrank. A privacy-preserving, on-device workflow.",

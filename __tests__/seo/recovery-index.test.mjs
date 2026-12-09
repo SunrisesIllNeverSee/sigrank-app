@@ -85,7 +85,7 @@ test("the hubs and the Google-indexable comparison pages stay in the sitemap", (
 test("the core product, research, methodology, metrics and tools pages are in the sitemap", () => {
   for (const p of [
     "/", "/board/all", "/board/7d", "/board/30d", "/board/90d", "/sigrank", "/score",
-    "/claude-code-usage", "/codex-usage", "/methodology", "/science", "/research",
+    "/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/methodology", "/science", "/research",
     "/metrics", "/metrics/yield-cascade", "/tools/yield-calculator", "/token-telemetry",
     "/ai-operator-scoring", "/wiki", "/hall", "/field", "/fieldhub", "/compare",
   ]) {
@@ -152,7 +152,7 @@ test("content/blog posts carry their frontmatter date as lastmod", () => {
 
 test("lastmod is declared only on pages with a known source date, never in the future", () => {
   // Pre-existing hand-dated pages (their dates predate this change).
-  const HAND_DATED = new Set(["/claude-code-usage", "/codex-usage", "/ai-operator-scoring"]);
+  const HAND_DATED = new Set(["/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/ai-operator-scoring"]);
   for (const r of STATIC_ROUTES.filter((r) => r.lastModified)) {
     const blog = r.path.match(/^\/blog\/([a-z0-9-]+)$/);
     const sourced = blog && existsSync(join(ROOT, "content/blog", `${blog[1]}.md`));

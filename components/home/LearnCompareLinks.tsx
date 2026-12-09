@@ -38,6 +38,7 @@ const PRODUCT: ReadonlyArray<LinkItem> = [
   { href: "/sigrank", label: "What SigRank is" },
   { href: "/claude-code-usage", label: "Claude Code usage" },
   { href: "/codex-usage", label: "Codex usage" },
+  { href: "/gemini-cli-usage", label: "Gemini CLI usage" },
   { href: "/tools/yield-calculator", label: "Yield calculator" },
 ];
 

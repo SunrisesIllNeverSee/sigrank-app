@@ -47,8 +47,8 @@ export const liveTrack = {
     if (on())
       posthog.capture("cli_command_copied", { ...extra, ...baseProps() });
   },
-  /** A /claude-code-usage or /codex-usage page viewed (usage pages batch). */
-  usagePageViewed: (extra: { tool: "claude-code" | "codex" }) => {
+  /** A /claude-code-usage, /codex-usage or /gemini-cli-usage page viewed (usage pages batch). */
+  usagePageViewed: (extra: { tool: "claude-code" | "codex" | "gemini" }) => {
     if (on()) posthog.capture("usage_page_viewed", { ...extra, ...baseProps() });
   },
   /** Signed-out homepage strip shown (Ploy plan §9.1). */

@@ -38,6 +38,7 @@ const FOOTER_COLUMNS: {
     links: [
       { href: "/claude-code-usage", label: "Claude Code Usage" },
       { href: "/codex-usage", label: "Codex Usage" },
+      { href: "/gemini-cli-usage", label: "Gemini CLI Usage" },
       { href: "/mcp", label: "CLI & MCP" },
       { href: "/guides", label: "Guides" },
     ],

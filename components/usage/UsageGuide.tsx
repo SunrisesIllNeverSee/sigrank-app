@@ -1,6 +1,6 @@
 /**
  * UsageGuide: shared server-rendered layout for the tool usage pages
- * (/claude-code-usage, /codex-usage). The whole body is in the server HTML.
+ * (/claude-code-usage, /codex-usage, /gemini-cli-usage). The whole body is in the server HTML.
  * JSON-LD: TechArticle + BreadcrumbList. FAQPage schema is /faq-only site-wide
  * (components/seo/JsonLd.tsx, 2026-11 spam-update cleanup); the FAQ stays as text.
  * No HowTo, Product or Offer markup on prices or limits.
@@ -14,7 +14,7 @@ export type UsageSection = { id: string; heading: string; body: ReactNode };
 export type UsageFaq = { question: string; answer: string };
 
 export function UsageGuide(props: {
-  tool: "claude-code" | "codex";
+  tool: "claude-code" | "codex" | "gemini";
   path: string;
   crumb: string;
   title: string;
