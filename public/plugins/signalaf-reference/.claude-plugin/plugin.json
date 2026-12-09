@@ -1,0 +1,14 @@
+{
+  "name": "signalaf-reference",
+  "version": "0.1.0",
+  "author": { "name": "SignalAF", "url": "https://signalaf.com" },
+  "privacyPolicyUrl": "https://signalaf.com/privacy",
+  "description": "Search maintained public SignalAF reference documentation and inspect a fixed synthetic integration fixture.",
+  "homepage": "https://signalaf.com/developers",
+  "mcpServers": {
+    "signalaf-documentation": {
+      "type": "http",
+      "url": "https://signalaf.com/api/docs/mcp"
+    }
+  }
+}

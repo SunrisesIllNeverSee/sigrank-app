@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "signalaf-reference",
+  "version": "0.1.0",
+  "description": "Search maintained public SignalAF reference documentation and inspect a fixed synthetic integration fixture.",
+  "author": { "name": "SignalAF", "url": "https://signalaf.com" },
+  "homepage": "https://signalaf.com/developers",
+  "keywords": ["sigrank", "signalaf", "documentation", "token-metrics"]
+}

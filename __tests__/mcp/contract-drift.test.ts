@@ -295,8 +295,9 @@ describe("Ora discovery surfaces", () => {
     const sig = await import("@/app/api/mcp/server-card/route");
     const exchange = await import("@/app/api/exchange/mcp/server-card/route");
     const wellKnown = await import("@/app/.well-known/mcp/server-card.json/route");
+    const documentation = await import("@/app/api/docs/mcp/server-card/route");
     const entries = (await json(ard.GET())).entries;
-    expect(entries).toHaveLength(3);
+    expect(entries).toHaveLength(4);
     const productCard = await json(sig.GET());
     expect(await json(wellKnown.GET())).toEqual(productCard);
     expect(productCard.icons).toEqual([
@@ -304,7 +305,7 @@ describe("Ora discovery surfaces", () => {
     ]);
     expect(entries.map((e: { url: string }) => e.url)).toEqual([
       `${SITE_ORIGIN}/openapi.json`, `${SITE_ORIGIN}/api/mcp/server-card`,
-      `${SITE_ORIGIN}/api/exchange/mcp/server-card`,
+      `${SITE_ORIGIN}/api/docs/mcp/server-card`, `${SITE_ORIGIN}/api/exchange/mcp/server-card`,
     ]);
     for (const [route, path] of [[sig, "/api/mcp"], [exchange, "/api/exchange/mcp"]] as const) {
       const card = await json(route.GET());
@@ -312,6 +313,9 @@ describe("Ora discovery surfaces", () => {
       expect(card.remotes[0].supportedProtocolVersions).toEqual([...MCP_ADVERTISED_PROTOCOL_VERSIONS]);
       expect(card.description.length).toBeLessThanOrEqual(100);
     }
+    const docsCard = await json(documentation.GET());
+    expect(docsCard.remotes[0].url).toBe(SITE_ORIGIN + "/api/docs/mcp");
+    expect(docsCard.name).not.toBe((await json(sig.GET())).name);
   });
 
   it("API catalog preserves legacy keys and negotiates a pure Linkset", async () => {
