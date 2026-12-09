@@ -272,8 +272,8 @@ test("server.ts presents SigRank while preserving the sigrank protocol name and 
   assert.match(serverSource, /SigRank is its public leaderboard and proof surface/);
 });
 
-test("server.ts server version is 1.0.0", () => {
-  assert.match(serverSource, /version:\s*["']1\.0\.0["']/);
+test("server.ts server version comes from SIGRANK_SERVER_VERSION", () => {
+  assert.match(serverSource, /version:\s*SIGRANK_SERVER_VERSION/);
 });
 
 test("server.ts server websiteUrl is signalaf.com", () => {

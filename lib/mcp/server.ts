@@ -1,4 +1,4 @@
-import { SIGRANK_DISCOVERY_TITLE } from "@/lib/mcp/discovery-cards";
+import { SIGRANK_DISCOVERY_TITLE, SIGRANK_SERVER_VERSION } from "@/lib/mcp/discovery-cards";
 /**
  * lib/mcp/server.ts — SignalAF MCP server built on the official MCP SDK v2.
  *
@@ -220,7 +220,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
 export const SERVER_INFO = {
   name: "sigrank",
   title: SIGRANK_DISCOVERY_TITLE,
-  version: "1.0.0",
+  version: SIGRANK_SERVER_VERSION,
   description:
     `Upsilon is SignalAF's privacy-preserving AI operator measurement engine and reference implementation for ${SIGRANK_STANDARD_VERSION}. SigRank is its public leaderboard and proof surface.`,
   websiteUrl: "https://signalaf.com",

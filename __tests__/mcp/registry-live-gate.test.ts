@@ -45,6 +45,32 @@ describe("compareClaimsToLive", () => {
   });
 });
 
+describe("server version lock (sigrank only)", () => {
+  const sc = claimsFromManifest(sigrank);
+  const live = (serverVersion?: string) =>
+    Object.fromEntries(sc.protocolVersions.map((v: string) => [v, { negotiated: v, tools: sc.tools, ...(serverVersion ? { serverVersion } : {}) }]));
+  it("passes when live serverInfo.version equals the manifest version", () => {
+    expect(compareClaimsToLive(sc, live(sigrank.version))).toEqual([]);
+  });
+  it("flags a live server that reports a different version", () => {
+    expect(compareClaimsToLive(sc, live("1.0.0")).join("\n")).toMatch(/manifest version 2\.0\.0 != live serverInfo\.version 1\.0\.0/);
+  });
+  it("does not lock the Exchange manifest, which has its own version line", () => {
+    const ec = claimsFromManifest(exchange);
+    expect(ec.versionLocked).toBe(false);
+    const l = Object.fromEntries(ec.protocolVersions.map((v: string) => [v, { negotiated: v, tools: ec.tools, serverVersion: "1.0.0" }]));
+    expect(compareClaimsToLive(ec, l)).toEqual([]);
+  });
+  it("probeLive reports serverInfo.version from initialize", async () => {
+    const f = async (_u: string, init: any) => {
+      const b = JSON.parse(init.body);
+      const result = b.method === "initialize" ? { protocolVersion: b.params.protocolVersion, serverInfo: { version: "2.0.0" } } : b.method === "tools/list" ? { tools: [] } : undefined;
+      return new Response(result ? JSON.stringify({ jsonrpc: "2.0", id: b.id, result }) : "", { status: result ? 200 : 202 });
+    };
+    expect(((await probeLive("https://signalaf.com/api/mcp", "2025-11-25", f as any)) as any).serverVersion).toBe("2.0.0");
+  });
+});
+
 describe("runGate", () => {
   it("accepts a fully matching production for both manifests", async () => {
     const probe = async (url: string) => ({

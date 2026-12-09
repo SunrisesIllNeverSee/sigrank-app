@@ -177,7 +177,7 @@ describe("Initialization", () => {
     expect(result.serverInfo).toBeDefined();
     const serverInfo = result.serverInfo as Record<string, unknown>;
     expect(serverInfo.name).toBe("sigrank");
-    expect(serverInfo.version).toBe("1.0.0");
+    expect(serverInfo.version).toBe("2.0.0");
 
     expect(result.capabilities).toBeDefined();
     const capabilities = result.capabilities as Record<string, unknown>;
