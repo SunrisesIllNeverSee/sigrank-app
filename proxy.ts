@@ -242,8 +242,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // Next.js 15.5 may strip this on the final HTML response; the
     // markdown response already carries Vary and is private/no-store,
     // so cache collision is impossible regardless.
-    // Content on these paths depends on Accept and User-Agent for every client.
-    if (isHomepage || path === "/developers" || path === "/pricing") {
+    // Content on these paths depends on Accept and User-Agent. Gated to AI bots
+    // so browser visitors keep an unfragmented CDN cache.
+    if (bot.isBot && (isHomepage || path === "/developers" || path === "/pricing")) {
       response.headers.set("Vary", TWIN_VARY);
     }
     if (path === "/developers" || path === "/pricing") {

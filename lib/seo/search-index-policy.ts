@@ -70,6 +70,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/faq": "SUPPORTED",
   "/learn": "SUPPORTED",
   "/developers": "SUPPORTED",
+  "/sandbox": "SUPPORTED",
   "/fieldhub": "CORE", // primary-nav "Field" since the redesign; `fieldhub-page` flag fails open on page + nav (404 only on an explicit off) — promoted 2026-10-22 search closeout
   "/platforms": "SUPPORTED",
   "/standard/open-vs-proprietary": "SUPPORTED",

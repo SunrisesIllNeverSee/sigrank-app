@@ -71,8 +71,9 @@ describe("user-fetch agent markdown", () => {
     }
     const browser = await proxy(req("/pricing", CHROME, "text/html,*/*;q=0.8"));
     expect(browser.headers.get("x-middleware-next")).toBe("1");
-    expect(browser.headers.get("vary")).toBe("Accept, Accept-Encoding, User-Agent");
     expect(browser.headers.get("link")).toContain("</pricing.md>");
+    const botHtml = await proxy(req("/pricing", "Claude-User/1.0", "text/html"));
+    expect(botHtml.headers.get("vary")).toBe("Accept, Accept-Encoding, User-Agent");
   });
 
   it("does not touch pages without a markdown twin", async () => {
