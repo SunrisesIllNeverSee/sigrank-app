@@ -7,7 +7,6 @@
  */
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
 
@@ -85,12 +84,27 @@ const CONTROLS: string[] = [
 ];
 
 const STATS: { v: string; l: string }[] = [
-  { v: "253", l: "real AIsa calls, all succeeded" },
+  { v: "253", l: "real AIsa calls across the probe and three runs, all succeeded" },
   { v: "20", l: "non-software organizations profiled in the final run" },
-  { v: "48", l: "AI roles outside engineering found" },
+  { v: "48", l: "AI roles outside engineering found in the final run" },
   { v: "$1.43", l: "final run, or $0.07 per organization" },
-  { v: "$3.65", l: "total spend of the $20 credit" },
+  { v: "$3.65", l: "spend through the final run (the 253 calls)" },
   { v: "12", l: "unit tests passing" },
+];
+
+const WIDER: { v: string; l: string }[] = [
+  { v: "124", l: "non-software organizations profiled" },
+  { v: "101", l: "of them hiring AI roles outside engineering" },
+  { v: "231", l: "distinct AI roles outside engineering" },
+  { v: "613", l: "AIsa calls, all succeeded" },
+  { v: "$9.32", l: "spend for this scan" },
+  { v: "142 s", l: "run time, 8 parallel workers under a hard budget cap" },
+];
+
+const WIDER_FINDINGS: string[] = [
+  "In financial services, risk, governance and security roles lead (15), ahead of strategy (13).",
+  "Consultancies hire to sell AI transformation (19 strategy roles).",
+  "All 11 consumer and retail organizations are hiring. Customer service accounts for only 3 of 231 roles.",
 ];
 
 const COSTS: [string, string, string, string][] = [
@@ -156,7 +170,7 @@ export default function AisaPage() {
       <WaveHero
         eyebrow="◈ SignalAF × AIsa"
         title="AI Adoption Outside Engineering"
-        subtitle="What SignalAF built on AIsa for the AIsa Ignition Program. Figures are from the run of 2026-12-02."
+        subtitle="What SignalAF built on AIsa for the AIsa Ignition Program. Figures are from runs on 2026-12-02."
       />
 
       <section className="mt-10 grid gap-4 sm:grid-cols-3">
@@ -194,8 +208,12 @@ export default function AisaPage() {
       <section className="mt-10">
         <h2 className={H2}>Results and cost</h2>
         <p className={`mt-3 ${BODY}`}>
-          Measured on 2026-12-02. Amounts are billed cost read from AIsa&apos;s cost header.
+          Measured on 2026-12-02. Amounts are billed cost read from AIsa&apos;s cost
+          header. Total spend across all runs is $19.90 of the $20 credit.
         </p>
+        <h3 className="mt-6 font-mono text-sm font-bold text-text-primary">
+          Final run of 20 organizations, 2026-12-02
+        </h3>
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">
           {STATS.map((s) => (
             <div key={s.l} className={CARD}>
@@ -206,38 +224,63 @@ export default function AisaPage() {
         </dl>
 
         <h3 className="mt-8 font-mono text-sm font-bold text-text-primary">
-          Final run by endpoint: 95 calls, $1.426
+          Final run by endpoint, 2026-12-02: 95 calls, $1.426
         </h3>
         <div className="mt-3 overflow-x-auto rounded-lg border border-bg-border bg-bg-surface">
           <table className="w-full text-left font-sans text-sm text-text-secondary">
+            <caption className="sr-only">
+              Final run of 2026-12-02 by AIsa endpoint: calls, unit price and spend
+            </caption>
             <thead className="font-mono text-xs uppercase tracking-wide text-text-primary">
               <tr>
-                <th className="px-4 py-3">AIsa endpoint</th>
-                <th className="px-4 py-3">Calls</th>
-                <th className="px-4 py-3">Unit price</th>
-                <th className="px-4 py-3">Spend</th>
+                <th scope="col" className="px-4 py-3">AIsa endpoint</th>
+                <th scope="col" className="px-4 py-3 text-right">Calls</th>
+                <th scope="col" className="px-4 py-3 text-right">Unit price</th>
+                <th scope="col" className="px-4 py-3 text-right">Spend</th>
               </tr>
             </thead>
             <tbody>
               {COSTS.map(([e, c, u, s]) => (
                 <tr key={e} className="border-t border-bg-border">
                   <td className="px-4 py-2">{e}</td>
-                  <td className="px-4 py-2">{c}</td>
-                  <td className="px-4 py-2">{u}</td>
-                  <td className="px-4 py-2">{s}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{c}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{u}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{s}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className={`mt-3 ${BODY}`}>
-          That is $0.030 per AI role outside engineering found. A weekly scan of 100
+          In the final run that is $0.030 per AI role outside engineering found. A weekly scan of 100
           organizations would cost about $7, or about $30 a month. That figure is a
           projection, not a measurement.
         </p>
 
         <h3 className="mt-8 font-mono text-sm font-bold text-text-primary">
-          Who was profiled
+          Going wider: the mid-market scan, 2026-12-02
+        </h3>
+        <p className={`mt-2 ${BODY}`}>
+          We then ran the pipeline from 16 AI job-title searches across mid-market
+          organizations (200 to 10,000 staff) and profiled 124 non-software
+          organizations.
+        </p>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+          {WIDER.map((s) => (
+            <div key={s.l} className={CARD}>
+              <dt className="font-mono text-2xl font-bold text-gold">{s.v}</dt>
+              <dd className={`mt-1 ${BODY}`}>{s.l}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className={`mt-3 list-disc space-y-1 pl-5 ${BODY}`}>
+          {WIDER_FINDINGS.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+
+        <h3 className="mt-8 font-mono text-sm font-bold text-text-primary">
+          Who was profiled in the final run
         </h3>
         <p className={`mt-2 ${BODY}`}>
           The 20 organizations include {ORGS}. Example roles found:
@@ -295,14 +338,14 @@ export default function AisaPage() {
           tests.
         </p>
         <p className="mt-3 font-sans text-sm">
-          <Link
+          <a
             href={REPO_URL}
             className="text-gold underline underline-offset-2 hover:text-text-primary"
             target="_blank"
             rel="noopener noreferrer"
           >
             github.com/SunrisesIllNeverSee/signalaf-aisa-intel
-          </Link>
+          </a>
         </p>
       </section>
     </div>
