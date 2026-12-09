@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * scripts/dns-aid/cloudflare-dns-aid.mjs — publish DNS-AID records on a
- * Cloudflare-managed zone (sigeconomy.com) and enable DNSSEC.
+ * Cloudflare-managed zone and enable DNSSEC.
  *
  * Idempotent: lists existing records, creates missing ones, updates records
  * whose content/TTL drifts, and leaves matching records untouched. Safe to
@@ -10,10 +10,8 @@
  * resolvers return authenticated data.
  *
  * Usage:
- *   CLOUDFLARE_API_TOKEN=<dns-write token> \
- *   node scripts/dns-aid/cloudflare-dns-aid.mjs                    # default: sigeconomy.com
- *   CLOUDFLARE_API_TOKEN=<token> ZONE_ID=<id> DOMAIN=<zone> \
- *   node scripts/dns-aid/cloudflare-dns-aid.mjs
+ *   CLOUDFLARE_API_TOKEN=<dns-write token> ZONE_ID=<id> DOMAIN=<zone> \
+ *   node scripts/dns-aid/cloudflare-dns-aid.mjs                    # e.g. DOMAIN=signalaf.com
  *
  * Required token permissions (Cloudflare):
  *   Zone → DNS → Edit  AND  Zone → DNS → Read  (DNS Write)
@@ -21,16 +19,16 @@
  *
  * Env:
  *   CLOUDFLARE_API_TOKEN  - API token with DNS edit + zone settings edit
- *   ZONE_ID               - optional override (default: sigeconomy.com zone)
- *   DOMAIN                - optional override (default: sigeconomy.com)
+ *   ZONE_ID               - required: Cloudflare zone id for DOMAIN
+ *   DOMAIN                - required: apex domain (e.g. signalaf.com)
  *   DRY_RUN=1             - print planned changes without applying
  */
 
-import { buildRecords, DOMAINS } from "./records.mjs";
+import { buildRecords } from "./records.mjs";
 
 const TOKEN = process.env.CLOUDFLARE_API_TOKEN;
-const DOMAIN = process.env.DOMAIN || DOMAINS.cloudflare.domain;
-const ZONE_ID = process.env.ZONE_ID || DOMAINS.cloudflare.zoneId;
+const DOMAIN = process.env.DOMAIN;
+const ZONE_ID = process.env.ZONE_ID;
 const DRY_RUN = process.env.DRY_RUN === "1";
 const API = "https://api.cloudflare.com/client/v4";
 
@@ -38,8 +36,8 @@ if (!TOKEN) {
   console.error("ERROR: CLOUDFLARE_API_TOKEN is required (DNS Write + Zone Settings Edit).");
   process.exit(1);
 }
-if (!ZONE_ID) {
-  console.error("ERROR: ZONE_ID is required (could not resolve default for " + DOMAIN + ").");
+if (!DOMAIN || !ZONE_ID) {
+  console.error("ERROR: DOMAIN and ZONE_ID are required, e.g. DOMAIN=signalaf.com ZONE_ID=<cloudflare zone id>.");
   process.exit(1);
 }
 

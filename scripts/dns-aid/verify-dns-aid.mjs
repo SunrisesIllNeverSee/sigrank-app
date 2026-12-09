@@ -8,13 +8,16 @@
  * reports the AD (authenticated data / DNSSEC) flag.
  *
  * Usage:
- *   node scripts/dns-aid/verify-dns-aid.mjs                 # default: sigeconomy.com
- *   node scripts/dns-aid/verify-dns-aid.mjs signalaf.com
+ *   node scripts/dns-aid/verify-dns-aid.mjs signalaf.com    # domain is required
  */
 
-import { DOMAINS, DOH_RESOLVERS } from "./records.mjs";
+import { DOH_RESOLVERS } from "./records.mjs";
 
-const DOMAIN = process.argv[2] || DOMAINS.cloudflare.domain;
+const DOMAIN = process.argv[2];
+if (!DOMAIN) {
+  console.error("Usage: node scripts/dns-aid/verify-dns-aid.mjs <domain>   (e.g. signalaf.com)");
+  process.exit(1);
+}
 
 const ENTRYPOINTS = ["_index", "_a2a", "_mcp"];
 const QTYPES = ["SVCB", "HTTPS", "TXT"];
