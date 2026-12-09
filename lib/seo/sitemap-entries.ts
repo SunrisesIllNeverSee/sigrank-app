@@ -69,6 +69,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/score", priority: 0.9, changeFrequency: "daily" },
   { path: "/claude-code-usage", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-11-12T00:00:00Z") },
   { path: "/codex-usage", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-11-12T00:00:00Z") },
+  { path: "/gemini-cli-usage", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-12-09T00:00:00Z") },
   { path: "/hall", priority: 0.8, changeFrequency: "daily" },
   { path: "/hall/badges", priority: 0.6, changeFrequency: "weekly" },
   { path: "/fieldhub", priority: 0.8, changeFrequency: "daily" },

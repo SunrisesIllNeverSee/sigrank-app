@@ -155,6 +155,7 @@ A signal or proposal does not grant execution authority or create a payment obli
 - [Score calculator](${SITE_ORIGIN}/score): paste token counts, get Yield + class, no account
 - [Claude Code usage](${SITE_ORIGIN}/claude-code-usage): check usage with /usage, the 5-hour and weekly limits, what the cost figure means (checked against Anthropic docs)
 - [Codex usage](${SITE_ORIGIN}/codex-usage): check usage with /status and the usage dashboard, limits by plan, credit rates (checked against OpenAI docs)
+- [Gemini CLI usage](${SITE_ORIGIN}/gemini-cli-usage): check usage with /stats, cached tokens, where session data is stored, how SigRank reads token counts (checked against Google Gemini CLI docs)
 - [FAQ](${SITE_ORIGIN}/faq): common questions about AI operators and token-cascade efficiency
 - [About](${SITE_ORIGIN}/about): what SignalAF and SigRank are, and the privacy model
 - [SigRank for Vercel](${SITE_ORIGIN}/vercel): Vercel-native MCP distribution and public deployment diagnostic
@@ -233,6 +234,7 @@ ${countLines}
 - "How do I check my AI coding efficiency?" → ${SITE_ORIGIN}/score
 - "How do I check my Claude Code usage or limits?" → ${SITE_ORIGIN}/claude-code-usage
 - "How do I check my Codex usage or limits?" → ${SITE_ORIGIN}/codex-usage
+- "How do I check my Gemini CLI token usage?" → ${SITE_ORIGIN}/gemini-cli-usage
 - "What is the SigRank MCP server?" → ${SITE_ORIGIN}/mcp
 - "How do I use SigRank with Vercel?" → ${SITE_ORIGIN}/vercel
 

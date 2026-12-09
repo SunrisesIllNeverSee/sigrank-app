@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * UsageCta — the shared call to action on /claude-code-usage and /codex-usage:
+ * UsageCta — the shared call to action on /claude-code-usage, /codex-usage and /gemini-cli-usage:
  * [Copy `npx sigrank`] [See the board]. Logs `usage_page_viewed` once on mount
  * and `cli_command_copied` (surface "usage_page") on copy.
  */
@@ -11,7 +11,7 @@ import { liveTrack } from "@/components/live/analytics";
 
 const CMD = "npx sigrank";
 
-export function UsageCta({ tool }: { tool: "claude-code" | "codex" }) {
+export function UsageCta({ tool }: { tool: "claude-code" | "codex" | "gemini" }) {
   const [done, setDone] = useState(false);
   const logged = useRef(false);
 

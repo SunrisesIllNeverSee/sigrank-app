@@ -33,7 +33,7 @@ describe("LearnCompareLinks (server HTML)", () => {
 
   it("links the core pages that had no body link before", () => {
     for (const p of [
-      "/claude-code-usage", "/codex-usage", "/board/7d", "/board/90d", "/sigrank",
+      "/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/board/7d", "/board/90d", "/sigrank",
       "/methodology", "/science", "/metrics", "/tools/yield-calculator",
     ]) {
       expect(hrefs).toContain(p);
@@ -53,14 +53,14 @@ describe("LearnCompareLinks (server HTML)", () => {
     expect(renderToStaticMarkup(<LearnCompareLinks />)).not.toContain("aria-current");
   });
 
-  it("keeps all 22 links in the closed board disclosure server HTML", () => {
+  it("keeps all 23 links in the closed board disclosure server HTML", () => {
     const compact = renderToStaticMarkup(<LearnCompareLinks current="/board/all" collapsed />);
     const doc = new DOMParser().parseFromString(compact, "text/html");
     const disclosure = doc.querySelector("details.ws-learn-disclosure");
     expect(disclosure?.hasAttribute("open")).toBe(false);
     expect(disclosure?.querySelector("summary")?.textContent).toBe("Explore SigRank");
     expect(hrefsOf(compact)).toEqual(hrefs);
-    expect(hrefsOf(compact)).toHaveLength(22);
+    expect(hrefsOf(compact)).toHaveLength(23);
   });
 
   it("adds no nofollow and hides nothing", () => {

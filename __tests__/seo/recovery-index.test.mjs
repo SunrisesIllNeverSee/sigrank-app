@@ -85,7 +85,7 @@ test("the hubs and the Google-indexable comparison pages stay in the sitemap", (
 test("the core product, research, methodology, metrics and tools pages are in the sitemap", () => {
   for (const p of [
     "/", "/board/all", "/board/7d", "/board/30d", "/board/90d", "/sigrank", "/score",
-    "/claude-code-usage", "/codex-usage", "/methodology", "/science", "/research",
+    "/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/methodology", "/science", "/research",
     "/metrics", "/metrics/yield-cascade", "/tools/yield-calculator", "/token-telemetry",
     "/ai-operator-scoring", "/wiki", "/hall", "/field", "/fieldhub", "/compare",
   ]) {
@@ -151,8 +151,8 @@ test("content/blog posts carry their frontmatter date as lastmod", () => {
 });
 
 test("lastmod is declared only on pages with a known source date, never in the future", () => {
-  // Pre-existing hand-dated pages (their dates predate this change).
-  const HAND_DATED = new Set(["/claude-code-usage", "/codex-usage", "/ai-operator-scoring"]);
+  // Hand-dated usage and reference pages: each carries a date set by hand when its facts were checked.
+  const HAND_DATED = new Set(["/claude-code-usage", "/codex-usage", "/gemini-cli-usage", "/ai-operator-scoring"]);
   for (const r of STATIC_ROUTES.filter((r) => r.lastModified)) {
     const blog = r.path.match(/^\/blog\/([a-z0-9-]+)$/);
     const sourced = blog && existsSync(join(ROOT, "content/blog", `${blog[1]}.md`));
@@ -163,4 +163,12 @@ test("lastmod is declared only on pages with a known source date, never in the f
   for (const e of entries.filter((e) => new URL(e.url).pathname.startsWith("/board/"))) {
     assert.equal(e.lastModified, undefined, e.url);
   }
+});
+
+test("/gemini-cli-usage is in llms.txt, the CORE policy set and the guides listing", () => {
+  const llms = readFileSync(join(ROOT, "app/llms.txt/route.ts"), "utf8");
+  assert.ok(llms.includes("/gemini-cli-usage"), "llms.txt must list /gemini-cli-usage");
+  assert.equal(ROUTE_CLASSES["/gemini-cli-usage"], "CORE");
+  const guides = readFileSync(join(ROOT, "app/guides/page.tsx"), "utf8");
+  assert.ok(guides.includes('href: "/gemini-cli-usage"'), "guides listing must link /gemini-cli-usage");
 });
