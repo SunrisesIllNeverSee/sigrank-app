@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import matter from "gray-matter";
 
 vi.mock("@/lib/infra/posthog/server", () => ({
   captureServer: vi.fn(async () => {}),
@@ -55,8 +56,27 @@ describe("user-fetch agent markdown", () => {
     }
   });
 
+  it("serves pricing markdown and honors an explicit markdown preference for any client", async () => {
+    const byAgent = await proxy(req("/pricing", "Claude-User/1.0", "*/*"));
+    expect(byAgent.headers.get("content-type")).toContain("text/markdown");
+    expect(byAgent.headers.get("link")).toBe('</pricing.md>; rel="alternate"; type="text/markdown"');
+    for (const accept of ["text/markdown", "text/markdown, */*;q=0.8"]) {
+      for (const path of ["/developers", "/pricing", "/developers/"]) {
+        const res = await proxy(req(path, CHROME, accept));
+        expect(res.headers.get("content-type")).toContain("text/markdown");
+        expect(res.headers.get("vary")).toBe("Accept, Accept-Encoding, User-Agent");
+      }
+      const agent = await proxy(req("/developers", "Claude-User/1.0", accept));
+      expect(agent.headers.get("content-type")).toContain("text/markdown");
+    }
+    const browser = await proxy(req("/pricing", CHROME, "text/html,*/*;q=0.8"));
+    expect(browser.headers.get("x-middleware-next")).toBe("1");
+    expect(browser.headers.get("vary")).toBe("Accept, Accept-Encoding, User-Agent");
+    expect(browser.headers.get("link")).toContain("</pricing.md>");
+  });
+
   it("does not touch pages without a markdown twin", async () => {
-    const res = await proxy(req("/pricing", "Claude-User/1.0", "*/*"));
+    const res = await proxy(req("/about", "Claude-User/1.0", "*/*"));
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 });
@@ -71,7 +91,11 @@ describe("entity linking and discovery surfaces", () => {
   it("serves a pricing.md with a top-level heading", async () => {
     const res = pricingMd();
     expect(res.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
-    expect(await res.text()).toMatch(/\n# SignalAF pricing/);
+    const text = await res.text();
+    expect(text).toMatch(/\n# SignalAF pricing/);
+    const parsed = matter(text).data as Record<string, string>;
+    expect(parsed.title).toBe("SignalAF Pricing: Free During Build Stage");
+    expect(parsed.canonical).toBe("https://signalaf.com/pricing");
   });
 
   it("exposes a synthetic, non-persistent sandbox page and reference", async () => {
