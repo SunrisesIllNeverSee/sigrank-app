@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   BADGE_CACHE_CONTROL, badgeResponse, badgeText, escapeXml,
-  parseBadgeMetric, isUnqueryableCodename, markdownEncodeCodename, BADGE_ERROR_CACHE_CONTROL, renderBadgeSvg, stripSvgSuffix,
+  parseBadgeMetric, compactYield, canonicalBadgeQuery, BADGE_SHORT_CACHE_CONTROL, isUnqueryableCodename, markdownEncodeCodename, BADGE_ERROR_CACHE_CONTROL, renderBadgeSvg, stripSvgSuffix,
 } from "../../lib/badge/svg.ts";
 
 const YN = "Υ Yield";
@@ -100,4 +100,41 @@ test("escapeXml strips XML-illegal characters", () => {
 
 test("markdown snippet encoding covers parentheses", () => {
   assert.equal(markdownEncodeCodename("a(b)c d"), "a%28b%29c%20d");
+});
+
+test("compactYield promotes units at rounding boundaries", () => {
+  assert.equal(compactYield(999999), "1.00M");
+  assert.equal(compactYield(999950), "1.00M");
+  assert.equal(compactYield(999.6), "1.0K");
+  assert.equal(compactYield(1234.5), "1.2K");
+  assert.equal(compactYield(2.5e6), "2.50M");
+  assert.equal(compactYield(999999999), "1.00B");
+});
+
+test("canonical query: only a single allowlisted metric passes without redirect", () => {
+  const q = (s) => canonicalBadgeQuery(new URLSearchParams(s));
+  assert.equal(q(""), null);
+  assert.equal(q("metric=yield"), null);
+  assert.equal(q("metric=class"), null);
+  assert.equal(q("x=123"), "");
+  assert.equal(q("metric=grade"), "");
+  assert.equal(q("metric=yield&x=1"), "?metric=yield");
+  assert.equal(q("metric=yield&metric=rank"), "?metric=yield");
+});
+
+test("short cache for neutral/pending, no long SWR", () => {
+  assert.equal(BADGE_SHORT_CACHE_CONTROL, "public, s-maxage=300");
+  assert.equal(badgeResponse("<svg/>", BADGE_SHORT_CACHE_CONTROL).headers.get("cache-control"), "public, s-maxage=300");
+});
+
+test("badge text carries textLength with spacingAndGlyphs", () => {
+  const svg = renderBadgeSvg("SigRank", "#1");
+  assert.equal((svg.match(/textLength="\d+" lengthAdjust="spacingAndGlyphs"/g) || []).length, 2);
+});
+
+test("route redirects non-canonical URLs before any DB call; snippet uses shared origin", async () => {
+  const src = await readFile(new URL("../../app/badge/[codename]/route.ts", import.meta.url), "utf8");
+  assert.ok(src.indexOf("status: 308") < src.indexOf("getOperator(codename, true)"));
+  const snip = await readFile(new URL("../../components/profile/ReadmeBadgeSnippet.tsx", import.meta.url), "utf8");
+  assert.ok(!snip.includes("https://signalaf.com"));
 });

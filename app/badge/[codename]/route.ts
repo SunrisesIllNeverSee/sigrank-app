@@ -13,6 +13,8 @@ import { getOperator } from "@/lib/board";
 import { TOKEN_METRICS } from "@/lib/identity/canon-ids";
 import {
   BADGE_ERROR_CACHE_CONTROL,
+  BADGE_SHORT_CACHE_CONTROL,
+  canonicalBadgeQuery,
   badgeResponse,
   isUnqueryableCodename,
   badgeText,
@@ -30,7 +32,8 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ codename: string }> },
 ): Promise<Response> {
-  const metric = parseBadgeMetric(new URL(req.url).searchParams.get("metric"));
+  const url = new URL(req.url);
+  const metric = parseBadgeMetric(url.searchParams.get("metric"));
   // Route handlers receive [codename] already decoded (see lib/route-params.ts),
   // so no extra decode here: a second decode would corrupt names with "%".
   const { codename: raw } = await params;
@@ -42,7 +45,21 @@ export async function GET(
     );
 
   // Bounds before any DB call. Never log the raw codename.
+  // (These can never become valid, so the default 1h cache is right.)
   if (isUnqueryableCodename(codename)) return neutral();
+
+  // Only canonical URLs reach the DB: a cache-busting query param would
+  // otherwise bypass the CDN and run getOperator every time (egress cap).
+  const canonical = canonicalBadgeQuery(url.searchParams);
+  if (canonical !== null) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: `/badge/${encodeURIComponent(codename)}.svg${canonical}`,
+        "Cache-Control": "public, s-maxage=3600",
+      },
+    });
+  }
 
   let row: Awaited<ReturnType<typeof getOperator>>;
   try {
@@ -68,5 +85,11 @@ export async function GET(
       }
     : null;
   const { label, value } = badgeText(input, metric, YIELD_NAME);
-  return badgeResponse(renderBadgeSvg(label, value));
+  // Long cache for ranked operators only; unknown/pending stay short so a
+  // new enrolment shows up soon.
+  const ranked = !!row && !row.pending;
+  return badgeResponse(
+    renderBadgeSvg(label, value),
+    ranked ? undefined : BADGE_SHORT_CACHE_CONTROL,
+  );
 }

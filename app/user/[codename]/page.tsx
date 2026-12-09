@@ -32,7 +32,7 @@ import {
   isOperatorRetired,
 } from "@/lib/board";
 import { decodeCodename } from "@/lib/route-params";
-import { withOG } from "@/lib/seo";
+import { withOG, SITE_ORIGIN } from "@/lib/seo";
 import { operatorProfileRobots } from "@/lib/seo/indexing-policy";
 import type { Operator } from "@/lib/analytics/scoring-types";
 import { CompareAgainstMe } from "@/components/profile/CompareAgainstMe";
@@ -204,7 +204,9 @@ export default async function OperatorProfilePage({
           {operator.claimed && <ClaimedBadge claimed={operator.claimed} />}
           <ProfileEditModal codename={operator.codename} />
         </div>
-        <ReadmeBadgeSnippet codename={operator.codename} />
+        {!row.pending && fieldRank != null && (
+          <ReadmeBadgeSnippet codename={operator.codename} origin={SITE_ORIGIN} />
+        )}
       </div>}
       panels={
         /* Phase 3 rail panels: rank contexts, submission activity, records &

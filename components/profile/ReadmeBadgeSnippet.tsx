@@ -4,10 +4,10 @@ import { useState } from "react";
 import { markdownEncodeCodename } from "@/lib/badge/svg";
 
 /** Copyable Markdown README badge that links back to the profile. */
-export function ReadmeBadgeSnippet({ codename }: { codename: string }) {
+export function ReadmeBadgeSnippet({ codename, origin }: { codename: string; origin: string }) {
   const [copied, setCopied] = useState(false);
   const enc = markdownEncodeCodename(codename);
-  const snippet = `[![SigRank](https://signalaf.com/badge/${enc}.svg)](https://signalaf.com/user/${enc})`;
+  const snippet = `[![SigRank](${origin}/badge/${enc}.svg)](${origin}/user/${enc})`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(snippet);
