@@ -18,6 +18,7 @@ const TITLE = "Gemini CLI usage: check token usage and read the cache figure";
 const DESCRIPTION =
   "How to check Gemini CLI token usage with /stats, when cached tokens show up, where session data is stored, and how SigRank measures it. Checked against Google's Gemini CLI docs.";
 const CHECKED = "Checked against Google's Gemini CLI docs on December 9, 2026.";
+const PUBLISHED = "2026-12-09"; // keep equal to the /gemini-cli-usage lastModified in lib/seo/sitemap-entries.ts
 
 export const metadata: Metadata = withOG({
   title: TITLE,
@@ -104,12 +105,12 @@ const SECTIONS: UsageSection[] = [
           </li>
           <li>
             Automatic cleanup is set under <code>general.sessionRetention</code> in{" "}
-            <code>settings.json</code>. It is on by default and keeps sessions for 30 days (
-            <code>maxAge</code> defaults to <code>30d</code>).
+            <code>settings.json</code>. By default in current versions, it is on and keeps
+            sessions for 30 days (<code>maxAge</code> defaults to <code>30d</code>).
           </li>
         </ul>
         <p>
-          Because of the 30-day default, token history older than that may already be gone from disk.
+          With that default, token history older than 30 days may already be gone from disk.
         </p>
       </>
     ),
@@ -224,7 +225,7 @@ const FAQS: UsageFaq[] = [
   {
     question: "Where does Gemini CLI store my sessions?",
     answer:
-      "In ~/.gemini/tmp/<project_hash>/chats/. By default sessions are kept for 30 days.",
+      "In ~/.gemini/tmp/<project_hash>/chats/. By default in current versions (general.sessionRetention), sessions are kept for 30 days.",
   },
   {
     question: "Can I get Gemini CLI token usage as metrics?",
@@ -260,8 +261,8 @@ export default function GeminiCliUsagePage() {
         </p>
       }
       checked={CHECKED}
-      datePublished="2026-12-09"
-      dateModified="2026-12-09"
+      datePublished={PUBLISHED}
+      dateModified={PUBLISHED}
       sections={SECTIONS}
       faqs={FAQS}
       sources={
