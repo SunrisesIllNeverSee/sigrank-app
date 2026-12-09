@@ -88,7 +88,7 @@ const STATS: { v: string; l: string }[] = [
   { v: "20", l: "non-software organizations profiled in the final run" },
   { v: "48", l: "AI roles outside engineering found in the final run" },
   { v: "$1.43", l: "final run, or $0.07 per organization" },
-  { v: "$3.65", l: "spend through the final run (the 253 calls)" },
+  { v: "$3.65", l: "cumulative spend across all 253 calls, up to and including the final run" },
   { v: "12", l: "unit tests passing" },
 ];
 
