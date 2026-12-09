@@ -17,9 +17,9 @@ This draft has been reconciled against the connected production repositories:
 - `sigrank-app` — SignalAF public reference platform
 - `sigrank-mcp` — CLI/TUI/MCP instrument
 - `sigrank-cascade` — canonical pure-math implementation package
-- `sigarena` — `sigeconomy.com` read-only satellite / SEO-AEO surface
+- `sigarena` — `sigeconomy.com` read-only satellite / SEO-AEO surface (retired 2026-11-11)
 
-The connected `mos2es-site` repository is verified as the static `mos2es.com` governance site. The separate `moses` repository is verified as the public commercial marketing site live at **mos2es.org**. These are intentionally distinct surfaces.
+The connected `mos2es-site` repository is verified as the static `mos2es.com` governance site. The separate `moses` repository was the public commercial marketing site at `mos2es.org` (retired 2026-11-11). These were intentionally distinct surfaces.
 
 ## Core category claim
 
@@ -125,8 +125,8 @@ INSTRUMENT               REFERENCE PLATFORM
                  Board
 
 Distribution / extensions:
-- sigeconomy.com → read-only public discovery, comparison, SEO/AEO/GEO
-- mos2es.org → public enterprise commercial front face for pilots; controlled/private deployment can sit behind the offer; enterprise terminology remains intentionally distinct
+- `sigeconomy.com` (retired 2026-11-11) → read-only public discovery, comparison, SEO/AEO/GEO
+- `mos2es.org` (retired 2026-11-11) → public enterprise commercial front face for pilots; controlled/private deployment can sit behind the offer; enterprise terminology remains intentionally distinct
 - mos2es.com → current governance/research face; broader MO§ES umbrella/hub architecture is a separate ecosystem decision and is not defined by this standard
 ```
 

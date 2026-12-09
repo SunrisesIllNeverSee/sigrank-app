@@ -21,7 +21,7 @@ The gateway lets a website announce that independently operating agents may brin
 `src/manifest.ts` — domain Exchange Profile generator.  
 `exchange.schema.json` — transportable JSON Schema for Contribution Commitments.
 
-The `mos2es.xyz` Next.js integration lives outside this folder under `app/app/exchange`, `app/app/api/exchange`, and `app/lib/exchange`. Those files are adapters and can be replaced when moving the gateway to another stack.
+The signalaf.com Next.js integration lives outside this folder under `app/app/exchange`, `app/app/api/exchange`, and `app/lib/exchange`. Those files are adapters and can be replaced when moving the gateway to another stack.
 
 ## Lifecycle
 

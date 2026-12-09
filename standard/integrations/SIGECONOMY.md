@@ -1,4 +1,6 @@
-# sigeconomy.com / sigarena Integration
+> Retired 2026-11-11: `sigeconomy.com` is no longer live. Kept for history.
+
+# `sigeconomy.com` / sigarena Integration
 
 ## Verified current role
 
@@ -17,7 +19,7 @@ Its strength is distribution:
 
 SignalAF should be the canonical authority.
 
-sigeconomy.com should become the **category saturation surface**.
+`sigeconomy.com` should become the **category saturation surface**.
 
 ## P0 pages / updates
 
@@ -47,7 +49,7 @@ Treat this as a canon-review item before standard launch rather than duplicating
 
 ## Conversion
 
-sigeconomy.com CTA hierarchy:
+`sigeconomy.com` CTA hierarchy:
 
 Generic query
 → category explainer
