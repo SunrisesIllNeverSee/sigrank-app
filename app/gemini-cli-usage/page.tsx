@@ -14,7 +14,7 @@ import { withOG } from "@/lib/seo";
 import { UsageGuide, type UsageFaq, type UsageSection } from "@/components/usage/UsageGuide";
 
 const PATH = "/gemini-cli-usage";
-const TITLE = "Gemini CLI usage: check token usage and read the cache figure";
+const TITLE = "Gemini CLI usage: check tokens and read the cache figure";
 const DESCRIPTION =
   "How to check Gemini CLI token usage with /stats, when cached tokens show up, where session data is stored, and how SigRank measures it. Checked against Google's Gemini CLI docs.";
 const CHECKED = "Checked against Google's Gemini CLI docs on December 9, 2026.";

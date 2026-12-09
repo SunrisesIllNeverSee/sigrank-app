@@ -136,5 +136,5 @@ test("route redirects non-canonical URLs before any DB call; snippet uses shared
   const src = await readFile(new URL("../../app/badge/[codename]/route.ts", import.meta.url), "utf8");
   assert.ok(src.indexOf("status: 308") < src.indexOf("getOperator(codename, true)"));
   const snip = await readFile(new URL("../../components/profile/ReadmeBadgeSnippet.tsx", import.meta.url), "utf8");
-  assert.ok(!snip.includes("https://signalaf.com"));
+  assert.equal(snip.split("signalaf.com").length, 1, "snippet must not hard-code the site origin");
 });
