@@ -107,8 +107,8 @@ test("server.ts server identity: name='sigrank'", () => {
   assert.match(serverSource, /name:\s*["']sigrank["']/);
 });
 
-test("server.ts server identity: version='1.0.0'", () => {
-  assert.match(serverSource, /version:\s*["']1\.0\.0["']/);
+test("server.ts server identity: version=SIGRANK_SERVER_VERSION", () => {
+  assert.match(serverSource, /version:\s*SIGRANK_SERVER_VERSION/);
 });
 
 test("server.ts server identity: websiteUrl='https://signalaf.com'", () => {

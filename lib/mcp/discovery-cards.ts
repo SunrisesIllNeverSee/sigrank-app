@@ -3,6 +3,9 @@ import { MCP_ADVERTISED_PROTOCOL_VERSIONS } from "@/lib/mcp/contract";
 
 const schema = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json";
 
+/** Single source for the SigRank server version: initialize, discovery cards and mcp-registry/sigrank.server.json must agree. */
+export const SIGRANK_SERVER_VERSION = "2.0.0";
+
 export const SIGRANK_DISCOVERY_TITLE = "SigRank — AI User Performance & Usage Analytics";
 export const SIGRANK_DISCOVERY_DESCRIPTION = "AI user performance and usage analytics: Yield, Operating Ratio and token cascade comparisons.";
 
@@ -10,7 +13,7 @@ export const sigRankServerCard = {
   $schema: schema,
   name: "com.signalaf/sigrank",
   title: SIGRANK_DISCOVERY_TITLE,
-  version: "1.0.0",
+  version: SIGRANK_SERVER_VERSION,
   description: SIGRANK_DISCOVERY_DESCRIPTION,
   websiteUrl: `${SITE_ORIGIN}/mcp`,
   icons: [{ src: `${SITE_ORIGIN}/logo.png`, mimeType: "image/png", sizes: ["200x200"] }],

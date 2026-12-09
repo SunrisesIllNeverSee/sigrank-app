@@ -7,6 +7,8 @@
  *   - every advertised protocol version answers (legacy: initialize handshake
  *     that echoes the version, then tools/list; 2026-07-28: stateless
  *     per-request envelope tools/list),
+ *   - for version-locked manifests (sigrank), the legacy initialize serverInfo.version
+ *     equals the manifest version,
  *   - the anonymous tools/list tool set equals the manifest's `tools`
  *     (and `tool_count`).
  * Read-only: only initialize / tools/list are sent, no key is supplied.
@@ -25,6 +27,9 @@ const META_KEY = "io.modelcontextprotocol/protocolVersion";
 const CAPS_KEY = "io.modelcontextprotocol/clientCapabilities";
 const PUBLISHER_KEY = "io.modelcontextprotocol.registry/publisher-provided";
 const ALLOWED_HOSTS = new Set(["signalaf.com"]);
+// Manifests whose version must equal the live initialize serverInfo.version.
+// The Exchange server reports its own version line, so it is not locked here.
+const VERSION_LOCKED = new Set(["com.signalaf/sigrank"]);
 
 /** What a manifest claims, normalised. */
 export function claimsFromManifest(manifest) {
@@ -37,6 +42,7 @@ export function claimsFromManifest(manifest) {
     protocolVersions: pub.protocol_versions ?? [],
     tools: pub.tools ?? [],
     toolCount: pub.tool_count,
+    versionLocked: VERSION_LOCKED.has(manifest.name),
   };
 }
 
@@ -61,6 +67,9 @@ export function compareClaimsToLive(claims, live) {
     }
     if (r.negotiated !== undefined && r.negotiated !== version) {
       problems.push(`${claims.name}: protocol ${version} negotiated down to ${r.negotiated}`);
+    }
+    if (claims.versionLocked && r.serverVersion !== undefined && r.serverVersion !== claims.version) {
+      problems.push(`${claims.name}@${version}: manifest version ${claims.version} != live serverInfo.version ${r.serverVersion}`);
     }
     const got = [...(r.tools ?? [])].sort();
     const missing = want.filter((t) => !got.includes(t));
@@ -118,7 +127,8 @@ export async function probeLive(url, version, fetchImpl = fetch) {
     await post({ jsonrpc: "2.0", method: "notifications/initialized" }, { "mcp-protocol-version": version });
     const list = await post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, { "mcp-protocol-version": version });
     if (list.json?.error) return { negotiated, error: `tools/list -> ${list.json.error.code} ${list.json.error.message}` };
-    return { negotiated, tools: (list.json?.result?.tools ?? []).map((t) => t.name) };
+    const serverVersion = init.json.result.serverInfo?.version;
+    return { negotiated, ...(serverVersion !== undefined ? { serverVersion } : {}), tools: (list.json?.result?.tools ?? []).map((t) => t.name) };
   } catch (e) {
     return { error: String(e?.message ?? e) };
   }
