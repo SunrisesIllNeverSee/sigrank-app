@@ -160,7 +160,7 @@ describe("mcp_error_category on PostHog $mcp_* events", () => {
     ['{"code":"tool_not_found","message":"Unknown tool: foo"}', "not_found"],
     ['{"error":{"code":"NOT_FOUND"}}', "not_found"],
     ['{"code":"missing_scope"}', "auth"],
-    ["Forbidden: sign-in required", "auth"],
+    ["Sign-in required", "auth"],
     ['{"error":{"code":"RATE_LIMITED","retryable":true}}', "rate_limited"],
     ['{"error":{"code":"UPSTREAM_UNAVAILABLE"}}', "unavailable"],
     ['{"code":"board_unavailable"}', "unavailable"],
@@ -172,6 +172,32 @@ describe("mcp_error_category on PostHog $mcp_* events", () => {
   ])("%s -> %s", (message, category) => {
     expect(err(message).mcp_error_category).toBe(category);
     expect(classifyMcpError("Error", message)).toBe(category);
+    expect(MCP_ERROR_CATEGORIES).toContain(classifyMcpError("Error", message));
+  });
+
+  it.each([
+    ['{"code":"constructor"}', "internal"],
+    ['{"code":"__proto__"}', "internal"],
+    ['{"error":{"code":"toString"}}', "internal"],
+    ["permission denied for table operators", "internal"],
+    ["Could not find the table 'public.x' in the schema cache", "internal"],
+    ["Module not found: Can't resolve 'x'", "internal"],
+    ['relation "x" not found', "internal"],
+    ["invalid response from upstream", "internal"],
+    ['{"details":{"code":"invalid_arguments"},"code":"internal_error"}', "internal"],
+    ['{"details":{"code":"rate_limited"},"code":"invalid_arguments"}', "validation"],
+    ['{"error":"Method not found","tool":"__verifymcp_auth_probe_abc__"}', "not_found"],
+    ['{"error":"Method not found"}', "not_found"],
+  ])("tightened: %s -> %s", (message, category) => {
+    const out = classifyMcpError("Error", message);
+    expect(out).toBe(category);
+    expect(MCP_ERROR_CATEGORIES).toContain(out);
+  });
+
+  it("non-boolean $mcp_is_error gets no category", () => {
+    for (const v of ["true", 1, null]) {
+      expect(send("$mcp_tool_call", { $mcp_is_error: v, $mcp_error_message: "x" })).not.toHaveProperty("mcp_error_category");
+    }
   });
 
   it("SDK validation error type maps to validation; empty or missing input is internal", () => {

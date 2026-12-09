@@ -34,48 +34,88 @@ export const MCP_ERROR_CATEGORIES = [
 
 export type McpErrorCategory = (typeof MCP_ERROR_CATEGORIES)[number];
 
-const CODE_CATEGORY: Record<string, McpErrorCategory> = {
-  invalid_arguments: "validation",
-  invalid_argument: "validation",
-  invalid_change: "validation",
-  invalid_cursor: "validation",
-  invalid_params: "validation",
-  invalid_request: "validation",
-  no_changes: "validation",
-  unsupported_scope: "validation",
-  insufficient_field: "validation",
-  operator_not_found: "not_found",
-  no_telemetry: "not_found",
-  tool_not_found: "not_found",
-  not_found: "not_found",
-  method_not_found: "not_found",
-  missing_scope: "auth",
-  unauthorized: "auth",
-  forbidden: "auth",
-  rate_limited: "rate_limited",
-  board_unavailable: "unavailable",
-  upstream_unavailable: "unavailable",
-  delivery_failed: "unavailable",
-  timeout: "unavailable",
-  internal_error: "internal",
-};
+const CODE_CATEGORY: ReadonlyMap<string, McpErrorCategory> = new Map<string, McpErrorCategory>([
+  ["invalid_arguments", "validation"],
+  ["invalid_argument", "validation"],
+  ["invalid_change", "validation"],
+  ["invalid_cursor", "validation"],
+  ["invalid_params", "validation"],
+  ["invalid_request", "validation"],
+  ["no_changes", "validation"],
+  ["unsupported_scope", "validation"],
+  ["insufficient_field", "validation"],
+  ["operator_not_found", "not_found"],
+  ["no_telemetry", "not_found"],
+  ["tool_not_found", "not_found"],
+  ["not_found", "not_found"],
+  ["method_not_found", "not_found"],
+  ["missing_scope", "auth"],
+  ["unauthorized", "auth"],
+  ["forbidden", "auth"],
+  ["rate_limited", "rate_limited"],
+  ["board_unavailable", "unavailable"],
+  ["upstream_unavailable", "unavailable"],
+  ["delivery_failed", "unavailable"],
+  ["timeout", "unavailable"],
+  ["internal_error", "internal"],
+]);
 
-// Fallbacks for plain-text messages (thrown Errors, SDK validation text).
+// Fallbacks for plain-text messages. Deliberately narrow: anchored phrases that
+// match our own thrown messages (lib/mcp/standard.ts, plugin/bug-report.ts) and
+// the SDK's unknown-tool text. Broad words (permission, schema, not found,
+// invalid) would hide real server faults such as Postgres errors, so they are
+// not matched; when in doubt the answer is `internal`.
 const TEXT_RULES: ReadonlyArray<readonly [RegExp, McpErrorCategory]> = [
-  [/rate.?limit|too many requests|\b429\b/i, "rate_limited"],
-  [/missing_scope|insufficient.?scope|unauthori[sz]ed|forbidden|sign.?in required|authentication required|permission/i, "auth"],
-  [/timed? ?out|timeout|temporarily unavailable|is unavailable|not configured|read failed|upstream/i, "unavailable"],
-  [/tool not found|unknown tool|method not found|operator not found|no operator with|not found|has no telemetry/i, "not_found"],
-  [/invalid[ _]|is required|must be|required property|expected (number|string|object|array|boolean)|unsupported|valid (iso|codename)|input validation|zod|schema/i, "validation"],
+  [/\brate.?limit(ed)?\b|^too many (requests|beta reports)/i, "rate_limited"],
+  [/\bmissing_scope\b|\binsufficient_scope\b|\bsign.?in required\b|\bauthentication required\b/i, "auth"],
+  [/\btimed out\b/i, "unavailable"],
+  [/^(tool|method) not found\b|^unknown tool\b|\bno operator with codename\b/i, "not_found"],
+  [/^[A-Za-z_.]+ is required\.?$/, "validation"],
+  [/^[A-Za-z_.]+ must (be|contain) /, "validation"],
+  [/^The user must explicitly approve/, "validation"],
 ];
+
+function codeFromJson(message: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(message);
+    if (parsed && typeof parsed === "object") {
+      const top = (parsed as { code?: unknown }).code;
+      if (typeof top === "string") return top;
+      const nested = (parsed as { error?: unknown }).error;
+      if (nested && typeof nested === "object" && typeof (nested as { code?: unknown }).code === "string") {
+        return (nested as { code: string }).code;
+      }
+    }
+    return undefined;
+  } catch {
+    // Truncated or non-JSON text: first "code" field, best effort.
+    return /"code"\s*:\s*"([A-Za-z0-9_-]+)"/.exec(message)?.[1];
+  }
+}
+
+/** The text rules run on the raw message, or on a JSON body's top-level string `error` (e.g. {"error":"Method not found"}). */
+function plainErrorText(message: string): string {
+  try {
+    const parsed: unknown = JSON.parse(message);
+    const err = parsed && typeof parsed === "object" ? (parsed as { error?: unknown }).error : undefined;
+    return typeof err === "string" ? err.trim() : message;
+  } catch {
+    return message;
+  }
+}
+
+function checked(category: McpErrorCategory | undefined): McpErrorCategory {
+  return category !== undefined && (MCP_ERROR_CATEGORIES as readonly string[]).includes(category) ? category : "internal";
+}
 
 /** Pure: maps the SDK error type and message to a fixed category. Never returns message text. */
 export function classifyMcpError(errorType: unknown, errorMessage: unknown): McpErrorCategory {
-  const message = typeof errorMessage === "string" ? errorMessage.slice(0, 4000) : "";
-  // Our tools return JSON bodies with a `code`; the first one wins.
-  const code = /"code"\s*:\s*"([A-Za-z_]+)"/.exec(message)?.[1]?.toLowerCase();
-  if (code && code in CODE_CATEGORY) return CODE_CATEGORY[code];
+  const message = typeof errorMessage === "string" ? errorMessage.slice(0, 4000).trim() : "";
+  const code = codeFromJson(message)?.toLowerCase();
+  const fromCode = code === undefined ? undefined : CODE_CATEGORY.get(code);
+  if (fromCode) return checked(fromCode);
   if (errorType === "validation") return "validation";
-  for (const [pattern, category] of TEXT_RULES) if (pattern.test(message)) return category;
+  const text = plainErrorText(message);
+  for (const [pattern, category] of TEXT_RULES) if (pattern.test(text)) return checked(category);
   return "internal";
 }
