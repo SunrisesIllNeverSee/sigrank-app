@@ -266,6 +266,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/exchange/propose": "UTILITY", // submission form
   "/agents.md": "UTILITY", // agent-facing doc route
   "/vercel/config": "UTILITY", // serves noindex,nofollow — removed from STATIC_ROUTES (closeout A)
+  "/aisa": "UTILITY", // unlisted AIsa meeting page, serves noindex,nofollow (owner 2026-12-09)
   "/terms": "UTILITY",
   "/login": "UTILITY", // serves noindex,follow
   "/signup": "UTILITY", // serves noindex,follow
