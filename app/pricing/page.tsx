@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
-import { REMOTE_TOOL_COUNT } from "@/lib/mcp/tools";
+import { freeFeatures, earlyTiers } from "@/lib/seo/pricing-data";
 
 export const metadata: Metadata = withOG({
   title: "Pricing — Free During Build Stage",
@@ -9,23 +9,6 @@ export const metadata: Metadata = withOG({
     "SignalAF is free during the build stage. Early users who sign up now are grandfathered into tiered perks based on their signup number. Public leaderboard, REST API, MCP server, CLI, and score calculator are all free.",
   path: "/pricing",
 });
-
-const freeFeatures = [
-  ["Public leaderboard", "/board/all", "Full operator rankings, all time windows"],
-  ["Score calculator", "/score", "Paste token counts, get your Yield — no account"],
-  ["REST API", "/developers", "Public reads, OpenAPI spec, rate-limited"],
-  ["MCP server", "/mcp", `Streamable HTTP + CLI, ${REMOTE_TOOL_COUNT} remote tools, no auth required`],
-  ["CLI tool", "/developers", "npx sigrank — local scanner and MCP server"],
-  ["Field analysis", "/field", "Distribution of the July 2026 field: 1,498 operators after outliers are set aside"],
-];
-
-const earlyTiers = [
-  { range: "1–100", label: "Founding operators" },
-  { range: "101–250", label: "Early operators" },
-  { range: "251–500", label: "Build-stage operators" },
-  { range: "501–750", label: "Build-stage operators" },
-  { range: "751–1000", label: "Launch operators" },
-];
 
 export default function PricingPage() {
   return (

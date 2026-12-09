@@ -7,6 +7,7 @@ import { anonymousAnalystRoute, anonymousAnalystChallenge } from "@/lib/mcp/plug
 
 import { handleAgentFront } from "./agent-front";
 import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
+import { developerGuideMarkdown } from "@/lib/seo/developer-guide";
 import { robotsWithSchemaMap } from "@/app/robots";
 import { SITE_ORIGIN } from "@/lib/seo";
 
@@ -79,13 +80,47 @@ function preferredRepresentation(header: string | null): Representation | null {
   return best;
 }
 
+// AI agents that fetch a page on behalf of a person. When one of these accepts
+// any format (no Accept header, or "*/*"), it gets the Markdown representation
+// of pages that have one. An agent that asks for HTML still gets HTML, and
+// browsers and search crawlers are never matched here.
+const USER_FETCH_AGENT = /(?:^|[\s/;(])(?:ChatGPT-User|Claude-User|Perplexity-User)(?:[\s/;)]|$)/i;
+
+function agentAcceptsAnyFormat(request: NextRequest): boolean {
+  const ua = request.headers.get("user-agent") || "";
+  if (!USER_FETCH_AGENT.test(ua)) return false;
+  const accept = (request.headers.get("accept") || "").trim();
+  return accept === "" || accept === "*/*";
+}
+
+/** Pages that carry a Markdown twin, served to user-fetch agents that accept any format. */
+function agentMarkdownBody(pathname: string): string | null {
+  if (pathname === "/") return HOME_MARKDOWN;
+  if (pathname === "/developers") return developerGuideMarkdown();
+  return null;
+}
+
 function negotiatedHomepage(request: NextRequest): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
-  if (request.nextUrl.pathname !== "/") return null;
+  const pathname = request.nextUrl.pathname;
+
+  if (pathname !== "/") {
+    const body = agentMarkdownBody(pathname);
+    if (body === null || !agentAcceptsAnyFormat(request)) return null;
+    return new Response(request.method === "HEAD" ? null : body, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        Vary: "Accept, Accept-Encoding, User-Agent",
+        Link: `<${pathname}.md>; rel="alternate"; type="text/markdown"`,
+      },
+    });
+  }
 
   const accept = request.headers.get("accept");
-  const preferred = preferredRepresentation(accept);
-  const vary = "Accept, Accept-Encoding";
+  const preferred = agentAcceptsAnyFormat(request) ? "text/markdown" : preferredRepresentation(accept);
+  const vary = "Accept, Accept-Encoding, User-Agent";
 
   if (preferred === "text/markdown") {
     return new Response(request.method === "HEAD" ? null : HOME_MARKDOWN, {
@@ -198,7 +233,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // markdown response already carries Vary and is private/no-store,
     // so cache collision is impossible regardless.
     if (isHomepage && bot.isBot) {
-      response.headers.set("Vary", "Accept, Accept-Encoding");
+      response.headers.set("Vary", "Accept, Accept-Encoding, User-Agent");
     }
     if (isHomepage) {
       response.headers.append("Link", HOMEPAGE_DISCOVERY_LINKS);

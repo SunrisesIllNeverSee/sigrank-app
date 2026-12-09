@@ -27,6 +27,7 @@ npx sigrank`,
     ["Methodology", "/methodology", "Metric definitions and evidence boundary"],
     ["Public contribution guide", "https://github.com/SunrisesIllNeverSee/sigrank-app/blob/main/CONTRIBUTING.md", "Repository setup, checks, and coding-agent guidance"],
     ["SignalAF Documentation MCP", "/api/docs/mcp/server-card", "Read-only reference search and documentation resources"],
+    ["Sandbox", "/sandbox", "Sandbox page: how to reach the synthetic, read-only test surface"],
     ["Synthetic sandbox example", "/api/sandbox/reference", "Read an isolated scoring example using invented data"],
   ],
   sections: [
@@ -34,7 +35,7 @@ npx sigrank`,
     { id: "errors", title: "Errors", body: "The REST contract documents RFC 9457 Problem Details and endpoint-specific JSON errors. Problem Details include an HTTP status, machine-readable code and human-readable detail. A recovery hint is included where available." },
     { id: "rate-limits", title: "Rate limits", body: "Public list reads use a 60-request, 60-second best-effort per-instance window. Responses expose RateLimit-Policy and RateLimit structured fields, with compatibility RateLimit-Limit, RateLimit-Remaining, and RateLimit-Reset fields. A 429 also includes Retry-After." },
     { id: "versioning", title: "Versioning and deprecation", body: "Stable REST endpoints are versioned in the URL, currently /api/v1. Breaking contract changes ship under a new major API path. When a v1 operation is scheduled for retirement, SignalAF will return a Deprecation header and an HTTP-date Sunset header on that operation, while the OpenAPI document and this page identify its replacement." },
-    { id: "sandbox", title: "Sandbox", body: "Try the read-only synthetic scoring example or run npx sigrank with local data. There is no hosted write sandbox. Use synthetic data for integration tests and keep test writes off production." },
+    { id: "sandbox", title: "Sandbox", body: "Try the read-only synthetic scoring example at /sandbox (GET /api/sandbox/reference) or run npx sigrank with local data. There is no hosted write sandbox. Use synthetic data for integration tests and keep test writes off production." },
   ],
 } as const;
 

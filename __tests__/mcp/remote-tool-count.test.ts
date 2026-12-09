@@ -12,7 +12,7 @@ describe("site copy quotes the real remote tool count", () => {
     expect(REMOTE_TOOL_COUNT).toBe(TOOLS.length);
   });
   it("/pricing, /mcp and acp.json derive the number from code, no hard-coded count", () => {
-    for (const f of ["app/pricing/page.tsx", "app/mcp/page.tsx", "app/.well-known/acp.json/route.ts"]) {
+    for (const f of ["lib/seo/pricing-data.ts", "app/mcp/page.tsx", "app/.well-known/acp.json/route.ts"]) {
       const src = read(f);
       expect(src, f).toContain("REMOTE_TOOL_COUNT");
       expect(src, f).not.toMatch(/\b\d+ remote (MCP )?tools\b/);
