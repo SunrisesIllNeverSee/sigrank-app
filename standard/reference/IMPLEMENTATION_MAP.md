@@ -64,6 +64,8 @@ Required standard integration:
 
 ## `sigeconomy.com` / `sigarena`
 
+> Retired 2026-11-11: `sigeconomy.com` is no longer live. Kept for history.
+
 Role: **read-only discovery and category-distribution surface**
 
 Verified current architecture:
@@ -84,9 +86,11 @@ Required standard integration:
 
 ## `mos2es.org`
 
+> Retired 2026-11-11: `mos2es.org` is no longer live. Kept for history.
+
 Role: **public commercial enterprise pilot front face**
 
-The public website markets, explains, and converts MO§ES™ enterprise pilots using its own professional terminology. A private or controlled telemetry and deployment environment may sit behind the engagement; mos2es.org itself is not the private deployment surface.
+The public website markets, explains, and converts MO§ES™ enterprise pilots using its own professional terminology. A private or controlled telemetry and deployment environment may sit behind the engagement; `mos2es.org` itself is not the private deployment surface.
 
 Required `mos2es.org` integration:
 

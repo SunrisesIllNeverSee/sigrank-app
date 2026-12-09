@@ -9,5 +9,5 @@
 - Added alias mapping for cache creation/write fields.
 - Kept archetypes non-normative pending canon reconciliation.
 - Separated RS05 class from base compatibility.
-- Added SignalAF, sigrank-mcp, sigeconomy.com, mos2es.org, and mos2es.com integration plans.
+- Added SignalAF, sigrank-mcp, `sigeconomy.com`, `mos2es.org`, and mos2es.com integration plans.
 - Added explicit Search Authority canon gate.

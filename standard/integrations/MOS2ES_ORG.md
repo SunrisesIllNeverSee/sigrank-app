@@ -1,18 +1,20 @@
-# mos2es.org Integration — Public Enterprise Commercial Front Face
+> Retired 2026-11-11: `mos2es.org` is no longer live. Kept for history.
+
+# `mos2es.org` Integration — Public Enterprise Commercial Front Face
 
 ## Role
 
-**mos2es.org is the public commercial enterprise face that markets, explains, and converts MO§ES™ pilots.**
+**`mos2es.org` is the public commercial enterprise face that markets, explains, and converts MO§ES™ pilots.**
 
 It is not itself a "private deployment surface."
 
 The deployment and enterprise telemetry environment may be private, pseudonymous, isolated, VPC-hosted, or otherwise restricted. The website is the public-facing commercial front door that sells and explains those engagements.
 
-The current mos2es.org repository explicitly describes itself as the public marketing website for MO§ES™, including a 30-day enterprise pilot for 25–100 users, product modules, methodology, privacy, docs, OpenAPI, and MCP surfaces.
+The current `mos2es.org` repository explicitly describes itself as the public marketing website for MO§ES™, including a 30-day enterprise pilot for 25–100 users, product modules, methodology, privacy, docs, OpenAPI, and MCP surfaces.
 
 ## Terminology boundary
 
-mos2es.org intentionally uses its **own professional and commercial terminology**.
+`mos2es.org` intentionally uses its **own professional and commercial terminology**.
 
 That terminology SHOULD NOT be mechanically replaced with the public Upsilon Standard vocabulary.
 
@@ -35,7 +37,7 @@ The public commercial terminology can be different while still maintaining inter
 
 ## Existing MO§ES enterprise metric language
 
-The current mos2es.org repository documents its own enterprise measurement language, including:
+The current `mos2es.org` repository documents its own enterprise measurement language, including:
 
 - Leverage = `(R + W) / I`
 - Yield = `O / (I + O + R + W)`

@@ -19,11 +19,13 @@
 - `/enterprise-ai-benchmarking`
 - `/privacy-preserving-ai-telemetry`
 
-## sigeconomy.com role
+## `sigeconomy.com` role
+
+> Retired 2026-11-11: `sigeconomy.com` is no longer live. Kept for history.
 
 Mirror **intent**, not canonical truth.
 
-Use sigeconomy.com for:
+Use `sigeconomy.com` for:
 - rankings;
 - comparison queries;
 - best/top queries;
