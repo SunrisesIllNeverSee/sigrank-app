@@ -20,13 +20,33 @@ export function parseBadgeMetric(raw: string | null | undefined): BadgeMetric {
     : "rank";
 }
 
+export const BADGE_ERROR_CACHE_CONTROL =
+  "public, s-maxage=60, stale-if-error=3600";
+export const MAX_CODENAME_LENGTH = 64;
+
+/** True when the codename is empty, too long, or has control characters. */
+export function isUnqueryableCodename(codename: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return !codename || codename.length > MAX_CODENAME_LENGTH || /[\u0000-\u001F\u007F]/.test(codename);
+}
+
+/** Percent-encode a codename for a Markdown link target (parens included). */
+export function markdownEncodeCodename(codename: string): string {
+  return encodeURIComponent(codename).replace(/\(/g, "%28").replace(/\)/g, "%29");
+}
+
 /** Strip a trailing .svg from the route segment (case-insensitive). */
 export function stripSvgSuffix(segment: string): string {
   return segment.replace(/\.svg$/i, "");
 }
 
+/** XML 1.0 illegal characters: U+0000-0008, 000B, 000C, 000E-001F, FFFE, FFFF. */
+// eslint-disable-next-line no-control-regex
+const XML_ILLEGAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 export function escapeXml(s: string): string {
   return s
+    .replace(XML_ILLEGAL, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -81,12 +101,18 @@ export function renderBadgeSvg(label: string, value: string): string {
 }
 
 /** SVG response; always HTTP 200 so a README never shows a broken image. */
-export function badgeResponse(svg: string): Response {
+export function badgeResponse(
+  svg: string,
+  cacheControl: string = BADGE_CACHE_CONTROL,
+): Response {
   return new Response(svg, {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": BADGE_CACHE_CONTROL,
+      "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "Cross-Origin-Resource-Policy": "cross-origin",
       // Belt and braces: the badge is an image, never a search result.
       "X-Robots-Tag": "noindex",
     },

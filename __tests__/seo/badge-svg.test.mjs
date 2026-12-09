@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   BADGE_CACHE_CONTROL, badgeResponse, badgeText, escapeXml,
-  parseBadgeMetric, renderBadgeSvg, stripSvgSuffix,
+  parseBadgeMetric, isUnqueryableCodename, markdownEncodeCodename, BADGE_ERROR_CACHE_CONTROL, renderBadgeSvg, stripSvgSuffix,
 } from "../../lib/badge/svg.ts";
 
 const YN = "Υ Yield";
@@ -58,7 +58,8 @@ test("route source: nodejs runtime, getOperator only, decodeCodename, no getLead
   const src = await readFile(new URL("../../app/badge/[codename]/route.ts", import.meta.url), "utf8");
   assert.ok(src.includes('export const runtime = "nodejs"'));
   assert.ok(src.includes("getOperator"));
-  assert.ok(src.includes("decodeCodename"));
+  assert.ok(!src.includes("decodeCodename"));
+  assert.ok(src.includes("getOperator(codename, true)"));
   assert.ok(src.includes('TOKEN_METRICS["Y.01"]'));
   assert.ok(!/getLeaderboard\(|import[^;]*getLeaderboard/.test(src));
 });
@@ -68,4 +69,35 @@ test("badge route stays out of the sitemap and llms lists", async () => {
     const src = await readFile(new URL(f, import.meta.url), "utf8");
     assert.ok(!/["`(\s]\/badge\//.test(src) && !src.includes('"/badge"'), f);
   }
+});
+
+test("security headers present, noindex kept", () => {
+  const h = badgeResponse("<svg/>").headers;
+  assert.equal(h.get("x-content-type-options"), "nosniff");
+  assert.equal(h.get("content-security-policy"), "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  assert.equal(h.get("cross-origin-resource-policy"), "cross-origin");
+  assert.equal(h.get("x-robots-tag"), "noindex");
+});
+
+test("error responses use the short cache", () => {
+  const res = badgeResponse("<svg/>", BADGE_ERROR_CACHE_CONTROL);
+  assert.equal(res.headers.get("cache-control"), "public, s-maxage=60, stale-if-error=3600");
+});
+
+test("input bounds: long, empty and control-character codenames skip the DB", () => {
+  assert.equal(isUnqueryableCodename("a".repeat(65)), true);
+  assert.equal(isUnqueryableCodename("a".repeat(64)), false);
+  assert.equal(isUnqueryableCodename(""), true);
+  assert.equal(isUnqueryableCodename("a\u0000b"), true);
+  assert.equal(isUnqueryableCodename("a\nb"), true);
+  assert.equal(isUnqueryableCodename("Trans·Vault"), false);
+});
+
+test("escapeXml strips XML-illegal characters", () => {
+  assert.equal(escapeXml("a\u0000b\u0008c\u000Bd\u000Ce\u000Ef\u001Fg\uFFFEh\uFFFFi"), "abcdefghi");
+  assert.equal(escapeXml("t\tn\nr\r"), "t\tn\nr\r");
+});
+
+test("markdown snippet encoding covers parentheses", () => {
+  assert.equal(markdownEncodeCodename("a(b)c d"), "a%28b%29c%20d");
 });

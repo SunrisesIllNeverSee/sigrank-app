@@ -11,9 +11,10 @@
  */
 import { getOperator } from "@/lib/board";
 import { TOKEN_METRICS } from "@/lib/identity/canon-ids";
-import { decodeCodename } from "@/lib/route-params";
 import {
+  BADGE_ERROR_CACHE_CONTROL,
   badgeResponse,
+  isUnqueryableCodename,
   badgeText,
   parseBadgeMetric,
   renderBadgeSvg,
@@ -23,29 +24,49 @@ import {
 
 export const runtime = "nodejs";
 
+const YIELD_NAME = TOKEN_METRICS["Y.01"].name;
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ codename: string }> },
 ): Promise<Response> {
   const metric = parseBadgeMetric(new URL(req.url).searchParams.get("metric"));
+  // Route handlers receive [codename] already decoded (see lib/route-params.ts),
+  // so no extra decode here: a second decode would corrupt names with "%".
   const { codename: raw } = await params;
-  const codename = stripSvgSuffix(decodeCodename(raw));
+  const codename = stripSvgSuffix(raw);
+  const neutral = (cc?: string) =>
+    badgeResponse(
+      renderBadgeSvg(...(((t) => [t.label, t.value] as const)(badgeText(null, metric, YIELD_NAME)))),
+      cc,
+    );
 
-  let input: BadgeInput | null = null;
+  // Bounds before any DB call. Never log the raw codename.
+  if (isUnqueryableCodename(codename)) return neutral();
+
+  let row: Awaited<ReturnType<typeof getOperator>>;
   try {
-    const row = codename ? await getOperator(codename) : null;
-    if (row) {
-      input = {
+    try {
+      row = await getOperator(codename, true);
+    } catch (err) {
+      // strictLive throws when Supabase is unconfigured. Keep local dev on the
+      // mock fallback; in production a throw is an outage.
+      if (process.env.NODE_ENV === "production") throw err;
+      row = await getOperator(codename);
+    }
+  } catch {
+    return neutral(BADGE_ERROR_CACHE_CONTROL);
+  }
+
+  const input: BadgeInput | null = row
+    ? {
         classTier: row.snapshot.class_tier,
         rank: row.global_rank,
         yieldValue: row.snapshot.cascade?.yield_ ?? null,
         nonCompounding: !!row.snapshot.cascade?.nonCompounding,
         pending: !!row.pending,
-      };
-    }
-  } catch {
-    input = null;
-  }
-  const { label, value } = badgeText(input, metric, TOKEN_METRICS["Y.01"].name);
+      }
+    : null;
+  const { label, value } = badgeText(input, metric, YIELD_NAME);
   return badgeResponse(renderBadgeSvg(label, value));
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { markdownEncodeCodename } from "@/lib/badge/svg";
 
 /** Copyable Markdown README badge that links back to the profile. */
 export function ReadmeBadgeSnippet({ codename }: { codename: string }) {
   const [copied, setCopied] = useState(false);
-  const enc = encodeURIComponent(codename);
+  const enc = markdownEncodeCodename(codename);
   const snippet = `[![SigRank](https://signalaf.com/badge/${enc}.svg)](https://signalaf.com/user/${enc})`;
   const copy = async () => {
     try {
