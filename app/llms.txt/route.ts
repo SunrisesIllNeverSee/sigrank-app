@@ -156,6 +156,7 @@ A signal or proposal does not grant execution authority or create a payment obli
 - [Claude Code usage](${SITE_ORIGIN}/claude-code-usage): check usage with /usage, the 5-hour and weekly limits, what the cost figure means (checked against Anthropic docs)
 - [Codex usage](${SITE_ORIGIN}/codex-usage): check usage with /status and the usage dashboard, limits by plan, credit rates (checked against OpenAI docs)
 - [Gemini CLI usage](${SITE_ORIGIN}/gemini-cli-usage): check usage with /stats, cached tokens, where session data is stored, how SigRank reads token counts (checked against Google Gemini CLI docs)
+- [Claude Code OTel dashboard](${SITE_ORIGIN}/otel): single-user, local telemetry dashboard over Claude Code token counts; reads your own transcripts and OpenTelemetry on your machine, stores counts only, and sends nothing unless you opt in (source: https://github.com/SunrisesIllNeverSee/tokenpull-live)
 - [FAQ](${SITE_ORIGIN}/faq): common questions about AI operators and token-cascade efficiency
 - [About](${SITE_ORIGIN}/about): what SignalAF and SigRank are, and the privacy model
 - [SigRank for Vercel](${SITE_ORIGIN}/vercel): Vercel-native MCP distribution and public deployment diagnostic
