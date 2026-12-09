@@ -15,6 +15,15 @@ describe("REST contracts", () => {
     expect(spec.paths["/snapshots"].post.responses[200]).toBeUndefined();
     expect(spec.paths["/ingest-paste"].post["x-browser-session-required"]).toBe(true);
   });
+  it("declares the Idempotency-Key header on the compare-bump POST", async () => {
+    const spec = await (await openapi()).json();
+    const op = spec.paths["/stats/compare-bump"].post;
+    const header = op.parameters.find((p: { name: string; in: string }) => p.name === "Idempotency-Key" && p.in === "header");
+    expect(header).toBeDefined();
+    expect(header.schema.type).toBe("string");
+    expect(op.responses[409]).toBeDefined();
+    expect(op.responses[503]).toBeDefined();
+  });
   it("serves a pure RFC 9264 Linkset representation for RFC 9727 discovery", async () => {
     const response = await catalog(new Request("https://signalaf.com/.well-known/api-catalog", { headers: { Accept: "application/linkset+json" } }));
     expect(response.headers.get("content-type")).toContain("application/linkset+json");

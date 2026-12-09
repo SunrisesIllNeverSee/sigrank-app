@@ -12,6 +12,8 @@ const problemContent = {
   },
 };
 
+const errorJson = { "application/json": { schema: { type: "object", required: ["error"], properties: { error: { type: "string" }, detail: { type: "string" } } } } };
+
 const commonErrors = {
   "400": { $ref: "#/components/responses/BadRequest" },
   "429": { $ref: "#/components/responses/RateLimited" },
@@ -200,6 +202,24 @@ export async function GET() {
             "401": { $ref: "#/components/responses/Unauthorized" },
             "429": { $ref: "#/components/responses/RateLimited" },
             "500": { $ref: "#/components/responses/InternalError" },
+          },
+        },
+      },
+      "/stats/compare-bump": {
+        post: {
+          operationId: "bumpComparisonCounter",
+          summary: "Record a comparison event",
+          description: "Increments the public comparisons counter. Optional Idempotency-Key: 16-128 URL-safe ASCII characters; use a random token per event. Replays with identical raw body bytes (maximum 8192 bytes) do not increment again for 24 hours; changed bytes return 409. Only hashes are stored. Unkeyed calls are best effort and may double count. Keyed calls return 503 (with Retry-After) while durable idempotency storage is unavailable; retry with the same key.",
+          "x-retry-boundary": "Unkeyed event is non-idempotent. For a keyed retry keep the identical key and raw bytes within 24 hours; honor Retry-After and stop on 409.",
+          tags: ["stats"],
+          parameters: [{ name: "Idempotency-Key", in: "header", required: false, description: "Random token identifying this event.", schema: { type: "string", minLength: 16, maxLength: 128, pattern: "^[A-Za-z0-9._~-]+$" } }],
+          responses: {
+            "200": { description: "Event recorded or replayed", headers: { "Idempotency-Replayed": { description: "true when a previous request with this key was replayed (keyed requests only).", schema: { type: "boolean" } } }, content: { "application/json": { schema: { type: "object", required: ["ok"], properties: { ok: { type: "boolean", enum: [true] } } } } } },
+            "400": { description: "Invalid idempotency key", content: errorJson },
+            "409": { description: "Key reused with different body bytes", content: errorJson },
+            "413": { description: "Keyed request body exceeds 8192 bytes", content: errorJson },
+            "429": { description: "Rate limited", content: errorJson },
+            "503": { description: "Durable idempotency unavailable; retry with the same key", content: errorJson },
           },
         },
       },
