@@ -108,6 +108,9 @@ The portable v0.1 draft core contains four telemetry primitives (input, output, 
 - [MCP Manifest](${SITE_ORIGIN}/.well-known/mcp.json): Streamable HTTP + stdio discovery
 - [MCP Documentation](${SITE_ORIGIN}/mcp): tools and client setup
 - [REST API](${SITE_ORIGIN}/api/v1/leaderboard): versioned public leaderboard endpoint
+- [SignalAF Documentation MCP](${SITE_ORIGIN}/api/docs/mcp): Search and read maintained public SigRank references.
+- [NLWeb documentation search](${SITE_ORIGIN}/ask): POST an NLWeb 0.55 list query for public documentation passages.
+- [Public documentation feed](${SITE_ORIGIN}/schemamap.xml): Schema Feeds discovery for documentation retrieval.
 - Official CLI: \`npx sigrank\` · npm: https://www.npmjs.com/package/sigrank
 
 ## How to enroll and submit (for agents and operators)

@@ -49,3 +49,26 @@ describe("homepage discovery across representations", () => {
     expect(page.headers.get("x-middleware-next")).toBe("1");
   });
 });
+
+describe("Schema Feeds discovery", () => {
+  it("preserves crawler policy and advertises an absolute Schema Map URL", async () => {
+    const response = await proxy(request("/robots.txt", "text/plain"));
+    const body = await response.text();
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(body).toContain("User-Agent: OAI-SearchBot");
+    expect(body).toContain("Disallow: /api/");
+    expect(body).toContain("Allow: /api/exchange/signals");
+    expect(body).toContain("Sitemap: https://signalaf.com/sitemap.xml");
+    expect(body).toContain("schemamap: https://signalaf.com/schemamap.xml");
+    expect(await (await proxy(request("/robots.txt", "text/plain", "HEAD"))).text()).toBe("");
+  });
+
+  it("points the Schema Map at the JSON Lines feed", async () => {
+    const { GET } = await import("@/app/schemamap.xml/route");
+    const response = GET();
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    const body = await response.text();
+    expect(body).toContain("<loc>https://signalaf.com/docs/feed.jsonl</loc>");
+    expect(body).toContain("<sf:contentType>structuredData/schema.org</sf:contentType>");
+  });
+});

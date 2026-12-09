@@ -125,3 +125,27 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: `${SITE_ORIGIN}/sitemap.xml`,
   };
 }
+
+// Next's metadata serializer emits standard robots directives only. Reuse
+// the same policy when adding the Schema Feeds discovery extension.
+export function robotsWithSchemaMap(schemaMap: string): string {
+  const policy = robots();
+  const lines: string[] = [];
+  for (const rule of Array.isArray(policy.rules) ? policy.rules : [policy.rules]) {
+    for (const [label, values] of [
+      ["User-Agent", rule.userAgent ?? "*"],
+      ["Allow", rule.allow ?? []],
+      ["Disallow", rule.disallow ?? []],
+    ] as const) {
+      for (const value of Array.isArray(values) ? values : [values]) lines.push(`${label}: ${value}`);
+    }
+    if (rule.crawlDelay !== undefined) lines.push(`Crawl-delay: ${rule.crawlDelay}`);
+    lines.push("");
+  }
+  if (policy.host) lines.push(`Host: ${policy.host}`);
+  for (const sitemap of Array.isArray(policy.sitemap) ? policy.sitemap : [policy.sitemap]) {
+    if (sitemap) lines.push(`Sitemap: ${sitemap}`);
+  }
+  lines.push(`schemamap: ${schemaMap}`);
+  return lines.join("\n") + "\n";
+}

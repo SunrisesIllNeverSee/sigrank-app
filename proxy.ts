@@ -7,6 +7,8 @@ import { anonymousAnalystRoute, anonymousAnalystChallenge } from "@/lib/mcp/plug
 
 import { handleAgentFront } from "./agent-front";
 import { HOME_MARKDOWN } from "@/lib/seo/home-markdown";
+import { robotsWithSchemaMap } from "@/app/robots";
+import { SITE_ORIGIN } from "@/lib/seo";
 
 const HOMEPAGE_DISCOVERY_LINKS = '</.well-known/ard.json>; rel="ard", </.well-known/api-catalog>; rel="api-catalog", </index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain"';
 
@@ -168,6 +170,12 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     const sent = captureServer(hit.distinctId, hit.event, hit.properties);
     if (event) event.waitUntil(sent);
     else void sent;
+  }
+
+  if (request.nextUrl.pathname === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
+    return new Response(request.method === "HEAD" ? null : robotsWithSchemaMap(`${SITE_ORIGIN}/schemamap.xml`), {
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    });
   }
 
   const negotiated = negotiatedHomepage(request);

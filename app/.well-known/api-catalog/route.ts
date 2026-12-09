@@ -94,6 +94,7 @@ export async function GET(req?: Request) {
         { href: `${SITE_ORIGIN}/api/v1/leaderboard` },
         { href: `${SITE_ORIGIN}/api/mcp` },
         { href: `${SITE_ORIGIN}/api/exchange/mcp` },
+        { href: `${SITE_ORIGIN}/api/docs/mcp` },
       ],
     },
     {
@@ -110,6 +111,11 @@ export async function GET(req?: Request) {
       anchor: `${SITE_ORIGIN}/api/exchange/mcp`,
       "service-desc": [{ href: `${SITE_ORIGIN}/api/exchange/mcp/server-card`, type: "application/json" }],
       "service-doc": [{ href: `${SITE_ORIGIN}/exchange`, type: "text/html" }],
+    },
+    {
+      anchor: `${SITE_ORIGIN}/api/docs/mcp`,
+      "service-desc": [{ href: `${SITE_ORIGIN}/api/docs/mcp/server-card`, type: "application/json" }],
+      "service-doc": [{ href: `${SITE_ORIGIN}/developers`, type: "text/html" }],
     },
   ];
   const preferences = (req?.headers.get("accept") ?? "").split(",").map((part) => {

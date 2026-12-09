@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "signalaf-reference",
+      "type": "skill-md",
+      "description": "Search and cite public SignalAF documentation for SigRank token metrics, formulas, portable standard, methodology, platforms and class taxonomy. Use for integration and metric-definition questions.",
+      "url": "/plugins/signalaf-reference/skills/signalaf-reference/SKILL.md",
+      "digest": "sha256:f3ef8fdee1fff193f6954526b44975d8992e01848b8298e795111e37cb592959"
+    }
+  ]
+}

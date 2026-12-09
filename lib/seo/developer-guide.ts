@@ -26,6 +26,8 @@ npx sigrank`,
     ["Agent index", "/llms.txt", "When to use SignalAF and canonical resources"],
     ["Methodology", "/methodology", "Metric definitions and evidence boundary"],
     ["Public contribution guide", "https://github.com/SunrisesIllNeverSee/sigrank-app/blob/main/CONTRIBUTING.md", "Repository setup, checks, and coding-agent guidance"],
+    ["SignalAF Documentation MCP", "/api/docs/mcp/server-card", "Read-only reference search and documentation resources"],
+    ["Synthetic sandbox example", "/api/sandbox/reference", "Read an isolated scoring example using invented data"],
   ],
   sections: [
     { id: "authentication", title: "Authentication", body: "Public leaderboard and operator reads are credential-free. User-authorized profile writes use Supabase session authentication; snapshots require enrolled-device signatures. Bulk corpus access can use an issued API key via x-api-key; there is currently no self-service key issuance UI. See auth.md." },

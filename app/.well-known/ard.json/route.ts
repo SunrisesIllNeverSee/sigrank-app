@@ -27,6 +27,16 @@ export function GET() {
         metadata: { authentication: "anonymous", endpoint: `${SITE_ORIGIN}/api/mcp`, docs: `${SITE_ORIGIN}/mcp` },
       },
       {
+        identifier: "urn:air:signalaf.com:sigrank:documentation-mcp",
+        displayName: "SignalAF Documentation MCP",
+        type: "application/mcp-server-card+json",
+        url: `${SITE_ORIGIN}/api/docs/mcp/server-card`,
+        description: "Search and read current public SigRank Standard and measurement documentation.",
+        representativeQueries: ["Find the SigRank measurement standard", "Explain Yield and Operating Ratio using public documentation"],
+        capabilities: ["search_documentation", "read_documentation"],
+        metadata: { authentication: "anonymous", endpoint: `${SITE_ORIGIN}/api/docs/mcp`, docs: `${SITE_ORIGIN}/developers` },
+      },
+      {
         identifier: "urn:air:signalaf.com:contribution-exchange:mcp",
         displayName: "Contribution Exchange MCP",
         type: "application/mcp-server-card+json",
