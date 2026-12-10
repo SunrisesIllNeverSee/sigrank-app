@@ -16,6 +16,7 @@ export default defineConfig({
       "__tests__/identity/**/*.test.ts",
       "__tests__/mcp/**/*.test.ts",
       "__tests__/seo/**/*.test.ts",
+      "__tests__/otel/**/*.test.ts",
     ],
   },
   resolve: {
