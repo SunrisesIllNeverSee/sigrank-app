@@ -39,32 +39,45 @@ describe("approved email-only dashboard entry", () => {
 });
 
 describe("individual report navigation", () => {
-  it("keeps both views behind the gate and preserves the requested report on entry", async () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("does not fetch private reports before approved email entry and preserves the destination", async () => {
     setup();
-    const card = "<!doctype html><title>Weekly card fixture</title>";
-    const full = "<!doctype html><title>Full report fixture</title>";
-    vi.stubEnv("OTEL_CUSTOM_GTM_CARD_BROTLI", brotliCompressSync(Buffer.from(card)).toString("base64"));
-    vi.stubEnv("OTEL_CUSTOM_GTM_FULL_BROTLI", brotliCompressSync(Buffer.from(full)).toString("base64"));
-    for (const [view, expected] of [["card",card],["full",full]]) {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    for (const view of ["card", "full"]) {
       const target = url + "?report=" + view;
       const page = await (await GET(new Request(target))).text();
       expect(page).toContain('name="report" value="' + view + '"');
-      expect(page).not.toContain(expected);
       const entered = await POST(new Request(url,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({email,report:view})}));
       expect(entered.headers.get("location")).toBe("/otelcustomgtm?report="+view);
-      const cookie = entered.headers.get("set-cookie")!.split(";")[0];
-      const response = await GET(new Request(target,{headers:{cookie}}));
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(expected);
-      expect(response.headers.get("x-robots-tag")).toContain("noindex");
     }
+    expect(fetcher).not.toHaveBeenCalled();
   });
-  it("rejects unknown report destinations and fails closed for an absent report", async () => {
+  it("fetches only the allowlisted private report and rejects altered bytes", async () => {
+    setup();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://storage.example.com");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-fixture");
+    const fetcher = vi.fn(async () => new Response("altered report"));
+    vi.stubGlobal("fetch", fetcher);
+    const entered = await post(email);
+    const cookie = entered.headers.get("set-cookie")!.split(";")[0];
+    for (const [view,filename] of [["card","weekly-card.html"],["full","full-report.html"]]) {
+      const result = await GET(new Request(url+"?report="+view,{headers:{cookie}}));
+      expect(result.status).toBe(503);
+      expect(fetcher).toHaveBeenLastCalledWith(new URL("https://storage.example.com/storage/v1/object/authenticated/otel-evaluation-reports/"+filename), expect.objectContaining({cache:"no-store",redirect:"error",headers:{apikey:"test-fixture",Authorization:"Bearer test-fixture"}}));
+      expect(await result.text()).not.toContain("altered report");
+    }
+    vi.stubEnv("OTEL_CUSTOM_GTM_EMAILS", "revoked@example.com");
+    fetcher.mockClear();
+    await GET(new Request(url+"?report=card",{headers:{cookie}}));
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rejects unknown report destinations and fails closed for missing storage configuration", async () => {
     setup();
     const entered = await POST(new Request(url,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({email,report:"https://example.com"})}));
     expect(entered.headers.get("location")).toBe("/otelcustomgtm");
     const cookie = entered.headers.get("set-cookie")!.split(";")[0];
-    vi.stubEnv("OTEL_CUSTOM_GTM_CARD_BROTLI","");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","");
     expect((await GET(new Request(url+"?report=card",{headers:{cookie}}))).status).toBe(503);
   });
 });
