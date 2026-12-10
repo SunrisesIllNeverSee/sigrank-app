@@ -34,14 +34,21 @@ function validAccess(value: string | null | undefined): boolean {
     validEmail(email) && timingSafeEqual(Buffer.from(value, "hex"), Buffer.from(accessDigest(email), "hex")));
 }
 
-function accessPage(message = ""): Response {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Tokenpull | Evaluation report</title><style>body{background:#e8ddc6;color:#263a32;font:15px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}main{width:min(420px,85vw);padding:28px;border:1px solid #b6a787;background:#f8f1e3;border-radius:10px}h1{font-size:24px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-top:10px;border:1px solid #a89b7c;border-radius:5px}button{background:#263a32;color:white}small{display:block;margin-top:20px;color:#666}p{line-height:1.5}</style></head><body><main><h1>Tokenpull · Workforce reporting</h1><p>Evaluation dashboard. Enter your approved email address to continue.</p><form method="post" action="${PATH}" id="access"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"><button>Open report</button></form><p role="status">${message}</p><small>© 2026 Deric J. McHenry / Ello Cello LLC</small></main></body></html>`, { status: message ? 403 : 200, headers });
+type ReportView = "card" | "full";
+function reportView(value: string | null): ReportView | null {
+  return value === "card" || value === "full" ? value : null;
+}
+function accessPage(message = "", view: ReportView | null = null): Response {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Tokenpull | Evaluation report</title><style>body{background:#e8ddc6;color:#263a32;font:15px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}main{width:min(420px,85vw);padding:28px;border:1px solid #b6a787;background:#f8f1e3;border-radius:10px}h1{font-size:24px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-top:10px;border:1px solid #a89b7c;border-radius:5px}button{background:#263a32;color:white}small{display:block;margin-top:20px;color:#666}p{line-height:1.5}</style></head><body><main><h1>Tokenpull · Workforce reporting</h1><p>Evaluation dashboard. Enter your approved email address to continue.</p><form method="post" action="${PATH}" id="access">${view ? `<input type="hidden" name="report" value="${view}">` : ""}<label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"><button>Open report</button></form><p role="status">${message}</p><small>© 2026 Deric J. McHenry / Ello Cello LLC</small></main></body></html>`, { status: message ? 403 : 200, headers });
 }
 
 export async function GET(request: Request): Promise<Response> {
   const cookie = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
-  if (!validAccess(cookie)) return accessPage();
-  const encoded = process.env.OTEL_CUSTOM_GTM_BROTLI;
+  const view = reportView(new URL(request.url).searchParams.get("report"));
+  if (!validAccess(cookie)) return accessPage("", view);
+  const encoded = view === "card" ? process.env.OTEL_CUSTOM_GTM_CARD_BROTLI
+    : view === "full" ? process.env.OTEL_CUSTOM_GTM_FULL_BROTLI
+    : process.env.OTEL_CUSTOM_GTM_BROTLI;
   if (!encoded) return new Response("Report snapshot not configured.", { status: 503, headers });
   try {
     const html = brotliDecompressSync(Buffer.from(encoded, "base64"), { maxOutputLength: 1024 * 1024 }).toString("utf8");
@@ -57,11 +64,13 @@ export async function POST(request: Request): Promise<Response> {
   if (size > 1024) return accessPage("Invalid access request.");
   const body = await request.text();
   if (body.length > 1024) return accessPage("Invalid access request.");
-  const email = new URLSearchParams(body).get("email");
-  if (!email || !validEmail(email)) return accessPage("This email address is not approved for access.");
+  const params = new URLSearchParams(body);
+  const email = params.get("email");
+  const view = reportView(params.get("report"));
+  if (!email || !validEmail(email)) return accessPage("This email address is not approved for access.", view);
   const key = accessDigest(email);
   return new Response(null, {
     status: 303,
-    headers: { ...headers, Location: PATH, "Set-Cookie": `${COOKIE}=${key}; Path=${PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` },
+    headers: { ...headers, Location: view ? `${PATH}?report=${view}` : PATH, "Set-Cookie": `${COOKIE}=${key}; Path=${PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` },
   });
 }
