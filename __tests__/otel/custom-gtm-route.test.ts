@@ -44,7 +44,7 @@ describe("individual report navigation", () => {
     setup();
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
-    for (const view of ["card", "full"]) {
+    for (const view of ["card", "full", "questions"]) {
       const target = url + "?report=" + view;
       const page = await (await GET(new Request(target))).text();
       expect(page).toContain('name="report" value="' + view + '"');
@@ -61,7 +61,7 @@ describe("individual report navigation", () => {
     vi.stubGlobal("fetch", fetcher);
     const entered = await post(email);
     const cookie = entered.headers.get("set-cookie")!.split(";")[0];
-    for (const [view,filename] of [["card","weekly-card.html"],["full","full-report.html"]]) {
+    for (const [view,filename] of [["card","weekly-card.html"],["full","full-report.html"],["questions","questions.html"]]) {
       const result = await GET(new Request(url+"?report="+view,{headers:{cookie}}));
       expect(result.status).toBe(503);
       expect(fetcher).toHaveBeenLastCalledWith(new URL("https://storage.example.com/storage/v1/object/authenticated/otel-evaluation-reports/"+filename), expect.objectContaining({cache:"no-store",redirect:"error",headers:{apikey:"test-fixture",Authorization:"Bearer test-fixture"}}));
@@ -80,4 +80,16 @@ describe("individual report navigation", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","");
     expect((await GET(new Request(url+"?report=card",{headers:{cookie}}))).status).toBe(503);
   });
+});
+
+it("adds the questions link once alongside the existing reports", async () => {
+  setup();
+  const anchor = '<a href="/otelcustomgtm?report=full">Full report <span>↗</span></a>';
+  vi.stubEnv("OTEL_CUSTOM_GTM_BROTLI", brotliCompressSync(Buffer.from(anchor)).toString("base64"));
+  const entered = await post(email);
+  const cookie = entered.headers.get("set-cookie")!.split(";")[0];
+  const response = await GET(new Request(url,{headers:{cookie}}));
+  const body = await response.text();
+  expect(body).toContain(anchor);
+  expect(body.match(/href="\/otelcustomgtm\?report=questions"/g)).toHaveLength(1);
 });

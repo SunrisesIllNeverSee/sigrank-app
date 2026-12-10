@@ -34,13 +34,14 @@ function validAccess(value: string | null | undefined): boolean {
     validEmail(email) && timingSafeEqual(Buffer.from(value, "hex"), Buffer.from(accessDigest(email), "hex")));
 }
 
-type ReportView = "card" | "full";
+type ReportView = "card" | "full" | "questions";
 function reportView(value: string | null): ReportView | null {
-  return value === "card" || value === "full" ? value : null;
+  return value === "card" || value === "full" || value === "questions" ? value : null;
 }
-// These two immutable snapshots are in a dedicated private storage bucket.
+// These immutable snapshots are in a dedicated private storage bucket.
 // The service credential never leaves the server, and downloads occur only after the email gate.
 const reportFiles: Record<ReportView, { name: string; sha256: string }> = {
+  questions: { name: "questions.html", sha256: "273d5d77b17f6a4d531ec47df0c2f62f8886473713e22a24573bb1db208c33d1" },
   card: { name: "weekly-card.html", sha256: "14daeb7207a0c01eaeb4fb8e3c690b91b32794720873d3e4a5168a9408d7bf32" },
   full: { name: "full-report.html", sha256: "ee935fa8c15a9c5de7df68dbe6678a677795aa7a4323ed89f1a6747bcee906e3" },
 };
@@ -81,7 +82,11 @@ export async function GET(request: Request): Promise<Response> {
   if (!encoded) return new Response("Report snapshot not configured.", { status: 503, headers });
   try {
     const html = brotliDecompressSync(Buffer.from(encoded, "base64"), { maxOutputLength: 1024 * 1024 }).toString("utf8");
-    return new Response(html, { status: 200, headers });
+    const fullReportLink = '<a href="/otelcustomgtm?report=full">Full report <span>↗</span></a>';
+    const questionsLink = '<a href="/otelcustomgtm?report=questions">Questions &amp; capabilities <span>↗</span></a>';
+    const dashboard = html.includes('href="/otelcustomgtm?report=questions"') ? html
+      : html.replace(fullReportLink, fullReportLink + questionsLink);
+    return new Response(dashboard, { status: 200, headers });
   } catch {
     return new Response("Report snapshot unavailable.", { status: 503, headers });
   }
