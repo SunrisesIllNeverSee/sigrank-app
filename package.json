@@ -51,7 +51,7 @@
     "gray-matter": "^4.0.3",
     "html-to-image": "^1.11.13",
     "next": "^16.4.6",
-    "posthog-js": "^1.455.4",
+    "posthog-js": "^1.457.10",
     "posthog-node": "^6.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
