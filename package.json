@@ -46,7 +46,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "@x402/core": "^2.32.0",
-    "@x402/evm": "^2.32.0",
+    "@x402/evm": "^2.33.0",
     "clackboard": "^1.1.2",
     "gray-matter": "^4.0.3",
     "html-to-image": "^1.11.13",
