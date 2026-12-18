@@ -6,7 +6,7 @@
  *
  * Model:
  *   B0 = first submission's all-time pillars (baseline)
- *   D_n = max(0, S_n - S_{n-1}) per pillar (delta — never negative)
+ *   D_n = max(0, S_n - HW_{n-1}) per pillar (HW = running max; never negative)
  *   90d = sum of batches <=90 days old
  *   all = B0 + D1 + D2 + ... (never decreases)
  *
@@ -16,109 +16,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-// ---- Inline mirror of lib/board/batched-windows.ts (pure functions) ----
-
-const ZERO = { input: 0, output: 0, cacheCreate: 0, cacheRead: 0 };
-
-function maxDelta(prev, curr) {
-  return {
-    input: Math.max(0, curr.input - prev.input),
-    output: Math.max(0, curr.output - prev.output),
-    cacheCreate: Math.max(0, curr.cacheCreate - prev.cacheCreate),
-    cacheRead: Math.max(0, curr.cacheRead - prev.cacheRead),
-  };
-}
-
-function addPillars(a, b) {
-  return {
-    input: a.input + b.input,
-    output: a.output + b.output,
-    cacheCreate: a.cacheCreate + b.cacheCreate,
-    cacheRead: a.cacheRead + b.cacheRead,
-  };
-}
-
-function daysBetween(fromIso, toMs) {
-  return Math.floor((toMs - new Date(fromIso).getTime()) / 86400000);
-}
-
-function computeBatchedWindowsFromRows(rows, nowMs = Date.now()) {
-  if (rows.length === 0) return null;
-
-  const byPlatform = new Map();
-  for (const row of rows) {
-    const platform = row.payload_json?.platform?.primary ?? "other";
-    const arr = byPlatform.get(platform);
-    if (arr) arr.push(row);
-    else byPlatform.set(platform, [row]);
-  }
-
-  const perPlatform = {};
-  let combined90d = { ...ZERO };
-  let combinedAll = { ...ZERO };
-
-  for (const [platform, platformRows] of byPlatform) {
-    const batches = [];
-    let prev = null;
-
-    for (const row of platformRows) {
-      const pillars = {
-        input: row.input_tokens ?? 0,
-        output: row.output_tokens ?? 0,
-        cacheCreate: row.cache_creation_tokens ?? 0,
-        cacheRead: row.cache_read_tokens ?? 0,
-      };
-
-      if (prev === null) {
-        batches.push({
-          date: row.submitted_at,
-          type: "baseline",
-          pillars,
-          ageDays: daysBetween(row.submitted_at, nowMs),
-        });
-      } else {
-        const delta = maxDelta(prev, pillars);
-        batches.push({
-          date: row.submitted_at,
-          type: "delta",
-          pillars: delta,
-          ageDays: daysBetween(row.submitted_at, nowMs),
-        });
-      }
-      prev = pillars;
-    }
-
-    let p90d = { ...ZERO };
-    let pAll = { ...ZERO };
-    for (const batch of batches) {
-      pAll = addPillars(pAll, batch.pillars);
-      if (batch.ageDays <= 90) p90d = addPillars(p90d, batch.pillars);
-    }
-
-    const baselineBatch = batches.find((b) => b.type === "baseline");
-    perPlatform[platform] = {
-      "90d": p90d,
-      all: pAll,
-      batches,
-      submissionCount: platformRows.length,
-      baselineDate: baselineBatch?.date ?? null,
-    };
-
-    // "multi" is the combined cross-platform cascade — skip it in the combined
-    // total to avoid double-counting the individual platforms it sums.
-    if (platform !== "multi") {
-      combined90d = addPillars(combined90d, p90d);
-      combinedAll = addPillars(combinedAll, pAll);
-    }
-  }
-
-  return {
-    perPlatform,
-    combined: { "90d": combined90d, all: combinedAll },
-  };
-}
+import { computeBatchedWindowsFromRows } from "../../lib/board/batched-windows-core.ts";
 
 // ---- Helpers ----
+
+const addPillars = (a, b) => ({
+  input: a.input + b.input,
+  output: a.output + b.output,
+  cacheCreate: a.cacheCreate + b.cacheCreate,
+  cacheRead: a.cacheRead + b.cacheRead,
+});
 
 const DAY = 86400000;
 const T0 = new Date("2026-01-01T00:00:00Z").getTime();
@@ -278,25 +185,15 @@ test("all-time never decreases across many submissions with deletions", () => {
   assert.ok(result);
 
   const claude = result.perPlatform.claude;
-  // Deltas (max(0, curr-prev) per pillar):
-  //   D1 = max(0, P60M-P50M) = {8M, 2M, 4M, 2M}
-  //   D2 = max(0, P55M-P60M) = {0, 0, 0, 0}  (deletion → zero delta)
-  //   D3 = max(0, P65M-P55M) = {8M, 2M, 4M, 2M}  (new work after deletion)
-  //   D4 = max(0, P60M-P65M) = {0, 0, 0, 0}  (another deletion)
-  //   D5 = max(0, P75M-P60M) = {12M, 3M, 8M, 4M}
-  //
-  // all = P50M + D1 + 0 + D3 + 0 + D5
-  //     = {40+8+0+8+0+12, 5+2+0+2+0+3, 8+4+0+4+0+8, 2+2+0+2+0+4}
-  //     = {68M, 12M, 24M, 10M}
-  //
-  // KEY: this is MORE than the latest on-disk total (P75M = {60M,10M,20M,8M})
-  // because the batch model preserves tokens from deleted files.
-  // The on-disk total lost ~15M to deletions; the batch model kept them.
+  // High-water rule: delta = max(0, S_n - running max of earlier submissions).
+  // Readings 50, 60, 55, 65, 60, 75 (M): only growth past the old high counts,
+  // so all = the highest reading ever seen = P75M. The old previous-reading
+  // rule re-added the 55->65 and 60->75 climbs (68M input) = double counting.
   assert.deepEqual(claude.all, {
-    input: 68_000_000,
-    output: 12_000_000,
-    cacheCreate: 24_000_000,
-    cacheRead: 10_000_000,
+    input: 60_000_000,
+    output: 10_000_000,
+    cacheCreate: 20_000_000,
+    cacheRead: 8_000_000,
   });
   assert.equal(claude.submissionCount, 6);
 });
@@ -359,4 +256,99 @@ test("multi platform excluded from combined total (no double-counting)", () => {
     result.combined.all.cacheCreate + result.combined.all.cacheRead;
   const multiTotal = multiP.input + multiP.output + multiP.cacheCreate + multiP.cacheRead;
   assert.notEqual(combinedTotal, multiTotal * 2, "combined should not be double-counted");
+});
+
+// ── High-water rule + counting_version ──────────────────────────────────────
+
+const total = (p) => p.input + p.output + p.cacheCreate + p.cacheRead;
+const mk = (n) => ({ input: n, output: 0, cacheCreate: 0, cacheRead: 0 });
+function mkV(date, pillars, platform, version) {
+  const r = mkRow(date, pillars, platform);
+  r.payload_json.platform.counting_version = version;
+  return r;
+}
+
+test("dip to zero then recover does not double count (devin case)", () => {
+  const rows = [
+    mkRow("2026-10-13T00:00:00Z", mk(50_200), "devin"),
+    mkRow("2026-10-15T00:00:00Z", mk(0), "devin"), // read timed out
+    mkRow("2026-10-21T00:00:00Z", mk(51_300), "devin"),
+  ];
+  const r = computeBatchedWindowsFromRows(rows, T0 + 365 * DAY);
+  assert.equal(r.perPlatform.devin.all.input, 51_300);
+});
+
+test("partial dip then recovery counts only growth above the high", () => {
+  const rows = [
+    mkRow("2026-01-01T00:00:00Z", mk(100)),
+    mkRow("2026-01-02T00:00:00Z", mk(40)),
+    mkRow("2026-01-03T00:00:00Z", mk(90)),
+    mkRow("2026-01-04T00:00:00Z", mk(130)),
+  ];
+  const r = computeBatchedWindowsFromRows(rows, T0 + 10 * DAY);
+  assert.equal(r.perPlatform.claude.all.input, 130);
+  assert.deepEqual(r.perPlatform.claude.batches.map((b) => b.pillars.input), [100, 0, 0, 30]);
+});
+
+test("normal growth is unchanged", () => {
+  const rows = [
+    mkRow("2026-01-01T00:00:00Z", mk(10)),
+    mkRow("2026-01-02T00:00:00Z", mk(25)),
+    mkRow("2026-01-03T00:00:00Z", mk(60)),
+  ];
+  const r = computeBatchedWindowsFromRows(rows, T0 + 10 * DAY);
+  assert.equal(r.perPlatform.claude.all.input, 60);
+});
+
+test("pillars have independent high-water marks", () => {
+  const rows = [
+    mkRow("2026-01-01T00:00:00Z", { input: 100, output: 50, cacheCreate: 0, cacheRead: 0 }),
+    // input dips, output grows
+    mkRow("2026-01-02T00:00:00Z", { input: 20, output: 80, cacheCreate: 0, cacheRead: 0 }),
+    // input recovers below its high, output dips
+    mkRow("2026-01-03T00:00:00Z", { input: 90, output: 60, cacheCreate: 0, cacheRead: 0 }),
+  ];
+  const all = computeBatchedWindowsFromRows(rows, T0 + 10 * DAY).perPlatform.claude.all;
+  assert.equal(all.input, 100);
+  assert.equal(all.output, 80);
+});
+
+test("counting_version change starts a new baseline and drops earlier batches", () => {
+  const rows = [
+    mkV("2026-10-13T00:00:00Z", mk(50_000), "devin", "devin-1"),
+    mkV("2026-10-21T00:00:00Z", mk(53_700), "devin", "devin-1"),
+    mkV("2026-12-18T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkV("2026-12-19T00:00:00Z", mk(21_000), "devin", "devin-2"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-20T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 21_000);
+  assert.equal(d.batches.length, 2);
+  assert.equal(d.batches[0].type, "baseline");
+  assert.equal(d.baselineDate, "2026-12-18T00:00:00Z");
+  assert.equal(d.submissionCount, 4);
+});
+
+test("null -> version transition resets baseline; same version afterwards does not", () => {
+  const rows = [
+    mkRow("2026-10-13T00:00:00Z", mk(50_000), "devin"),
+    mkRow("2026-10-21T00:00:00Z", mk(53_700), "devin"),
+    mkV("2026-12-18T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkV("2026-12-19T00:00:00Z", mk(10_000), "devin", "devin-2"), // dip inside new series
+    mkV("2026-12-20T00:00:00Z", mk(22_000), "devin", "devin-2"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-21T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 22_000);
+});
+
+test("counting_version reset is per platform", () => {
+  const rows = [
+    mkRow("2026-01-01T00:00:00Z", mk(100), "claude"),
+    mkRow("2026-01-02T00:00:00Z", mk(150), "claude"),
+    mkRow("2026-01-01T00:00:00Z", mk(500), "devin"),
+    mkV("2026-01-02T00:00:00Z", mk(200), "devin", "devin-2"),
+  ];
+  const r = computeBatchedWindowsFromRows(rows, T0 + 10 * DAY);
+  assert.equal(r.perPlatform.claude.all.input, 150);
+  assert.equal(r.perPlatform.devin.all.input, 200);
+  assert.equal(total(r.combined.all), 350);
 });
