@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       afterFiles: [
+        { source: "/referee", destination: "/referee-app/index.html" },
+        { source: "/referee/", destination: "/referee-app/index.html" },
         { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
         { source: "/ingest/:path*", destination: `${POSTHOG_HOST}/:path*` },
         // Only include the dashboard proxy when its upstream is configured.
