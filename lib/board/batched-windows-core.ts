@@ -20,7 +20,10 @@
  * a NEW baseline starts at that submission and earlier batches for the platform
  * are dropped. Resets are forward-only: rows carrying an already-superseded
  * version (old client, downgrade) are skipped entirely: the new local read already contains the full history. Computed
- * only; no rows are changed.
+ * only; no rows are changed. The reset baseline counts toward `all` only, so
+ * the 90d window for a reset platform rebuilds from zero after the reset
+ * (undercount, by design). A single over-high read freezes `all` until real
+ * totals pass it; the clearing path is a counting_version bump (by design).
  */
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -37,8 +40,11 @@ export interface Pillars {
 export interface Batch {
   /** ISO date string (submitted_at). */
   date: string;
-  /** 'baseline' for the first submission, 'delta' for subsequent ones. */
-  type: "baseline" | "delta";
+  /**
+   * 'baseline' for the first submission, 'delta' for subsequent ones,
+   * 'reset_baseline' for the first submission of a new counting_version.
+   */
+  type: "baseline" | "delta" | "reset_baseline";
   /** Token pillars for this batch. */
   pillars: Pillars;
   /** Days since this batch's submission date (at query time). */
@@ -49,12 +55,18 @@ export interface Batch {
 export interface PlatformBatched {
   /** Rolled-forward 90d pillars (sum of batches <=90 days old). */
   "90d": Pillars;
-  /** All-time pillars (sum of all batches — never decreases). */
+  /**
+   * All-time pillars (sum of all batches). Does not decrease between
+   * submissions, except at a counting_version reset, where it restarts from
+   * the new baseline and can drop.
+   */
   all: Pillars;
   /** Full batch history for transparency/debugging. */
   batches: Batch[];
   /** Number of submissions archived for this platform. */
   submissionCount: number;
+  /** Stale-version rows skipped (not part of submissionCount). */
+  ignoredCount: number;
   /** Date of the first (baseline) submission, ISO string. */
   baselineDate: string | null;
 }
@@ -153,6 +165,8 @@ export function computeBatchedWindowsFromRows(
     let highWater: Pillars | null = null;
     let currentVersion: string | null = null;
     const seenVersions = new Set<string | null>();
+    let isReset = false;
+    let ignoredCount = 0;
 
     platformRows.forEach((row, i) => {
       const pillars: Pillars = {
@@ -171,7 +185,11 @@ export function computeBatchedWindowsFromRows(
         currentVersion = version;
         seenVersions.add(version);
       } else if (version !== currentVersion) {
-        if (seenVersions.has(version)) return;
+        if (seenVersions.has(version)) {
+          ignoredCount++;
+          return;
+        }
+        isReset = true;
         batches = [];
         highWater = null;
         currentVersion = version;
@@ -180,7 +198,13 @@ export function computeBatchedWindowsFromRows(
 
       const ageDays = daysBetween(row.submitted_at, nowMs);
       if (highWater === null) {
-        batches.push({ date: row.submitted_at, type: "baseline", pillars, ageDays });
+        batches.push({
+          date: row.submitted_at,
+          type: isReset ? "reset_baseline" : "baseline",
+          pillars,
+          ageDays,
+        });
+        isReset = false;
         highWater = pillars;
       } else {
         batches.push({
@@ -197,15 +221,19 @@ export function computeBatchedWindowsFromRows(
     let pAll = { ...ZERO_PILLARS };
     for (const batch of batches) {
       pAll = addPillars(pAll, batch.pillars);
-      if (batch.ageDays <= 90) p90d = addPillars(p90d, batch.pillars);
+      // A reset baseline is a full lifetime read, not recent work: all only.
+      if (batch.type !== "reset_baseline" && batch.ageDays <= 90) {
+        p90d = addPillars(p90d, batch.pillars);
+      }
     }
 
-    const baselineBatch = batches.find((b) => b.type === "baseline");
+    const baselineBatch = batches.find((b) => b.type !== "delta");
     perPlatform[platform] = {
       "90d": p90d,
       all: pAll,
       batches,
-      submissionCount: platformRows.length,
+      submissionCount: platformRows.length - ignoredCount,
+      ignoredCount,
       baselineDate: baselineBatch?.date ?? null,
     };
 

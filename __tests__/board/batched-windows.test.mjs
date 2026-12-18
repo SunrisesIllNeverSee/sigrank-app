@@ -323,9 +323,10 @@ test("counting_version change starts a new baseline and drops earlier batches", 
   const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-20T00:00:00Z").getTime()).perPlatform.devin;
   assert.equal(d.all.input, 21_000);
   assert.equal(d.batches.length, 2);
-  assert.equal(d.batches[0].type, "baseline");
+  assert.equal(d.batches[0].type, "reset_baseline");
   assert.equal(d.baselineDate, "2026-12-18T00:00:00Z");
   assert.equal(d.submissionCount, 4);
+  assert.equal(d.ignoredCount, 0);
 });
 
 test("null -> version transition resets baseline; same version afterwards does not", () => {
@@ -377,7 +378,8 @@ test("alternating clients reset only once", () => {
   ];
   const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-07T00:00:00Z").getTime()).perPlatform.devin;
   assert.equal(d.all.input, 22_000);
-  assert.equal(d.submissionCount, 6);
+  assert.equal(d.submissionCount, 4);
+  assert.equal(d.ignoredCount, 2);
 });
 
 test("a later new version still resets after a stale row", () => {
@@ -388,4 +390,15 @@ test("a later new version still resets after a stale row", () => {
   ];
   const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-04T00:00:00Z").getTime()).perPlatform.devin;
   assert.equal(d.all.input, 9_000);
+});
+
+test("reset baseline counts toward all but not 90d; later deltas count toward 90d", () => {
+  const rows = [
+    mkRow("2026-10-13T00:00:00Z", mk(53_700), "devin"),
+    mkV("2026-12-18T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkV("2026-12-19T00:00:00Z", mk(21_000), "devin", "devin-2"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-20T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 21_000);
+  assert.equal(d["90d"].input, 1_000);
 });
