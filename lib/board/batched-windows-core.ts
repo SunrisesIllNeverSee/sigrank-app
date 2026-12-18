@@ -18,7 +18,8 @@
  * marks a change in how a platform is counted. When it differs from the previous
  * submission's value in the same platform series (absent/null counts as a value),
  * a NEW baseline starts at that submission and earlier batches for the platform
- * are dropped: the new local read already contains the full history. Computed
+ * are dropped. Resets are forward-only: rows carrying an already-superseded
+ * version (old client, downgrade) are skipped entirely: the new local read already contains the full history. Computed
  * only; no rows are changed.
  */
 
@@ -150,7 +151,8 @@ export function computeBatchedWindowsFromRows(
   for (const [platform, platformRows] of byPlatform) {
     let batches: Batch[] = [];
     let highWater: Pillars | null = null;
-    let prevVersion: string | null = null;
+    let currentVersion: string | null = null;
+    const seenVersions = new Set<string | null>();
 
     platformRows.forEach((row, i) => {
       const pillars: Pillars = {
@@ -161,12 +163,20 @@ export function computeBatchedWindowsFromRows(
       };
       const version = row.payload_json?.platform?.counting_version ?? null;
 
-      // Counting method changed: restart the series from this submission.
-      if (i > 0 && version !== prevVersion) {
+      // Resets are forward-only. A version not seen before in this series
+      // starts a new baseline; a row whose version was already superseded
+      // (an old client on another device, or a downgrade) is ignored entirely:
+      // no delta, and it does not move the high-water mark.
+      if (i === 0) {
+        currentVersion = version;
+        seenVersions.add(version);
+      } else if (version !== currentVersion) {
+        if (seenVersions.has(version)) return;
         batches = [];
         highWater = null;
+        currentVersion = version;
+        seenVersions.add(version);
       }
-      prevVersion = version;
 
       const ageDays = daysBetween(row.submitted_at, nowMs);
       if (highWater === null) {

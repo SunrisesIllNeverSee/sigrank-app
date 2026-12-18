@@ -352,3 +352,40 @@ test("counting_version reset is per platform", () => {
   assert.equal(r.perPlatform.devin.all.input, 200);
   assert.equal(total(r.combined.all), 350);
 });
+
+test("stale null row after devin-2 is ignored (no reset, no high-water move)", () => {
+  const rows = [
+    mkRow("2026-10-13T00:00:00Z", mk(53_700), "devin"),
+    mkV("2026-12-18T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkRow("2026-12-19T00:00:00Z", mk(54_000), "devin"), // old client, second device
+    mkV("2026-12-20T00:00:00Z", mk(21_000), "devin", "devin-2"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-21T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 21_000);
+  assert.equal(d.batches.length, 2);
+  assert.equal(d.baselineDate, "2026-12-18T00:00:00Z");
+});
+
+test("alternating clients reset only once", () => {
+  const rows = [
+    mkRow("2026-12-01T00:00:00Z", mk(50_000), "devin"),
+    mkV("2026-12-02T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkRow("2026-12-03T00:00:00Z", mk(50_500), "devin"),
+    mkV("2026-12-04T00:00:00Z", mk(20_500), "devin", "devin-2"),
+    mkRow("2026-12-05T00:00:00Z", mk(51_000), "devin"),
+    mkV("2026-12-06T00:00:00Z", mk(22_000), "devin", "devin-2"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-07T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 22_000);
+  assert.equal(d.submissionCount, 6);
+});
+
+test("a later new version still resets after a stale row", () => {
+  const rows = [
+    mkV("2026-12-01T00:00:00Z", mk(20_000), "devin", "devin-2"),
+    mkRow("2026-12-02T00:00:00Z", mk(50_000), "devin"),
+    mkV("2026-12-03T00:00:00Z", mk(9_000), "devin", "devin-3"),
+  ];
+  const d = computeBatchedWindowsFromRows(rows, new Date("2026-12-04T00:00:00Z").getTime()).perPlatform.devin;
+  assert.equal(d.all.input, 9_000);
+});
