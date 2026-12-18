@@ -73,7 +73,12 @@ export async function computeBatchedWindows(
   // silently returned null for every operator. Read with the service client
   // (server-side only; the route exposes aggregate pillars, never rows), and
   // fall back to the public client when no service key is configured.
-  const sb = getSupabaseService() ?? getSupabaseServer();
+  const svc = getSupabaseService();
+  if (!svc)
+    console.warn(
+      "[batched-windows] no service key: falling back to the public client, which cannot read snapshot_submissions; lifetime windows will be missing",
+    );
+  const sb = svc ?? getSupabaseServer();
   if (!sb) return null;
 
   try {
@@ -117,8 +122,12 @@ export async function computeBatchedWindows(
     if (allRows.length === 0) return null;
 
     return computeBatchedWindowsFromRows(allRows);
-  } catch {
+  } catch (e) {
     // Graceful degradation: return null → caller falls back to metric_snapshots.
+    console.warn(
+      "[batched-windows] submission-history read failed; lifetime windows omitted:",
+      (e as { message?: string })?.message ?? e,
+    );
     return null;
   }
 }
