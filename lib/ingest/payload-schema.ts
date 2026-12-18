@@ -124,6 +124,10 @@ export const snapshotPayloadSchema = z
       .object({
         primary: platformPrimaryEnum,
         models: z.array(z.string()).optional().default([]),
+        // Optional label for the platform's counting method (e.g. "devin-2").
+        // When it changes, lifetime totals restart from that submission
+        // (lib/board/batched-windows-core.ts).
+        counting_version: z.string().min(1).max(64).optional(),
       })
       .strict(),
 
