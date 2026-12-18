@@ -1,0 +1,26 @@
+:root{color-scheme:light dark;--paper:light-dark(#f6f5ee,#191b1b);--ink:light-dark(#222723,#eeeee5);--muted:light-dark(#556358,#b5c2ba);--line:light-dark(#c9cec4,#414945);--accent:light-dark(#006957,#71d9bc)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header,main{width:min(1180px,92%);margin:auto}
+header{display:flex;align-items:center;gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+header a:first-child{font-size:21px;font-weight:800;letter-spacing:-.05em;text-decoration:none}
+header a:last-child{margin-left:auto;font-size:14px}
+a{color:var(--accent);text-underline-offset:4px}
+section{display:grid;gap:5%;grid-template-columns:36% 59%;padding:48px 0;border-bottom:1px solid var(--line)}
+.intro{align-items:center}
+small,pre{font:13px/1.6 ui-monospace,monospace}
+small{text-transform:uppercase;letter-spacing:.09em;color:var(--accent)}
+h1,h2{font:normal clamp(46px,5.5vw,80px)/.99 Georgia,serif;letter-spacing:-.05em;margin:12px 0 20px}
+h2{font-size:clamp(30px,3vw,42px);line-height:1.08;margin-top:0}
+figure{margin:0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#141918;border:1px solid var(--line)}
+figcaption,.note{color:var(--muted);font-size:14px;margin:10px 0 0}
+.download{display:inline-block;background:var(--accent);color:var(--paper);padding:13px 22px;font-weight:650;text-decoration:none;margin-top:8px}
+pre{background:light-dark(#e8ece4,#282e2b);padding:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+ol{padding-left:20px}li{padding:5px}
+@media(max-width:800px){section{grid-template-columns:100%;gap:22px;padding:28px 0}header span{display:none}h1{max-width:12ch}}
+.chapters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.chapters button{font:13px ui-monospace,monospace;background:none;color:var(--accent);border:1px solid var(--line);padding:5px 9px;cursor:pointer}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px}.shots img{width:100%;display:block;border:1px solid var(--line)}
+.credit p{margin:0 0 12px}
+@media(max-width:800px){.shots{grid-template-columns:100%}}

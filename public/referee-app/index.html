@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="When Ship Board refuses an AI agent's release, the Referee replays the last 60 seconds of your screen with the session's telemetry and puts a verdict on your desktop. You decide what the agent tries next.">
+<title>Interactive AI Referee · SignalAF</title>
+<link rel="canonical" href="https://signalaf.com/referee">
+<link rel="stylesheet" href="/referee-app/referee.css">
+</head>
+<body>
+<header><a href="/">SignalAF</a><span>Interactive AI Referee</span><a href="#install">Installation ↓</a></header>
+<main>
+<section class="intro">
+<div>
+<small>macOS developer preview</small>
+<h1>Interactive AI Referee</h1>
+<p>Your agent says it's done. Ship Board says no. The Referee saves the last 60 seconds of your screen with the session's telemetry and rules on what went wrong. The verdict lands on your desktop. Copy the fix to the agent, say what's needed from you, or overrule it. The agent changes nothing until you say Go ahead.</p>
+<a class="download" download href="/referee-app/SignalAF-macOS.zip">Download for Mac ↓</a>
+<p class="note">Works with Codex and Claude Code · Source ZIP · macOS 14+ · Python 3.11+ · Node 22.5+<br>Recording and model calls stay off until you type RECORD and SEND.</p>
+</div>
+<figure>
+<video id="promo" controls playsinline preload="metadata" poster="/referee-app/promo-poster.jpg" src="/referee-app/Referee-promo.mp4" aria-label="Referee promo with sound"></video>
+<figcaption>58 seconds, with sound. The real app filmed on a replay of real work from December 9, names hidden. Verdicts by Claude Opus 5.5 at one frame per second. The Tool Hub switches in the film are intercepted, not applied. <a href="https://youtu.be/BtAm1V1Vqdc" rel="noopener">Watch on YouTube →</a></figcaption>
+</figure>
+</section>
+<section class="story">
+<small>The investigation</small>
+<div><h2>The tools all passed. The release still failed.</h2>
+<p>Claude's verdict flagged the step's commit, but the clip couldn't show which commit the step held. GPT-6.3 Astra traced both IDs through Git, GitHub and Ship Board. The step had recorded the squash merge (d0ea2fb) instead of the PR head (ff746af). The two commits have the same files and the same parent, but neither descends from the other. Recording the PR head passed Ship Board's unchanged check.</p>
+<figure>
+<video id="walk" controls playsinline preload="metadata" poster="/referee-app/cover.png" src="/referee-app/SignalAF.mp4" aria-label="Evidence walkthrough with on-screen captions"></video>
+<figcaption>35 seconds · Astra's evidence walkthrough in Flight Recorder. Scripted operator actions. The shipment view uses historical records; the verification runs locally. Private repository names are redacted.</figcaption>
+<ul class="chapters" aria-label="Walkthrough chapters">
+<li><button data-t="8">0:08 Refusal</button></li><li><button data-t="12">0:12 Evidence</button></li><li><button data-t="17">0:17 Bad evidence rejected</button></li><li><button data-t="22">0:22 Correction</button></li><li><button data-t="26">0:26 Verified</button></li><li><button data-t="31">0:31 Shipment</button></li>
+</ul>
+</figure>
+</div>
+</section>
+<section class="story">
+<small>On your desktop</small>
+<div class="shots">
+<figure><img src="/referee-app/live-verdict.jpg" alt="A verdict card from the packaged build: the agent's mistake, a Wrong call button and Copy fix for the agent" loading="lazy"><figcaption>The packaged build, December 18: a live Claude verdict on a refusal it had just recorded.</figcaption></figure>
+<figure><img src="/referee-app/hud.jpg" alt="The desktop HUD with Today, Verdicts, Reports, Quests, Party, Treasure, Tools and Journal" loading="lazy"><figcaption>The HUD: Ship Board quests, verdicts, agent reports, spend and tools, one click from the icon.</figcaption></figure>
+</div>
+</section>
+<section class="story" id="install">
+<small>Installation</small>
+<div>
+<h2>Install, then run the loop</h2>
+<ol>
+<li>Install Python 3.11+, Node 22.5+, FFmpeg, the GitHub CLI and Apple Command Line Tools. For investigations, sign in to the Codex CLI or Claude Code. Unzip the download and open Terminal in the SignalAF folder.</li>
+<li>Read the unsigned source, then install it for your user account.<pre>bash install.command
+~/Applications/SignalAF/SignalAF.command check</pre></li>
+<li>Give Terminal Screen Recording permission. Start the referee (type SEND, then RECORD). Codex rules on refusals; use <code>claude</code> instead for Claude:<pre>~/Applications/SignalAF/SignalAF.command codex</pre></li>
+<li>Use your agent as usual. Codex sessions are picked up from Codex's own session log. Start Claude Code through <code>SignalAF.command agent</code> so its telemetry is captured.</li>
+<li>Ship work through the bundled Ship Board, using a release policy for your repo. When it refuses, the verdict lands about 30 seconds later.</li>
+</ol>
+<p>Ctrl-C stops it. Without SEND and RECORD, nothing is recorded and no model is called: <code>SignalAF.command</code> alone runs just the HUD.</p>
+<a href="/referee-app/README.md">Full setup, modes and release policy →</a>
+</div>
+</section>
+<section class="story">
+<small>What's included</small>
+<div>
+<h2>What works today</h2>
+<p><b>Included</b> · The desktop HUD and impact alerts (loud, edge, silent), agent reports with Go ahead, Flight Recorder, the screen recorder and watcher, Ship Board, a local telemetry receiver, and Codex and Claude investigation modes.</p>
+<p><b>Session data</b> · Codex: the session behind a refusal is found in Codex's local session log. The referee reads message lengths, model tokens and command success or failure, but no prompt or command text; Codex logs don't record cost. Claude Code: OpenTelemetry through the bundled receiver. Other agents are judged from the screen only. The full Tokenpull dashboard is separate.</p>
+<p><b>How the referee sees the clip</b> · Codex gets 30 still frames, one every 2 seconds of the 60-second clip. Claude gets 60 frames, one per second. Both also get the case details and session data. Neither analyses native video.</p>
+<p><b>Verified live</b> · Claude as referee, with a full refusal, verdict, correction and verification. Codex as referee: GPT-6.3 Astra at low effort, run through the Codex CLI on a ChatGPT subscription, judged the saved Case B clip in 24 seconds. Its verdict appeared on the HUD and in Flight Recorder. Codex doesn't report cost, so the referee shows it as N/A.</p>
+<p><b>Astra mode</b> · Requires your own OpenAI access and billing. It sends refusal clips and case data to OpenAI. Untested live in this preview.</p>
+<p class="note">The filmed project's private Git checkout and incident archive are not included in the download.</p>
+</div>
+</section>
+<section class="story credit">
+<small>Who built what</small>
+<div>
+<h2>Two agents, credited separately</h2>
+<p><b>Claude (Anthropic, Claude Code)</b> built the referee: the recorder, watcher, Codex and Claude Code session readers, judges, hub, HUD and alerts. The verdicts in the film and on this page are Claude's.</p>
+<p><b>GPT-6.3 Astra (OpenAI, through Codex)</b> found the cause in Git and GitHub: the step had recorded the merge commit instead of the PR head. It verified the fix against Ship Board's unchanged check, built Flight Recorder and assembled this package. An earlier visual review of the clip, which it worked from, reports native video inspection, but the model behind that review is unconfirmed.</p>
+</div>
+</section>
+</main>
+<script>
+document.querySelectorAll('.chapters button').forEach(b=>b.onclick=()=>{const v=document.getElementById('walk');v.currentTime=+b.dataset.t;v.play()})
+</script>
+</body></html>
