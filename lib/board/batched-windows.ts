@@ -34,7 +34,10 @@
  *            <30d old are safe from deletion)
  */
 
-import { getSupabaseServer } from "@/lib/infra/supabase/server";
+import {
+  getSupabaseServer,
+  getSupabaseService,
+} from "@/lib/infra/supabase/server";
 import {
   computeBatchedWindowsFromRows,
   type BatchedWindows,
@@ -65,7 +68,12 @@ export type {
 export async function computeBatchedWindows(
   operatorId: string,
 ): Promise<BatchedWindows | null> {
-  const sb = getSupabaseServer();
+  // snapshot_submissions is not readable with the anon key (no anon SELECT
+  // grant), and since #362 getSupabaseServer() prefers anon — so this read
+  // silently returned null for every operator. Read with the service client
+  // (server-side only; the route exposes aggregate pillars, never rows), and
+  // fall back to the public client when no service key is configured.
+  const sb = getSupabaseService() ?? getSupabaseServer();
   if (!sb) return null;
 
   try {
@@ -81,7 +89,7 @@ export async function computeBatchedWindows(
       const { data, error } = await sb
         .from("snapshot_submissions")
         .select(
-          "submitted_at, window_type, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, payload_json",
+          "submitted_at, window_type, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, platform:payload_json->platform",
         )
         .eq("operator_id", operatorId)
         .eq("window_type", "all_time")
@@ -90,7 +98,16 @@ export async function computeBatchedWindows(
         .range(offset, offset + pageSize - 1);
 
       if (error) throw error;
-      const rows = (data ?? []) as SubmissionRow[];
+      // Only payload_json.platform is selected (primary + counting_version),
+      // not the whole payload; rebuild the shape the core expects.
+      const rows = ((data ?? []) as Array<
+        Omit<SubmissionRow, "payload_json"> & {
+          platform: NonNullable<SubmissionRow["payload_json"]>["platform"] | null;
+        }
+      >).map(({ platform, ...r }) => ({
+        ...r,
+        payload_json: platform ? { platform } : null,
+      })) as SubmissionRow[];
       allRows.push(...rows);
       if (rows.length < pageSize) break;
       offset += pageSize;
