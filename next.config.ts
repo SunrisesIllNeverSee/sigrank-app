@@ -109,6 +109,26 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      ...["/referee", "/referee-app/:path*"].map((source) => ({
+        // The Referee landing page embeds its promo from YouTube — allow that one frame origin
+        source,
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.vercel-scripts.com https://www.googletagmanager.com",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: https:",
+              "media-src 'self' https://mos2es.com",
+              "font-src 'self' data:",
+              "connect-src 'self' https://*.posthog.com https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://*.google-analytics.com",
+              "frame-src https://www.youtube-nocookie.com",
+              "frame-ancestors 'self'",
+            ].join("; "),
+          },
+        ],
+      })),
       {
         // Dashboards use Chart.js from CDN — allow jsdelivr in script-src
         source: "/dashboards/:path*",
