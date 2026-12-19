@@ -20,7 +20,9 @@ permissions:
   deployments: read
 
 concurrency:
-  group: indexnow-on-deploy
+  # Unique per deployment: a shared group would drop older PENDING runs and a
+  # middle deploy's pages would never be submitted.
+  group: indexnow-on-deploy-${{ github.event.deployment.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -65,7 +67,7 @@ jobs:
             done < <(gh api "repos/$REPO/deployments?environment=Production&per_page=30" \
               --jq '.[] | "\(.id) \(.sha)"')
             if [ -z "$base" ]; then
-              base=$(git rev-parse "${HEAD_SHA}^")
+              base=$(git rev-parse "${HEAD_SHA}^" 2>/dev/null) || base="$HEAD_SHA"
               echo "::notice::No earlier successful production deploy found; diffing against parent commit."
             fi
             if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
@@ -88,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${INDEXNOW_SUBMIT_SECRET:-}" ]; then
-            echo "::notice::INDEXNOW_SUBMIT_SECRET is not set as a GitHub repo secret; skipping IndexNow submission."
+            echo "::warning::INDEXNOW_SUBMIT_SECRET is not set as a GitHub repo secret; skipping IndexNow submission."
             exit 0
           fi
           body=$(node -e 'console.log(JSON.stringify({urls: JSON.parse(process.env.URLS)}))')
@@ -96,7 +98,7 @@ jobs:
             -X POST https://signalaf.com/api/indexnow \
             -H "Authorization: Bearer ${INDEXNOW_SUBMIT_SECRET}" \
             -H 'Content-Type: application/json' \
-            --data "$body" || echo 000)
+            --data "$body") || code=000
           # Print only mode and counts, never headers or the raw body.
           node -e '
             const code = process.argv[1];

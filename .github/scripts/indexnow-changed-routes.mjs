@@ -39,8 +39,9 @@ export function routeForFile(file) {
 
   const page = PAGE_FILE.exec(file);
   if (!page) return null;
-  const segments = (page[1] ?? "")
-    .split("/")
+  const raw = (page[1] ?? "").split("/");
+  if (raw.some((s) => s.startsWith("(."))) return null; // intercepting routes: (.)x (..)x (...)x
+  const segments = raw
     .filter((s) => s && !(s.startsWith("(") && s.endsWith(")"))); // route groups
   if (segments.some((s) => s.startsWith("[") || s.startsWith("@") || s.startsWith("_"))) {
     return null; // dynamic, parallel or private segments
@@ -108,7 +109,7 @@ function main() {
     routes = routesForFiles(changedFilesFromNameStatus(diff));
     if (routes.length > MAX_ROUTES) {
       console.error(
-        `${routes.length} page routes changed (> ${MAX_ROUTES}); not submitting automatically. ` +
+        `::warning::IndexNow: ${routes.length} page routes changed (> ${MAX_ROUTES}); not submitting automatically. ` +
           `Re-run the workflow manually with explicit paths for the pages that materially changed.`,
       );
       process.stdout.write("[]\n");

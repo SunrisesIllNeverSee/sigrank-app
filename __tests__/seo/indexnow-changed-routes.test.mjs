@@ -7,6 +7,10 @@
  *   node --experimental-strip-types --test __tests__/seo/indexnow-changed-routes.test.mjs
  */
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import {
   routeForFile,
@@ -41,6 +45,9 @@ test("dynamic, api, internal, auth and non-page files are skipped", () => {
     "lib/seo/sitemap-entries.ts",
     "content/blog/image.png",
     "app/about.md",
+    "app/feed/(.)photo/page.tsx",
+    "app/feed/(..)photo/page.tsx",
+    "app/(...)photo/page.tsx",
   ]) {
     assert.equal(routeForFile(f), null, f);
   }
@@ -77,4 +84,35 @@ test("urls are absolute on the site origin", () => {
     "https://signalaf.com/",
     "https://signalaf.com/x",
   ]);
+});
+
+test("CLI: explicit paths bypass the sweep cap", () => {
+  const r = spawnSync(
+    "node",
+    [".github/scripts/indexnow-changed-routes.mjs", "--paths", "/p0,/p1,/p2"],
+    { encoding: "utf8" },
+  );
+  assert.equal(r.status, 0);
+  assert.equal(JSON.parse(r.stdout).length, 3);
+});
+
+test("CLI: >25 changed routes -> [] on stdout and a ::warning:: on stderr", () => {
+  const script = new URL("../../.github/scripts/indexnow-changed-routes.mjs", import.meta.url).pathname;
+  const dir = mkdtempSync(join(tmpdir(), "indexnow-"));
+  const git = (...a) =>
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(dir, "README"), "x");
+  git("add", "."); git("commit", "-q", "-m", "a");
+  const base = git("rev-parse", "HEAD").stdout.trim();
+  for (let i = 0; i < 26; i++) {
+    mkdirSync(join(dir, `app/p${i}`), { recursive: true });
+    writeFileSync(join(dir, `app/p${i}/page.tsx`), "x");
+  }
+  git("add", "."); git("commit", "-q", "-m", "b");
+  const head = git("rev-parse", "HEAD").stdout.trim();
+  const r = spawnSync("node", [script, "--base", base, "--head", head], { cwd: dir, encoding: "utf8" });
+  assert.equal(r.status, 0);
+  assert.deepEqual(JSON.parse(r.stdout), []);
+  assert.match(r.stderr, /^::warning::IndexNow: 26 page routes/);
 });
