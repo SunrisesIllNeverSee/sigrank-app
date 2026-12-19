@@ -22,9 +22,14 @@ if [ "${VERCEL_ENV:-}" = "preview" ] && [ "${VERCEL_GIT_COMMIT_REF:-}" != "main"
   exit 0
 fi
 
-# Force a production build with [build] in the commit message (e.g. after an
-# env var change, which needs a fresh deployment to take effect).
-case "${VERCEL_GIT_COMMIT_MESSAGE:-}" in
+# Force a production (or main preview) build with [build] in the commit
+# subject line (e.g. after an env var change, which needs a fresh deployment
+# to take effect). Only the first line counts, so a squash-merge body that
+# merely mentions the flag does not trigger it. Feature-branch previews are
+# handled above and are not affected.
+subject="${VERCEL_GIT_COMMIT_MESSAGE:-}"
+subject="${subject%%$'\n'*}"
+case "$subject" in
   *"[build]"*)
     echo "[build] in commit message: building"
     exit 1
