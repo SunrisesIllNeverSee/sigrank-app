@@ -22,6 +22,15 @@ if [ "${VERCEL_ENV:-}" = "preview" ] && [ "${VERCEL_GIT_COMMIT_REF:-}" != "main"
   exit 0
 fi
 
+# Force a production build with [build] in the commit message (e.g. after an
+# env var change, which needs a fresh deployment to take effect).
+case "${VERCEL_GIT_COMMIT_MESSAGE:-}" in
+  *"[build]"*)
+    echo "[build] in commit message: building"
+    exit 1
+    ;;
+esac
+
 # Compare against the last deployed commit when Vercel provides it, so a
 # multi-commit push is judged on all its commits, not only the newest one.
 base="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"
