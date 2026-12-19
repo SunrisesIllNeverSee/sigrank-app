@@ -72,6 +72,7 @@ export const ROUTE_CLASSES: Record<string, RouteClass> = {
   "/learn": "SUPPORTED",
   "/developers": "SUPPORTED",
   "/sandbox": "SUPPORTED",
+  "/referee": "SUPPORTED", // Interactive AI Referee landing page (#574); static HTML via rewrite, canonical tag set
   "/fieldhub": "CORE", // primary-nav "Field" since the redesign; `fieldhub-page` flag fails open on page + nav (404 only on an explicit off) — promoted 2026-10-22 search closeout
   "/platforms": "SUPPORTED",
   "/standard/open-vs-proprietary": "SUPPORTED",

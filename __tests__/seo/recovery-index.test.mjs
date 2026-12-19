@@ -104,6 +104,8 @@ function routeExists(path) {
       BOARD_WINDOWS.some((w) => w.slug === board[1])
     );
   }
+  // Static pages served by a next.config.ts rewrite to a file under public/.
+  if (path === "/referee") return existsSync(join(ROOT, "public/referee-app/index.html"));
   const blog = path.match(/^\/blog\/([a-z0-9-]+)$/);
   if (blog) {
     return (

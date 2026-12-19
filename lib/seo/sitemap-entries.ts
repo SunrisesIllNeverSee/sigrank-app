@@ -96,6 +96,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   { path: "/science", priority: 0.7, changeFrequency: "monthly" },
   { path: "/research", priority: 0.8, changeFrequency: "monthly" },
   { path: "/compare", priority: 0.7, changeFrequency: "weekly" },
+  { path: "/referee", priority: 0.6, changeFrequency: "monthly" }, // static page served by a next.config.ts rewrite to /referee-app/index.html
   { path: "/mcp", priority: 0.8, changeFrequency: "weekly" },
   { path: "/plugin", priority: 0.7, changeFrequency: "weekly" },
   { path: "/wiki", priority: 0.7, changeFrequency: "weekly" },
