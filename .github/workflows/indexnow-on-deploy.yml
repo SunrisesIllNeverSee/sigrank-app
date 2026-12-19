@@ -1,0 +1,113 @@
+name: IndexNow on deploy
+
+# After a successful PRODUCTION deploy, tell IndexNow (Bing, Yandex, ...) about
+# the page routes that changed in that deploy, and only those. Owner rule: one
+# submission per material change, never the whole site. Google Indexing API is
+# banned and is not used here. The route (/api/indexnow) still filters to the
+# intended indexable set and is dry-run unless INDEXNOW_ENABLED=true in Vercel.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "Explicit paths to submit, comma or space separated (e.g. /methodology,/blog/x). Skips the diff."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  # Unique per deployment: a shared group would drop older PENDING runs and a
+  # middle deploy's pages would never be submitted.
+  group: indexnow-on-deploy-${{ github.event.deployment.id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit changed pages to IndexNow
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find changed page URLs
+        id: urls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.deployment.sha }}
+          DEPLOY_ID: ${{ github.event.deployment.id }}
+          EXPLICIT_PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EXPLICIT_PATHS:-}" ]; then
+            urls=$(node .github/scripts/indexnow-changed-routes.mjs --paths "$EXPLICIT_PATHS")
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "::notice::workflow_dispatch without paths: nothing to submit."
+            urls='[]'
+          else
+            # Previous successful Production deploy older than this one.
+            base=""
+            while read -r id sha; do
+              [ "$id" -lt "$DEPLOY_ID" ] || continue
+              state=$(gh api "repos/$REPO/deployments/$id/statuses?per_page=10" \
+                --jq '[.[].state] | if index("success") then "success" else "other" end')
+              if [ "$state" = "success" ]; then base="$sha"; break; fi
+            done < <(gh api "repos/$REPO/deployments?environment=Production&per_page=30" \
+              --jq '.[] | "\(.id) \(.sha)"')
+            if [ -z "$base" ]; then
+              base=$(git rev-parse "${HEAD_SHA}^" 2>/dev/null) || base="$HEAD_SHA"
+              echo "::notice::No earlier successful production deploy found; diffing against parent commit."
+            fi
+            if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "::notice::Base commit not available; skipping."
+              base="$HEAD_SHA"
+            fi
+            urls=$(node .github/scripts/indexnow-changed-routes.mjs --base "$base" --head "$HEAD_SHA")
+          fi
+          count=$(node -e 'console.log(JSON.parse(process.argv[1]).length)' "$urls")
+          echo "Page URLs to submit: $count"
+          if [ "$count" -gt 0 ]; then node -e 'for (const u of JSON.parse(process.argv[1])) console.log(" - " + u)' "$urls"; fi
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "urls=$urls" >> "$GITHUB_OUTPUT"
+
+      - name: Submit to IndexNow
+        if: steps.urls.outputs.count != '0'
+        env:
+          INDEXNOW_SUBMIT_SECRET: ${{ secrets.INDEXNOW_SUBMIT_SECRET }}
+          URLS: ${{ steps.urls.outputs.urls }}
+        run: |
+          set -euo pipefail
+          if [ -z "${INDEXNOW_SUBMIT_SECRET:-}" ]; then
+            echo "::warning::INDEXNOW_SUBMIT_SECRET is not set as a GitHub repo secret; skipping IndexNow submission."
+            exit 0
+          fi
+          body=$(node -e 'console.log(JSON.stringify({urls: JSON.parse(process.env.URLS)}))')
+          code=$(curl -sS -o resp.json -w '%{http_code}' --max-time 60 \
+            -X POST https://signalaf.com/api/indexnow \
+            -H "Authorization: Bearer ${INDEXNOW_SUBMIT_SECRET}" \
+            -H 'Content-Type: application/json' \
+            --data "$body") || code=000
+          # Print only mode and counts, never headers or the raw body.
+          node -e '
+            const code = process.argv[1];
+            let r = {};
+            try { r = JSON.parse(require("fs").readFileSync("resp.json", "utf8")); } catch {}
+            const n = (x) => (Array.isArray(x) ? x.length : x ?? 0);
+            console.log(`HTTP ${code} mode=${r.mode ?? "n/a"} submitted=${n(r.submitted)} wouldSubmit=${n(r.wouldSubmit)} rejected=${n(r.rejected)}`);
+          ' "$code"
+          if [ "$code" != "200" ]; then
+            echo "::error::IndexNow submission returned HTTP $code"
+            exit 1
+          fi
