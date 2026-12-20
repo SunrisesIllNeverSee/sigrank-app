@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import robots from "@/app/robots";
+import robots, { robotsWithSchemaMap } from "@/app/robots";
 import { isGoogleOnlyNoindex } from "@/lib/seo/search-index-policy";
 import {
   buildIntendedUrlSet,
@@ -29,6 +29,15 @@ describe("robots.txt", () => {
     }
     const star = rules.find((r) => r.userAgent === "*") as unknown as { disallow: string[] };
     expect(star.disallow).toEqual(["/api/", "/auth/", "/internal/"]);
+  });
+  it("explicitly declares content-use permissions in the default group", () => {
+    const text = robotsWithSchemaMap(`${ORIGIN}/schemamap.xml`);
+    const groups = text.split("\n\n");
+    const defaultGroup = groups.find((group) => group.startsWith("User-Agent: *\n"));
+    expect(defaultGroup).toContain("Content-Signal: search=yes, ai-input=yes, ai-train=yes\n");
+    expect(text.match(/^Content-Signal:/gm)).toHaveLength(1);
+    expect(text).toContain(`schemamap: ${ORIGIN}/schemamap.xml`);
+    expect(text).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
   });
 });
 

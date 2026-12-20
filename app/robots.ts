@@ -138,6 +138,9 @@ export function robotsWithSchemaMap(schemaMap: string): string {
       ["Disallow", rule.disallow ?? []],
     ] as const) {
       for (const value of Array.isArray(values) ? values : [values]) lines.push(`${label}: ${value}`);
+      if (label === "User-Agent" && values === "*") {
+        lines.push("Content-Signal: search=yes, ai-input=yes, ai-train=yes");
+      }
     }
     if (rule.crawlDelay !== undefined) lines.push(`Crawl-delay: ${rule.crawlDelay}`);
     lines.push("");
