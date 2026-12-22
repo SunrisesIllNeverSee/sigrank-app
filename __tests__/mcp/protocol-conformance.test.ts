@@ -484,6 +484,23 @@ describe("Tools", () => {
     expect(payload.windows.map((entry: { window: string }) => entry.window)).toEqual(expected);
   });
 
+  it.each([
+    ["reports", { "7d": { input: 100 }, "30d": pilotPillars }, ["7d"]],
+    ["omits", { "30d": pilotPillars }, undefined],
+  ])("rank_windows %s skipped_windows next to scored windows", async (_case, args, expected) => {
+    const response = await POST(makePostRequest(makeJsonRpc("tools/call", {
+      name: "rank_windows", arguments: args,
+    }, 64)));
+    const body = await parseResponseBody(response);
+    expect(body.error).toBeUndefined();
+    const result = body.result as { isError?: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> };
+    expect(result.isError).not.toBe(true);
+    const payload = JSON.parse(result.content[0].text);
+    expect(result.structuredContent).toEqual(payload);
+    expect(payload.skipped_windows?.map((entry: { window: string }) => entry.window)).toEqual(expected);
+    if (expected) expect(payload.skipped_windows[0].reason).toContain("Missing: output, cache_read, cache_write");
+  });
+
   it("rank_windows names the incomplete window and missing fields", async () => {
     const response = await POST(makePostRequest(makeJsonRpc("tools/call", {
       name: "rank_windows", arguments: { "30d": { input: 100 } },

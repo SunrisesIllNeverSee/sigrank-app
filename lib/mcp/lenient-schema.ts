@@ -59,12 +59,16 @@ export function exampleArguments(schema: Json): Json {
   return Object.fromEntries(required.map((k) => [k, sampleValue(props[k])]));
 }
 
-export function validationHelp(toolName: string, schema: Json): string {
+/**
+ * `example` replaces the generated example for tools with no required fields
+ * that still reject an empty call.
+ */
+export function validationHelp(toolName: string, schema: Json, example?: Json): string {
   const required = Array.isArray(schema.required) ? (schema.required as string[]) : [];
   const props = Object.keys((schema.properties ?? {}) as Json);
-  const fields = required.length ? `Required fields: ${required.join(", ")}.` : "No fields are required.";
+  const fields = required.length ? `Required fields: ${required.join(", ")}.` : example ? "No single field is always required, but an empty call is rejected." : "No fields are required.";
   const optional = props.filter((p) => !required.includes(p));
-  return `${fields}${optional.length ? ` Optional: ${optional.join(", ")}.` : ""} Example call: ${toolName} ${JSON.stringify(exampleArguments(schema))}`;
+  return `${fields}${optional.length ? ` Optional: ${optional.join(", ")}.` : ""} Example call: ${toolName} ${JSON.stringify(example ?? exampleArguments(schema))}`;
 }
 
 export function editDistance(a: string, b: string): number {
@@ -95,11 +99,11 @@ function safeKey(key: string): string {
   return key.replace(/[^A-Za-z0-9_.-]/g, "?").slice(0, 40);
 }
 
-export function lenientInputSchema(toolName: string, schema: Json): StandardSchemaWithJSON<Json, Json> {
+export function lenientInputSchema(toolName: string, schema: Json, example?: Json): StandardSchemaWithJSON<Json, Json> {
   const strict = fromJsonSchema(schema) as StandardSchemaWithJSON<Json, Json>;
   const known = new Set(Object.keys((schema.properties ?? {}) as Json));
   const dropUnknown = schema.additionalProperties === false;
-  const help = validationHelp(toolName, schema);
+  const help = validationHelp(toolName, schema, example);
   return {
     "~standard": {
       ...strict["~standard"],

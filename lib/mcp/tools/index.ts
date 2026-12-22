@@ -504,6 +504,24 @@ export const LOCAL_TOOL_COUNT = 25;
 /** Tools that return user-supplied profile text; their advertised description carries an untrusted-data notice. */
 export const NAME_BEARING_TOOLS: ReadonlySet<string> = new Set(["get_leaderboard", "get_operator", "benchmark_me", "compare_to_field", "operator_gap", "field_anomaly", "who_operates_like_me", "operator_signature"]);
 
+const EXAMPLE_PILLARS = JSON.parse(PILLAR_EXAMPLE) as Record<string, number>;
+
+/**
+ * Example arguments for tools that have no required fields but still reject an
+ * empty call. Shown in validation errors; not part of the advertised schema.
+ */
+export const EXAMPLE_ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
+  rank_windows: { "30d": EXAMPLE_PILLARS },
+  operator_gap: {
+    a_input: 1000000, a_output: 50000, a_cache_read: 20000000, a_cache_write: 500000,
+    b_input: 1000000, b_output: 25000, b_cache_read: 10000000, b_cache_write: 500000,
+  },
+  benchmark_me: EXAMPLE_PILLARS,
+  compare_to_field: EXAMPLE_PILLARS,
+  operator_signature: EXAMPLE_PILLARS,
+  who_operates_like_me: EXAMPLE_PILLARS,
+};
+
 /** Empty results that came from a failed read (as opposed to a genuinely empty board). */
 const FAILED_READS = new WeakSet<object>();
 
@@ -1187,14 +1205,14 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
   if (name === "rank_windows") {
     const WINDOW_KEYS = ["7d", "30d", "90d", "all"] as const;
     const windows: Array<Record<string, unknown>> = [];
-    const invalidWindows: string[] = [];
+    const skippedWindows: Array<{ window: string; reason: string }> = [];
     for (const wk of WINDOW_KEYS) {
       const w = args[wk];
       if (!w || typeof w !== "object" || Array.isArray(w)) continue;
       const wArgs = w as Record<string, unknown>;
       const parsed = parsePillars(wArgs);
       if ("error" in parsed) {
-        invalidWindows.push(`${wk}: ${pillarErrorMessage(wArgs)}`);
+        skippedWindows.push({ window: wk, reason: pillarErrorMessage(wArgs) });
         continue;
       }
       const c = cascade(parsed.input, parsed.output, parsed.cacheCreate, parsed.cacheRead);
@@ -1209,10 +1227,11 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
       });
     }
     if (windows.length === 0) {
-      return textResult({ code: "invalid_arguments", message: ["rank_windows requires at least one window (7d, 30d, 90d, or all) with valid token pillars.", ...invalidWindows, `Example: {"30d": ${PILLAR_EXAMPLE}}.`].join(" ") }, true);
+      return textResult({ code: "invalid_arguments", message: ["rank_windows requires at least one window (7d, 30d, 90d, or all) with valid token pillars.", ...skippedWindows.map((s) => `${s.window}: ${s.reason}`), `Example: {"30d": ${PILLAR_EXAMPLE}}.`].join(" ") }, true);
     }
     return textResult({
       windows,
+      ...(skippedWindows.length ? { skipped_windows: skippedWindows } : {}),
       note: "Local preview only — use the npm package (npx sigrank) to submit to the board.",
     });
   }

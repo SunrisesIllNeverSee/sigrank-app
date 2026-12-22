@@ -61,6 +61,19 @@ describe("remote sigrank input validation", () => {
     expect(text).toMatch(/did you mean \\"cache_write\\"/);
   });
 
+  it.each([
+    ["rank_windows", { "30d": { input: "100" } }],
+    ["operator_gap", { a_input: "100" }],
+  ])("%s answers a wrong type with an example call that works", async (name, args) => {
+    const out = await callTool(name, args);
+    expect(out.result.isError).toBe(true);
+    const example = (out.result.content[0].text as string).match(new RegExp(`Example call: ${name} (\\{.*\\})`))?.[1];
+    expect(example).toBeTruthy();
+    const retry = await callTool(name, JSON.parse(example!));
+    expect(retry.error).toBeUndefined();
+    expect(retry.result.isError, retry.result.content[0].text).toBeFalsy();
+  });
+
   it("builds example arguments from required fields", () => {
     expect(exampleArguments({ required: ["a", "b"], properties: { a: { type: "number" }, b: { type: "string", enum: ["x"] } } })).toEqual({ a: 1000, b: "x" });
     expect(exampleArguments({
