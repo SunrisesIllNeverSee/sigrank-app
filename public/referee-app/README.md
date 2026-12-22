@@ -5,7 +5,8 @@ Referee saves the last 60 seconds of your screen with that session's
 telemetry, has a model rule on what went wrong, and puts the verdict on your
 desktop with three moves: copy the fix to the agent, show what is needed from
 you, or mark it a wrong call. Agents can also report a fix and wait for your
-Go ahead. Nothing is fixed without that answer.
+Go ahead. No answer means no. The Referee does not block an agent's other
+actions.
 
 This is an unsigned source preview. Read the source before you install it.
 
