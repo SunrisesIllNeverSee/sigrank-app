@@ -466,6 +466,58 @@ describe("Tools", () => {
     expect(parsed.leverage).toBeNull();
   });
 
+  const pilotPillars = { input: 100, output: 10, cache_read: 0, cache_write: 0 };
+
+  it.each([
+    ["one window", { "30d": pilotPillars }, ["30d"]],
+    ["multiple windows", { "7d": pilotPillars, "30d": pilotPillars, "90d": pilotPillars, all: pilotPillars }, ["7d", "30d", "90d", "all"]],
+    ["valid plus incomplete window", { "7d": { input: 100 }, "30d": pilotPillars }, ["30d"]],
+  ])("rank_windows scores %s", async (_case, args, expected) => {
+    const response = await POST(makePostRequest(makeJsonRpc("tools/call", {
+      name: "rank_windows", arguments: args,
+    }, 61)));
+    const body = await parseResponseBody(response);
+    expect(body.error).toBeUndefined();
+    const result = body.result as { isError?: boolean; content: { text: string }[] };
+    expect(result.isError).not.toBe(true);
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.windows.map((entry: { window: string }) => entry.window)).toEqual(expected);
+  });
+
+  it("rank_windows names the incomplete window and missing fields", async () => {
+    const response = await POST(makePostRequest(makeJsonRpc("tools/call", {
+      name: "rank_windows", arguments: { "30d": { input: 100 } },
+    }, 62)));
+    const body = await parseResponseBody(response);
+    const result = body.result as { isError?: boolean; content: { text: string }[] };
+    expect(result.isError).toBe(true);
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.message).toContain("30d: ");
+    expect(payload.message).toContain("Missing: output, cache_read, cache_write");
+  });
+
+  it.each([true, false])("operator_gap handles explicit pillars with complete B = %s", async complete => {
+    const args = {
+      a_input: 100, a_output: 10, a_cache_read: 0, a_cache_write: 0,
+      ...(complete ? { b_input: 200, b_output: 20, b_cache_read: 0, b_cache_write: 0 } : {}),
+    };
+    const response = await POST(makePostRequest(makeJsonRpc("tools/call", {
+      name: "operator_gap", arguments: args,
+    }, 63)));
+    const body = await parseResponseBody(response);
+    expect(body.error).toBeUndefined();
+    const result = body.result as { isError?: boolean; content: { text: string }[] };
+    const payload = JSON.parse(result.content[0].text);
+    if (complete) {
+      expect(result.isError).not.toBe(true);
+      expect(payload).toHaveProperty("yield_gap");
+    } else {
+      expect(result.isError).toBe(true);
+      expect(payload.message).toContain("Operator B:");
+      expect(payload.message).toContain("b_codename");
+    }
+  });
+
   it("tools/call rank_paste with invalid args returns SDK validation error", async () => {
     const res = await POST(
       makePostRequest(
