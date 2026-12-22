@@ -139,6 +139,18 @@ describe("no tool arguments or responses on PostHog $mcp_* events", () => {
     expect(out.$mcp_tool_name).toBe("t");
     expect(out.$mcp_duration_ms).toBe(5);
   });
+
+  it.each(["$mcp_input_required", "$mcp_tool_call"])("beforeSend deletes input questions and answers from %s", event => {
+    const out = (mcpAnalyticsOptions(["t"]).beforeSend!({
+      event,
+      properties: {
+        $mcp_tool_name: "t", $mcp_client_name: "claude-ai", $mcp_input_request_methods: ["elicitation/create"],
+        $mcp_input_requests: { q: { message: "secret question" } }, $mcp_input_responses: { q: { action: "accept" } },
+      },
+    } as never) as { properties: Record<string, unknown> }).properties;
+    for (const k of ["$mcp_input_requests", "$mcp_input_responses"]) expect(out, k).not.toHaveProperty(k);
+    expect(out.$mcp_tool_name).toBe("t");
+  });
 });
 
 describe("mcp_error_category on PostHog $mcp_* events", () => {

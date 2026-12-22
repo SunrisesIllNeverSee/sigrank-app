@@ -48,6 +48,8 @@ const UNSAFE_MCP_PROPS = new Set([
   "$mcp_intent",
   "$mcp_intent_source",
   "$mcp_missing_capability",
+  "$mcp_input_requests",
+  "$mcp_input_responses",
 ]);
 
 export type KnownTools = readonly string[] | ((name: string) => boolean);
