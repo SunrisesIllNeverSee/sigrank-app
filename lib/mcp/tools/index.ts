@@ -299,7 +299,7 @@ export const TOOLS = [
     outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.rank_windows,
     title: "Rank Windows — Multi-Window Cascade",
     description:
-      "Score up to 4 time windows (7d, 30d, 90d, all-time) in one call. Each window is scored independently with the full cascade (Υ, SNR, Leverage, Velocity, 10xDEV, class). Omit windows you don't have — partial input is allowed (1-4 windows). Does NOT submit to the board.",
+      "Score up to 4 time windows (7d, 30d, 90d, all) in one call. Each window is scored independently (Υ, SNR, Leverage, Velocity, 10xDEV, class). Omit windows you don't have. Nest all four numeric counts under a window key, e.g. " + `{"30d": ${PILLAR_EXAMPLE}}` + ". Does NOT submit to the board.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -1187,12 +1187,16 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
   if (name === "rank_windows") {
     const WINDOW_KEYS = ["7d", "30d", "90d", "all"] as const;
     const windows: Array<Record<string, unknown>> = [];
+    const invalidWindows: string[] = [];
     for (const wk of WINDOW_KEYS) {
       const w = args[wk];
       if (!w || typeof w !== "object" || Array.isArray(w)) continue;
       const wArgs = w as Record<string, unknown>;
       const parsed = parsePillars(wArgs);
-      if ("error" in parsed) continue;
+      if ("error" in parsed) {
+        invalidWindows.push(`${wk}: ${pillarErrorMessage(wArgs)}`);
+        continue;
+      }
       const c = cascade(parsed.input, parsed.output, parsed.cacheCreate, parsed.cacheRead);
       windows.push({
         window: wk,
@@ -1205,7 +1209,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
       });
     }
     if (windows.length === 0) {
-      return textResult({ code: "invalid_arguments", message: "rank_windows requires at least one window (7d, 30d, 90d, or all) with valid token pillars." }, true);
+      return textResult({ code: "invalid_arguments", message: ["rank_windows requires at least one window (7d, 30d, 90d, or all) with valid token pillars.", ...invalidWindows, `Example: {"30d": ${PILLAR_EXAMPLE}}.`].join(" ") }, true);
     }
     return textResult({
       windows,
