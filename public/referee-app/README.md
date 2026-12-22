@@ -35,11 +35,13 @@ old `~/Applications/SignalAF` aside first.
 
 **Security update, December 22, 2026 (version 2026.12.22-community.2):** if you
 downloaded the Referee before this date, please update. Earlier versions had a
-weakness that could let a web page open in your browser send requests to the
-Referee on your Mac.
+weakness that could let a web page open in your browser act in the Referee on
+your Mac, including answering a report. This version blocks that.
 
-Known limit: a program already running on your Mac can answer a report in your
-place. Go ahead is not access control. See `KNOWN-LIMITS.md` in the download.
+Known limits: a program already running on your Mac can answer a report in your
+place. Go ahead is not access control. A web page may still be able to keep the
+verdict popup from opening; it cannot answer or change anything, and the
+verdict stays in the hub. `KNOWN-LIMITS.md` in the download covers the rest.
 
 ## Modes
 
