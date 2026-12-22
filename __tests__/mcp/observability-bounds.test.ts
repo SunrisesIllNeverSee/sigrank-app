@@ -149,6 +149,19 @@ describe("no tool arguments or responses on PostHog $mcp_* events", () => {
     expect((out.$mcp_vendor_client as string).length).toBeLessThanOrEqual(64);
   });
 
+  it("bounds the client-declared capability names @posthog/mcp 1.15+ records", () => {
+    const send = (value: unknown) => (mcpAnalyticsOptions().beforeSend as unknown as (e: unknown) => { properties: Record<string, unknown> })({
+      event: "$mcp_tool_call",
+      properties: { $mcp_tool_name: "t", $mcp_client_name: "claude-ai", $mcp_client_capabilities: value },
+    }).properties;
+    expect(send(["elicitation.form", "sampling"]).$mcp_client_capabilities).toEqual(["elicitation.form", "sampling"]);
+    expect(send([]).$mcp_client_capabilities).toEqual([]);
+    const hostile = send(["me@example.com;" + "z".repeat(200), 7, ...Array.from({ length: 60 }, (_, n) => `cap${n}`)]).$mcp_client_capabilities as string[];
+    expect(hostile.length).toBeLessThanOrEqual(16);
+    for (const name of hostile) expect(name).toMatch(/^[A-Za-z0-9._/+ -]{1,64}$/);
+    expect(send("free text")).not.toHaveProperty("$mcp_client_capabilities");
+  });
+
   it.each(["$mcp_input_required", "$mcp_tool_call"])("beforeSend deletes input questions and answers from %s", event => {
     const out = (mcpAnalyticsOptions(["t"]).beforeSend!({
       event,
