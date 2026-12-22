@@ -17,6 +17,17 @@ bump its `ver` and record the delta here; patterns live in
 | `days100` | 100 DAYS CONSISTENT | 1 | yellow/orange/red | 3×3 | `account_age_days ≥ 100` — profile BADGES row |
 | `tokens10m` | 10M TOKENS MILESTONE | 1 | cyan + white | 3×3 | reserved — wire when a total-tokens milestone is in the payload |
 
+## Verification semantics
+
+Operator identity verification (`operators.verification_status`) is distinct
+from submission verification (`snapshot_submissions.verification_tier`). A
+scored, cryptographically verified snapshot establishes the enrolled device’s
+submission provenance, not the real-world identity of its operator. Claiming
+a profile or submitting a verified snapshot does not grant an identity badge.
+Existing explicit identity statuses remain authoritative; an identity upgrade
+requires separate documented evidence and authorization. Ranking eligibility
+is unchanged.
+
 ## Render rules (v1)
 
 - **Avatar corner** (`.avbd`): `verified` only — top-left overlay on

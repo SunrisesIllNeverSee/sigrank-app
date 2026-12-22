@@ -445,7 +445,8 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
         </p>
         {win.slug === "all" && (
           <p className="mt-4 border-t border-bg-border-subtle pt-4 font-sans text-xs leading-relaxed text-text-muted">
-            This board shows claimed operators with verified submissions. The
+            This board shows claimed operators with recorded telemetry. Submission
+            verification is separate from profile identity verification. The
             historic seed archive (the original board, including the seed
             corpus) is at{" "}
             <Link

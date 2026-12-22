@@ -43,7 +43,7 @@ const HALL_FAQS = [
   {
     question: "Who qualifies for the AI Operator Hall of Fame?",
     answer:
-      "The AI Operator Hall of Fame shows claimed operators with real verified submissions. Operators who have enrolled, submitted signed token telemetry snapshots, and have active status appear in the Hall. Seed and scraped data are excluded from the Active scope — only real users are in the record book.",
+      "The AI Operator Hall of Fame shows claimed, non-retired operators with recorded telemetry. Signed submissions are verified by the submission pipeline; this is separate from the operator profile’s identity verification badge. Unclaimed seed profiles are excluded from the Hall.",
   },
   {
     question: "How many metric boards are in the AI Operator Hall of Fame?",

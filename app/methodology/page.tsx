@@ -332,9 +332,10 @@ export default async function MethodologyPage() {
             session per platform.
           </li>
           <li>
-            <strong className="text-text-primary">Verification:</strong> each
-            snapshot is ed25519-signed and verified server-side; replay and
-            plausibility guards apply.
+            <strong className="text-text-primary">Submission verification:</strong>
+            signed snapshots are verified server-side using Ed25519; replay and
+            plausibility guards apply. Operator identity verification is a
+            separate profile status and is not granted by a signed submission.
           </li>
           <li>
             <strong className="text-text-primary">Windows:</strong> operators
