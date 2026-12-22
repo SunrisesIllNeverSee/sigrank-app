@@ -156,9 +156,11 @@ describe("no tool arguments or responses on PostHog $mcp_* events", () => {
     }).properties;
     expect(send(["elicitation.form", "sampling"]).$mcp_client_capabilities).toEqual(["elicitation.form", "sampling"]);
     expect(send([]).$mcp_client_capabilities).toEqual([]);
+    const long = "extensions.io.modelcontextprotocol/enterprise-managed-authorization";
+    expect(send([long]).$mcp_client_capabilities).toEqual([long]);
     const hostile = send(["me@example.com;" + "z".repeat(200), 7, ...Array.from({ length: 60 }, (_, n) => `cap${n}`)]).$mcp_client_capabilities as string[];
-    expect(hostile.length).toBeLessThanOrEqual(16);
-    for (const name of hostile) expect(name).toMatch(/^[A-Za-z0-9._/+ -]{1,64}$/);
+    expect(hostile).toHaveLength(32);
+    for (const name of hostile) expect(name).toMatch(/^cap\d+$/);
     expect(send("free text")).not.toHaveProperty("$mcp_client_capabilities");
   });
 

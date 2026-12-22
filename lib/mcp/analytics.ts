@@ -122,11 +122,15 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
           else delete props[k];
         }
       }
-      // Capability names are client-supplied too (@posthog/mcp 1.15+): same bounds, at most 16 names.
+      // Capability names are client-supplied too (@posthog/mcp 1.15+). Keep whole names only, in the SDK's
+      // own limits (32 names, 128 characters) and a restricted charset; drop the rest instead of cutting them.
       if ("$mcp_client_capabilities" in props) {
         const names = props.$mcp_client_capabilities;
-        if (Array.isArray(names)) props.$mcp_client_capabilities = names.slice(0, 16).map(boundClientField).filter(Boolean);
-        else delete props.$mcp_client_capabilities;
+        if (Array.isArray(names)) {
+          props.$mcp_client_capabilities = names
+            .filter(n => typeof n === "string" && /^[A-Za-z0-9._/+-]{1,128}$/.test(n))
+            .slice(0, 32);
+        } else delete props.$mcp_client_capabilities;
       }
       return event;
     },
