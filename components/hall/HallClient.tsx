@@ -85,7 +85,7 @@ export function HallClient({ windowsData, windowsDataAll }: Props) {
   const scope = scopeParam === "all" ? "all" : "active";
 
   // Filter the selected window's data by scope, then platform + class.
-  // Active scope: only claimed operators with real verified submissions.
+  // Active scope: claimed, non-retired operators with recorded telemetry.
   // All scope: everyone (the full field, including seed data).
   const baseRows = useMemo(() => {
     const source = scope === "all" && windowsDataAll

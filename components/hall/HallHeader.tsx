@@ -109,7 +109,7 @@ export function HallHeader({ platform, windowSlug, classScope, scope }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Active/All scope toggle — Active = real verified users, All = full field including seed data. */}
+      {/* Active/All scope toggle — Active = claimed operators, All = available Hall records. */}
       <div className="flex items-center gap-2">
         <span className="font-sans text-[10px] uppercase tracking-wider text-text-muted">
           Scope
@@ -140,8 +140,8 @@ export function HallHeader({ platform, windowSlug, classScope, scope }: Props) {
         </div>
         <span className="font-sans text-[10px] text-text-muted">
           {scope === "active"
-            ? "Verified operators with real submissions"
-            : "Full field including seeded data"}
+            ? "Claimed operators with recorded telemetry"
+            : "All available Hall records"}
         </span>
       </div>
 

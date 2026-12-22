@@ -359,8 +359,8 @@ export function HallWorkspace({ windowsData, windowsDataAll }: Props) {
         </div>
         <p className="ws-note" style={{ marginTop: 8 }}>
           {scope === "active"
-            ? "Verified operators with real submissions"
-            : "Full field including seeded data"}
+            ? "Claimed operators with recorded telemetry"
+            : "All available Hall records"}
         </p>
       </div>
 
