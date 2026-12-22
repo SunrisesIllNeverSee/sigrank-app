@@ -9,7 +9,7 @@ page renders on deterministic mock data when no Supabase credentials are present
 
 | File                          | Purpose                                                                                                                                       |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrations/`                 | Migration files 0001–0055 (early ones numbered, later ones timestamp-prefixed). **Source of truth for the schema.** Ledger-reconciled 2026-07-31 — see "Migration ledger" below. |
+| `migrations/`                 | Migration files 0001–0070 (early ones numbered, later ones timestamp-prefixed). **Source of truth for the schema.** Ledger-reconciled 2026-07-31 — see "Migration ledger" below. |
 | `seeds/`                      | Seed data files (`tokscale_seed_full.sql`, `tokscale_seed_preview.sql`). NOT migrations — relocated out of `migrations/` during reconcile.   |
 | `seed.sql`                    | Ruleset v1.0, 16 badges (BG.01–BG.16), MO§ES operator + snapshot + rank + cached board, `system_stats` singleton. Mirrors `lib/data/mock.ts`. |
 | `policies.sql`                | Enables RLS on every table; public read-only on public tables; writes are service-role only (Phase-2 owner writes deferred).                  |
@@ -90,6 +90,18 @@ mapping table at 0023.
    already skipping them due to filename pattern mismatch).
 7. Verified: `db push --dry-run` → "Remote database is up to date." Ledger
    count = 32, local file count = 32, all matched.
+
+### Version check after applying a migration
+
+The filename's timestamp must equal the version recorded in production. Applying
+a migration through the Dashboard or MCP records a new timestamp, so afterwards
+run `supabase migration list --linked` and, if a row has only one side filled,
+rename the local file to the remote version. A mismatch makes the Supabase
+Preview check fail on every merge with "Remote migration versions not found in
+local migrations directory".
+
+Reconciled again 2026-12-22: 0060 was renamed from `20261125120000` to its
+production version `20261125133638` (same SQL). Local and remote match 1:1.
 
 ### Ledger at reconcile time (32 entries — more migrations have landed since; `migrations/` is authoritative)
 
