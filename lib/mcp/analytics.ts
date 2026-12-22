@@ -48,6 +48,8 @@ const UNSAFE_MCP_PROPS = new Set([
   "$mcp_intent",
   "$mcp_intent_source",
   "$mcp_missing_capability",
+  "$mcp_input_requests",
+  "$mcp_input_responses",
 ]);
 
 export type KnownTools = readonly string[] | ((name: string) => boolean);
@@ -112,8 +114,8 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
       for (const k of Object.keys(props)) {
         if (UNSAFE_MCP_PROPS.has(k) || k.startsWith("$mcp_feedback")) delete props[k];
       }
-      // clientInfo name/version are client-supplied: keep only bounded copies (<= 64 chars, restricted charset).
-      for (const k of ["$mcp_client_name", "$mcp_client_version"] as const) {
+      // clientInfo name/version and the vendor client header are client-supplied: keep only bounded copies (<= 64 chars, restricted charset).
+      for (const k of ["$mcp_client_name", "$mcp_client_version", "$mcp_vendor_client"] as const) {
         if (k in props) {
           const bounded = boundClientField(props[k]);
           if (bounded) props[k] = bounded;
