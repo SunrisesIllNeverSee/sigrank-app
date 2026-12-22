@@ -26,7 +26,7 @@ import {
 import { instrumentMcp } from "@/lib/mcp/analytics";
 import { lenientInputSchema, IGNORED_ARGUMENTS_KEY } from "@/lib/mcp/lenient-schema";
 import { posthogMcp } from "@/lib/mcp/posthog";
-import { TOOLS, NAME_BEARING_TOOLS, callTool } from "@/lib/mcp/tools";
+import { TOOLS, NAME_BEARING_TOOLS, EXAMPLE_ARGUMENTS, callTool } from "@/lib/mcp/tools";
 import { isExchangeTool } from "@/lib/exchange/mcp-server";
 import { UNTRUSTED_TEXT_NOTICE } from "@/lib/mcp/untrusted";
 import { RESOURCES, readResource } from "@/lib/mcp/resources";
@@ -88,7 +88,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     const toolName = tool.name;
     // Unknown extra properties are ignored (not rejected); validation errors
     // list the required fields and an example call.
-    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>);
+    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[toolName]);
     const outputSchema =
       "outputSchema" in tool && tool.outputSchema
         ? (fromJsonSchema(

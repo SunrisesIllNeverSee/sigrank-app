@@ -636,6 +636,21 @@ describe("advertised result schemas", () => {
   });
 });
 
+it("suggests a working example call for every tool without required fields", async () => {
+  const { TOOLS, EXAMPLE_ARGUMENTS } = await import("@/lib/mcp/tools");
+  const { validationHelp } = await import("@/lib/mcp/lenient-schema");
+  const { getLeaderboard } = await import("@/lib/board");
+  vi.mocked(getLeaderboard).mockResolvedValue(Array.from({ length: 8 }, (_, i) => ({ ...mockRow, operator: { ...mockOperator, codename: `example-${i}` }, global_rank: i + 1 })) as never);
+  const tools = TOOLS.filter((t) => !(t.inputSchema as { required?: readonly string[] }).required?.length);
+  expect(tools.length).toBeGreaterThan(0);
+  for (const tool of tools) {
+    const help = validationHelp(tool.name, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[tool.name]);
+    const example = JSON.parse(help.split(`Example call: ${tool.name} `)[1]);
+    const raw = await callTool(tool.name, example, undefined!);
+    expect(raw.isError, `${tool.name}: ${raw.content[0].text}`).not.toBe(true);
+  }
+});
+
 it("describes every advertised input property, including nested pillars", async () => {
   const { TOOLS } = await import("@/lib/mcp/tools");
   const check = (schema: Record<string, unknown>, path: string) => {
