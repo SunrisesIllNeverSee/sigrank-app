@@ -140,6 +140,15 @@ describe("no tool arguments or responses on PostHog $mcp_* events", () => {
     expect(out.$mcp_duration_ms).toBe(5);
   });
 
+  it("beforeSend bounds the client-supplied vendor client header", () => {
+    const out = (mcpAnalyticsOptions(["t"]).beforeSend!({
+      event: "$mcp_tool_call",
+      properties: { $mcp_tool_name: "t", $mcp_client_name: "claude-ai", $mcp_vendor_client: "a b@c;" + "z".repeat(500) },
+    } as never) as { properties: Record<string, unknown> }).properties;
+    expect(out.$mcp_vendor_client).toBe(boundClientField("a b@c;" + "z".repeat(500)));
+    expect((out.$mcp_vendor_client as string).length).toBeLessThanOrEqual(64);
+  });
+
   it.each(["$mcp_input_required", "$mcp_tool_call"])("beforeSend deletes input questions and answers from %s", event => {
     const out = (mcpAnalyticsOptions(["t"]).beforeSend!({
       event,
