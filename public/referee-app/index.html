@@ -16,7 +16,8 @@
 <small>macOS developer preview</small>
 <h1>Interactive AI Referee</h1>
 <p>Your agent says it's done. Ship Board says no. The Referee saves the last 60 seconds of your screen with the session's telemetry and rules on what went wrong. The verdict lands on your desktop. Copy the fix to the agent, say what's needed from you, or overrule it. An agent can also offer a fix through the Referee and wait for your Go ahead; no answer means no. The Referee does not block an agent's other actions.</p>
-<p class="note"><strong>The Mac download is paused while we prepare an updated version.</strong></p>
+<a class="download" download href="/referee-app/SignalAF-Referee-Community-2026.12.22-community.2.zip">Download for Mac ↓</a>
+<p class="note"><strong>Security update, December 22, 2026.</strong> If you downloaded the Referee before this date, please update. Earlier versions had a weakness that could let a web page open in your browser send requests to the Referee on your Mac. This version fixes it. <a href="#update">How to update ↓</a></p>
 <p class="note">Works with Codex and Claude Code · Source ZIP · macOS 14+ · Python 3.11+ · Node 22.5+<br>Recording and model calls stay off until you type RECORD and SEND.</p>
 </div>
 <figure>
@@ -57,6 +58,10 @@
 <li>Ship work through the bundled Ship Board, using a release policy for your repo. When it refuses, the verdict lands about 30 seconds later.</li>
 </ol>
 <p>Ctrl-C stops it. Without SEND and RECORD, nothing is recorded and no model is called: <code>SignalAF.command</code> alone runs just the HUD.</p>
+<h2 id="update">Update an earlier download</h2>
+<p>Stop the Referee and move the old <code>SignalAF</code> folder out of <code>~/Applications</code>. Then install the new download as above. Your verdicts, clips and settings are stored elsewhere and stay in place.</p>
+<p class="note"><b>Known limit</b> · Go ahead is a message to your agent, not access control. A program already running on your Mac can answer a report in your place. <code>KNOWN-LIMITS.md</code> in the download has the full list.</p>
+<p class="note">Version 2026.12.22-community.2 · SHA-256 <code style="overflow-wrap:anywhere">45edbaff1d59c4701fda9bfa52d86952076ae10e60b310a5a835d0604f006ced</code></p>
 <a href="/referee-app/README.md">Full setup, modes and release policy →</a>
 </div>
 </section>

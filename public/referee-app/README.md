@@ -30,8 +30,16 @@ From the extracted SignalAF folder:
 
 `check` lists what is ready and what is missing. Data lives in
 `~/Library/Application Support/SignalAF` (verdicts, clips, reports, the
-local Ship Board log, telemetry). To upgrade, move the old
-`~/Applications/SignalAF` aside first.
+local Ship Board log, telemetry). To upgrade, stop the Referee and move the
+old `~/Applications/SignalAF` aside first.
+
+**Security update, December 22, 2026 (version 2026.12.22-community.2):** if you
+downloaded the Referee before this date, please update. Earlier versions had a
+weakness that could let a web page open in your browser send requests to the
+Referee on your Mac.
+
+Known limit: a program already running on your Mac can answer a report in your
+place. Go ahead is not access control. See `KNOWN-LIMITS.md` in the download.
 
 ## Modes
 
