@@ -6,8 +6,8 @@
  *      argument itself; only the wording is ours.
  *   2. `call_purpose`: what the call is for, from a fixed list.
  *
- * Neither answer can change a result or fail a call: a blank, odd or invented
- * answer is dropped. Answers come from the calling model and are unverified, so
+ * Neither answer can change a result or fail a call: a blank or unlisted answer
+ * is dropped, or recorded only as `unrecognized` for a model name. Answers come from the calling model and are unverified, so
  * use them for trends only. No free text is kept. The Analyst connector does
  * not ask these questions; its published tool schemas are unchanged.
  */
@@ -46,14 +46,36 @@ export function readCallPurpose(args: unknown): CallPurpose | undefined {
   return CALL_PURPOSES.find((purpose) => purpose === value);
 }
 
+/** Words that name a model family. A reported name must contain one. */
+const MODEL_FAMILY =
+  /^(claude|gpt|chatgpt|codex|gemini|gemma|llama|mistral|mixtral|codestral|devstral|magistral|ministral|qwen|qwq|deepseek|grok|kimi|glm|minimax|nova|phi|command|granite|nemotron|composer|swe|o[1-9])\d{0,2}$/;
+
+/** Every other word a model ID may contain: vendors, regions, tiers and variants. */
+const MODEL_WORDS = new Set(
+  `anthropic openai google meta mistralai xai x ai amazon aws bedrock azure vertex openrouter cohere nvidia microsoft moonshotai zai cursor
+  us eu apac global models hf ollama groq together fireworks
+  opus sonnet haiku fable instant pro flash lite ultra mini nano micro small medium large max plus premier turbo high low xhigh fast
+  thinking reasoning reasoner non preview latest exp experimental beta free chat instruct it base code coder codex vision vl omni audio realtime image
+  oss sol scout maverick r a next distill r1 k2 m2 e2b e4b`.split(/\s+/),
+);
+
+/** Versions, dates and sizes: 5, 4o, v3, 20251101, 70b, 8x7b, 1m. */
+const MODEL_NUMBER = /^(v?\d{1,8}[a-z]?|\d{1,3}x\d{1,3}b)$/;
+
+/** Recorded instead of an answer that is not a recognised model name. */
+export const UNRECOGNIZED_MODEL = "unrecognized";
+
 /**
- * A reported model name, only when it looks like one: a single token of at most
- * 64 characters, or up to three words containing a digit ("Claude Opus 5.6").
- * Anything else could be free text, so it is dropped rather than cut.
+ * A reported model name in lower case, only when every part of it is a known
+ * model word or a version number. Anything else could be personal text (a name,
+ * an email address), so only the fixed label is kept: a rise in `unrecognized`
+ * means a new model family needs adding above. Blank answers give undefined.
  */
 export function boundModelName(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const name = value.trim();
-  if (name.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*( [A-Za-z0-9._:/@[\]-]+){0,2}$/.test(name)) return undefined;
-  return !name.includes(" ") || /\d/.test(name) ? name : undefined;
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const name = value.trim().toLowerCase();
+  if (name.length > 64 || !/^[a-z0-9][a-z0-9 ._:/@[\]-]*$/.test(name)) return UNRECOGNIZED_MODEL;
+  const parts = name.split(/[ ._:/@[\]-]+/).filter(Boolean);
+  const known = parts.every((part) => MODEL_FAMILY.test(part) || MODEL_WORDS.has(part) || MODEL_NUMBER.test(part));
+  return known && parts.some((part) => MODEL_FAMILY.test(part)) ? name : UNRECOGNIZED_MODEL;
 }

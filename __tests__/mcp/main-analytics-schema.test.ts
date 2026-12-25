@@ -91,7 +91,6 @@ describe("main sigrank MCP server caller questions", () => {
   });
 
   it.each([
-    ["free text", "helping Jane Doe with her private tax return", "Jane asked me to look at her numbers"],
     ["wrong types", 42, { nested: true }],
     ["blank", "", ""],
     ["null", null, null],
@@ -102,11 +101,45 @@ describe("main sigrank MCP server caller questions", () => {
     expect(props).not.toHaveProperty("$mcp_llm_model");
     expect(props).not.toHaveProperty("$mcp_llm_model_source");
     expect(props).not.toHaveProperty("sigrank_call_purpose");
-    expect(JSON.stringify(props)).not.toContain("Jane");
   });
 
-  it("keeps model names and rejects sentences", () => {
-    for (const ok of ["gpt-5.2", "us.anthropic.claude-opus-5-6[1m]", "meta/llama-4:free", "Claude Opus 5.6"]) expect(boundModelName(ok)).toBe(ok);
-    for (const bad of ["Jane Doe", "I am Claude 5 today", "x".repeat(65), "a\nb", "a@b.com, 5"]) expect(boundModelName(bad)).toBeUndefined();
+  it.each(["jane.doe@gmail.com", "JaneDoe", "Jane Doe 1985", "claude-jane-doe", "helping Jane with claude"])(
+    "never sends personal text such as %j, self-reported or from Codex metadata",
+    async (text) => {
+      const own = await rankPaste({ llm_model: text, call_purpose: text });
+      expect(own.result.isError).not.toBe(true);
+      expect(own.props.$mcp_llm_model).toBe("unrecognized");
+      expect(own.props).not.toHaveProperty("sigrank_call_purpose");
+      h.captured.length = 0;
+      const codex = await rankPaste({}, { "x-codex-turn-metadata": { model: text } });
+      expect(codex.props.$mcp_llm_model).toBe("unrecognized");
+      expect(JSON.stringify([own.props, codex.props]).toLowerCase()).not.toContain("jane");
+    },
+  );
+
+  it("recognises real model names and nothing else", () => {
+    for (const ok of [
+      "claude-opus-5-6", "us.anthropic.claude-opus-4-5-20251101-v1:0", "claude-opus-5-6[1m]", "claude-sonnet-4@20250514", "claude opus 5.6",
+      "gpt-5.2", "gpt-4o-mini", "gpt-5.1-codex-max", "o3", "gemini-2.5-flash-lite", "meta/llama-4-maverick:free", "qwen3-coder", "deepseek-r1", "grok-4", "mixtral-8x7b-instruct",
+    ]) expect(boundModelName(ok), ok).toBe(ok);
+    expect(boundModelName(" Claude Opus 5.6 ")).toBe("claude opus 5.6");
+    for (const bad of ["opus", "5551234567", "gpt-5551234567", "x".repeat(65), "claude\n5", "claude, 5"]) expect(boundModelName(bad), bad).toBe("unrecognized");
+  });
+});
+
+describe("without a PostHog client", () => {
+  it("asks no questions", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/mcp/posthog", () => ({ posthogMcp: null }));
+    const { POST: post } = await import("@/app/api/mcp/route");
+    const res = await post(new NextRequest("https://signalaf.com/api/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", origin: "https://signalaf.com" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }));
+    const text = await res.text();
+    expect(text).toContain("rank_paste");
+    expect(text).not.toContain("call_purpose");
+    expect(text).not.toContain("llm_model");
   });
 });

@@ -90,7 +90,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     const toolName = tool.name;
     // Unknown extra properties are ignored (not rejected); validation errors
     // list the required fields and an example call.
-    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[toolName], CALLER_QUESTION_PROPERTIES);
+    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[toolName], posthogMcp ? CALLER_QUESTION_PROPERTIES : {});
     const outputSchema =
       "outputSchema" in tool && tool.outputSchema
         ? (fromJsonSchema(

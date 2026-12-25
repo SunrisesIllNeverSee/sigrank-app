@@ -138,7 +138,7 @@ export function mcpAnalyticsOptions(known?: KnownTools, { askCaller = false }: M
           else delete props[k];
         }
       }
-      // The model name is client-supplied as well: keep it only when it looks like one.
+      // The model name is client-supplied as well: keep it only when it is recognised.
       if ("$mcp_llm_model" in props) {
         const model = boundModelName(props.$mcp_llm_model);
         if (model) props.$mcp_llm_model = model;
