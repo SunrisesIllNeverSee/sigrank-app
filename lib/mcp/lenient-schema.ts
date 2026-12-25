@@ -62,8 +62,8 @@ export function exampleArguments(schema: Json): Json {
 }
 
 /**
- * `example` replaces the generated example for tools with no required fields
- * that still reject an empty call.
+ * `example` replaces the generated example when that one would not work (see
+ * EXAMPLE_ARGUMENTS in lib/mcp/tools).
  */
 export function validationHelp(toolName: string, schema: Json, example?: Json): string {
   const required = Array.isArray(schema.required) ? (schema.required as string[]) : [];
@@ -97,6 +97,24 @@ function nearestKnown(key: string, known: Iterable<string>): string | null {
   return best;
 }
 
+/**
+ * The all-time window is "all" in rank_windows and "all_time" elsewhere. Accept
+ * either spelling, as a property name or as the `window` value, whichever one
+ * this tool's schema declares.
+ */
+function normalizeAllTime(input: Json, props: Record<string, Json>): Json {
+  const out = { ...input };
+  for (const [from, to] of [["all", "all_time"], ["all_time", "all"]] as const) {
+    if (from in out && !(from in props) && to in props && !(to in out)) {
+      out[to] = out[from];
+      delete out[from];
+    }
+    const allowed = props.window?.enum;
+    if (out.window === from && Array.isArray(allowed) && !allowed.includes(from) && allowed.includes(to)) out.window = to;
+  }
+  return out;
+}
+
 function safeKey(key: string): string {
   return key.replace(/[^A-Za-z0-9_.-]/g, "?").slice(0, 40);
 }
@@ -117,16 +135,17 @@ export function lenientInputSchema(toolName: string, schema: Json, example?: Jso
         input: (options) => withQuestions(published.input(options)),
         output: (options) => withQuestions(published.output(options)),
       },
-      validate: async (raw: unknown) => {
-        const value = raw && typeof raw === "object" && !Array.isArray(raw)
-          ? Object.fromEntries(Object.entries(raw as Json).filter(([k]) => !Object.hasOwn(questions, k)))
-          : raw;
-        let input: unknown = value;
+      validate: async (value: unknown) => {
+        let input = value;
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const own = Object.entries(value as Json).filter(([k]) => !Object.hasOwn(questions, k));
+          input = normalizeAllTime(Object.fromEntries(own), (schema.properties ?? {}) as Record<string, Json>);
+        }
         const ignored: string[] = [];
         const typos: string[] = [];
-        if (dropUnknown && value && typeof value === "object" && !Array.isArray(value)) {
+        if (dropUnknown && input && typeof input === "object" && !Array.isArray(input)) {
           const kept: Json = {};
-          for (const [k, v] of Object.entries(value as Json)) {
+          for (const [k, v] of Object.entries(input as Json)) {
             if (known.has(k)) { kept[k] = v; continue; }
             const near = nearestKnown(k, known);
             if (near) { kept[k] = v; typos.push(`Unknown property "${safeKey(k)}": did you mean "${near}"?`); }

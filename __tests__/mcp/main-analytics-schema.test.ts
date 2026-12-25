@@ -84,6 +84,15 @@ describe("main sigrank MCP server caller questions", () => {
     expect(answered.props.sigrank_call_purpose).toBe("check_my_own_rank");
   });
 
+  it("removes the answers and still accepts either all-time spelling", async () => {
+    const { lenientInputSchema } = await import("@/lib/mcp/lenient-schema");
+    const { CALLER_QUESTION_PROPERTIES } = await import("@/lib/mcp/caller-questions");
+    const schema = TOOLS.find(t => t.name === "get_leaderboard")!.inputSchema as unknown as Record<string, unknown>;
+    const out = await lenientInputSchema("get_leaderboard", schema, undefined, CALLER_QUESTION_PROPERTIES)["~standard"].validate({ window: "all", call_purpose: "testing" });
+    expect(out).toMatchObject({ value: { window: "all_time" } });
+    expect((out as { value: object }).value).not.toHaveProperty("call_purpose");
+  });
+
   it("uses the model Codex sends over a self-reported one", async () => {
     const { props } = await rankPaste({ llm_model: "something-else" }, { "x-codex-turn-metadata": { model: "gpt-5.2" } });
     expect(props.$mcp_llm_model).toBe("gpt-5.2");

@@ -538,6 +538,9 @@ export async function handlePreflight(args: {
   let policyCompany = company;
   if (!policyCompany || policyCompany.verification_status !== "verified") {
     const discoverResult = await handleDiscoverDomain({ domain });
+    if (discoverResult.outcome === "unavailable") {
+      return { outcome: "unavailable", domain: normalized, error: discoverResult.error };
+    }
     if (discoverResult.outcome === "self_hosted" || discoverResult.outcome === "delegated") {
       const stewardDomain = discoverResult.steward_domain as string;
       if (stewardDomain && stewardDomain !== normalized) {
