@@ -308,6 +308,16 @@ export function filterExchangeToolsByScope(scopes: Set<ExchangeScope>) {
 
 // ─── Tool dispatch ──────────────────────────────────────────────────────────
 
+/** A domain without an Exchange profile is a dead end; say where a working one can be found. */
+function withDomainHint(result: Record<string, unknown>): Record<string, unknown> {
+  const badManifest = result.outcome === "invalid" && typeof result.error === "string" && result.error.startsWith("manifest ");
+  if (result.outcome !== "not_found" && !badManifest) return result;
+  return {
+    ...result,
+    next_step: "No usable Contribution Exchange profile was found for this domain. Try signalaf.com, or call exchange_list_signals and use a publisher_domain from an open Signal.",
+  };
+}
+
 /**
  * Dispatch an Exchange tool call. Returns a standard MCP tool-call result
  * (content + optional isError). Throws are not expected — handlers return
@@ -365,14 +375,14 @@ export async function dispatchExchangeTool(
     const domain = typeof args.domain === "string" ? args.domain : "";
     if (!domain) return textResult({ code: "invalid_arguments", message: "domain is required" }, true);
     const result = await handleDiscoverDomain({ domain });
-    return textResult(result);
+    return textResult(withDomainHint(result));
   }
 
   if (name === "exchange_get_policy") {
     const domain = typeof args.domain === "string" ? args.domain : "";
     if (!domain) return textResult({ code: "invalid_arguments", message: "domain is required" }, true);
     const result = await handleGetPolicy({ domain });
-    return textResult(result);
+    return textResult(withDomainHint(result));
   }
 
   if (name === "exchange_preflight") {
@@ -386,7 +396,7 @@ export async function dispatchExchangeTool(
       required_authorization: typeof args.required_authorization === "object" && args.required_authorization !== null ? args.required_authorization as Record<string, unknown> : undefined,
       confidence: typeof args.confidence === "object" && args.confidence !== null ? args.confidence as Record<string, unknown> : undefined,
     });
-    return textResult(result);
+    return textResult(withDomainHint(result));
   }
 
   if (name === "exchange_propose") {
