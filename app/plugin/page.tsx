@@ -78,7 +78,8 @@ export default function PluginPage() {
             <h3 className="font-mono text-lg font-semibold text-text-primary">Claude</h3>
             <p className="mt-3">
               Find SigRank | SignalAF Analyst in Claude&apos;s directory: open{" "}
-              <strong className="text-text-primary">Customize → Plugins → Discover</strong>, search for{" "}
+              <strong className="text-text-primary">Plugins</strong> in the sidebar
+              (<strong className="text-text-primary">Customize</strong> on some accounts), search for{" "}
               <strong className="text-text-primary">SignalAF</strong> and add it. It works in Claude
               chat, Cowork and Claude Code when you use the same account.
             </p>
@@ -91,8 +92,8 @@ export default function PluginPage() {
               {"/plugin marketplace add SunrisesIllNeverSee/signalaf-analyst-claude\n/plugin install signalaf-analyst@signalaf"}
             </pre>
             <p className="mt-3">
-              For Claude chat and Cowork, open <strong className="text-text-primary">Customize → Connectors</strong>
-              {" "}(or <strong className="text-text-primary">Settings → Connectors</strong>), choose{" "}
+              For Claude chat and Cowork, open <strong className="text-text-primary">Plugins</strong>
+              {" "}(or <strong className="text-text-primary">Customize → Connectors</strong>), choose{" "}
               <strong className="text-text-primary">Add custom connector</strong>, and enter this server URL:
             </p>
             <pre className="mt-3 whitespace-pre-wrap break-all rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
@@ -200,6 +201,7 @@ export default function PluginPage() {
         <p>
           <strong className="text-text-primary">Disabling.</strong> Admins can turn the connector off
           for the whole organization in Claude&apos;s connector settings, like any other connector.
+          The Claude plugin has its own control: hide it on the Plugins page in Organization settings.
         </p>
         <p>
           <strong className="text-text-primary">Contact.</strong>{" "}
