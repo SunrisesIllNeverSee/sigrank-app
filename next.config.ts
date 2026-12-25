@@ -109,6 +109,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The live usage dashboard stays public by link but out of search results (owner, 2026-12-25).
+      // A header, not robots.txt: crawlers must be able to fetch the page to see the noindex.
+      {
+        source: "/otel/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
       ...["/referee", "/referee-app/:path*"].map((source) => ({
         // The Referee landing page embeds its promo from YouTube — allow that one frame origin
         source,

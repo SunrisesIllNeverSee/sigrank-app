@@ -261,8 +261,10 @@ test("noindex-for-Google pages keep their manifest class (llms.txt membership) u
   }
 });
 
-test("robots.txt and the X-Robots-Tag header policy are untouched", () => {
-  assert.equal(/X-Robots-Tag/i.test(read("next.config.ts")), false);
+test("no X-Robots-Tag header is set in config, except the owner-approved /otel rule", () => {
+  // /otel: owner, 2026-12-25; see __tests__/seo/otel-noindex.test.mjs.
+  const otelRule = /source: "\/otel\/:path\*",\s*headers: \[\{ key: "X-Robots-Tag", value: "noindex" \}\]/;
+  assert.equal(/X-Robots-Tag/i.test(read("next.config.ts").replace(otelRule, "")), false);
   assert.equal(/X-Robots-Tag/i.test(read("vercel.json")), false);
 });
 
