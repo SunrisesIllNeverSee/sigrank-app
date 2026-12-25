@@ -267,7 +267,9 @@ C : I : O = 19 : 1 : 0.09
 
 ## Corrections and updates
 
-**Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. In this article, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The historical counts and clustering remain dated findings, not board-mode labels. The [live board](/board/all) now has HITL / Hybrid / Agency filters, explained in [The Three Modes](/blog/the-three-modes-behind-the-ai-operator-board).
+**Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. In this article, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The historical counts and clustering remain dated findings, not board-mode labels.
+
+**Board filters (2026-12-25):** The [live board](/board/all) now has HITL / Hybrid / Agency filters, explained in [The Three Modes](/blog/the-three-modes-behind-the-ai-operator-board).
 
 **Update (2026-08-09):** The 8 K-Means archetypes described in this article have been superseded by a [10 build archetype system](/field#archetypes) based on three deterministic dimensions — leverage, velocity, and construction. The original clustering analysis is preserved here as a historical record; the current classification is available on the [field page](/field).
 

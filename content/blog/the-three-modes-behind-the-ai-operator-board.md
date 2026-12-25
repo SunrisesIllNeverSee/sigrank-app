@@ -65,7 +65,7 @@ The same operator can use all three. Designing a workflow, supervising a run, an
 
 Token signatures help you find these differences. High output relative to fresh input, deep context reuse, and sustained throughput can make an agentic interpretation worth investigating. The execution record establishes how the workflow actually ran. Fresh input includes more than human typing, and an aggregate ratio does not count the number of human interventions.
 
-The [live board](/board/all) now has three workflow filters: **HITL / Hybrid / Agency**. Hybrid is the default view and combines the whole field. HITL narrows it mostly by token composition, using the Human Center of Mass rule. Agency shows assessed agentic workflows, along with candidates whose workflow has not been confirmed. The filters are a way to browse the field. They do not prove how much a person intervened. The three execution styles above describe how a particular run works.
+The [live board](/board/all) now has three workflow filters: **HITL / Hybrid / Agency**. Hybrid is the default view and combines the whole field. HITL narrows it mostly by token composition, using the Human Center of Mass rule. Agency shows assessed agentic and hybrid workflows, along with candidates whose workflow has not been confirmed. The filters are a way to browse the field. They do not prove how much a person intervened. The three execution styles above describe how a particular run works.
 
 ## The operating ratio is the quick read
 
