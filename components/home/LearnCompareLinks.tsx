@@ -36,6 +36,7 @@ const BOARDS: ReadonlyArray<LinkItem> = [
 
 const PRODUCT: ReadonlyArray<LinkItem> = [
   { href: "/sigrank", label: "What SigRank is" },
+  { href: "/plugin", label: "SigRank in ChatGPT, Codex and Claude" },
   { href: "/claude-code-usage", label: "Claude Code usage" },
   { href: "/codex-usage", label: "Codex usage" },
   { href: "/gemini-cli-usage", label: "Gemini CLI usage" },
