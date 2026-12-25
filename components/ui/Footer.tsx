@@ -27,7 +27,7 @@ const FOOTER_COLUMNS: {
     links: [
       { href: "/field", label: "Field Analysis" },
       { href: "/blog/volume-isnt-yield", label: "Volume Isn't Yield" },
-      { href: "/blog/the-operator-explains-95-percent-of-the-difference", label: "The Operator Explains 95%" },
+      { href: "/blog/the-operator-explains-95-percent-of-the-difference", label: "Simulated Pilot: Operator Explained 95%" },
       { href: "/methodology", label: "Methodology" },
       { href: "/blog", label: "Blog" },
     ],

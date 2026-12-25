@@ -23,7 +23,7 @@ export function FieldEvidence({ tool, alreadyUsing = false }: { tool: string; al
         </Link>
         {" · "}
         <Link href="/blog/the-operator-explains-95-percent-of-the-difference" className={linkCls}>
-          The Operator Explains 95% of the Difference
+          In a Simulated Pilot, the Operator Explained 95%
         </Link>
         {" · "}
         <Link href="/blog/the-three-modes-behind-the-ai-operator-board" className={linkCls}>

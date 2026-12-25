@@ -5,16 +5,14 @@ description: A historical analysis of 1,628 AI coding operator records by volume
 seo_description: "A historical analysis of 1,628 AI coding operator records by volume, Yield, and token-flow composition. Groups show operating signatures, not intervention."
 tags: [article, sigrank, benford, clustering, archetypes, human-center-of-mass, cascade, ai-operators, measurement]
 timestamp: 2026-07-14T09:00:00Z
-modified: 2026-11-23
+modified: 2026-12-25
 author: Deric J. McHenry
-hero: /article-charts/webp/03-volume-vs-yield.webp
+hero: /article-charts/webp/03-volume-vs-yield-v2.webp
 ---
 
-> **Update (2026-08-09):** The 8 K-Means archetypes described in this article have been superseded by a [10 build archetype system](/field#archetypes) based on three deterministic dimensions — leverage, velocity, and construction. The original clustering analysis is preserved here as a historical record; the current classification is available on the [field page](/field).
-
-> **Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. Below, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The planned HITL and Agentic board modes will use cohort membership and workflow evidence, respectively. The historical counts and clustering remain dated findings, not board-mode labels.
-
 > [1] We ranked 1,628 AI coding operator records by token volume, then measured how their four token flows relate. This historical analysis separated seven composition clusters and a statistical outlier group. The median record had 19 cache-read tokens per fresh-input token, and the shape is not what you'd expect.
+
+*This is a July 2026 analysis. Its archetypes have since been replaced by the [current set](/field#archetypes), and some terms were corrected. See Corrections and updates at the end.*
 
 ---
 
@@ -81,7 +79,7 @@ Y = (cache_read × output) / input^2
 
 [15] **Aggregate Benford is not a per-record screen.** A complementary input/total ratio analysis identified unusual token-flow shapes in the tails. That ratio describes composition; it does not divide human-led from agentic workflows.
 
-![Outlier Detection: Input/Total Ratio](/article-charts/webp/06-outlier-zones.webp)
+![Histogram of fresh input as a share of total tokens for 1,628 records, with the under 0.1% and over 80% zones marked.](/article-charts/webp/06-input-share-v2.webp)
 
 | Zone | Signal | Count | % | What they're doing |
 |------|--------|-------|---|-------------------|
@@ -103,7 +101,7 @@ Y = (cache_read × output) / input^2
 
 [17] **The extreme case:** `grenadeoftacoss` has 9 quadrillion total tokens with 99.999943% being input. That is an input-dump anomaly in this dataset. This single record skews the field average by 248,000%.
 
-[18] **The outliers don't get deleted.** The historical analysis kept them visible while separating them from median calculations. Of the ratio-screened group, 89 productive high-reuse signatures have substantial output and cache construction despite near-zero input; replay and input-dump anomalies have different profiles. That statistical split is not today's proposed HITL/Agentic board split. The [field page](/field) shows the original outlier-detection methodology and charts.
+[18] **The outliers don't get deleted.** The historical analysis kept them visible while separating them from median calculations. Of the ratio-screened group, 89 productive high-reuse signatures have substantial output and cache construction despite near-zero input; replay and input-dump anomalies have different profiles. That statistical split is not the same as the live board's HITL / Hybrid / Agency filters. The [field page](/field) shows the original outlier-detection methodology and charts.
 
 ## The Human Center of Mass
 
@@ -111,7 +109,9 @@ Y = (cache_read × output) / input^2
 
 [20] The **median** is the center of this historical comparison group. The original analysis called it the **Human Center of Mass**; that is a cohort name, not evidence that every measured workflow was manually operated.
 
-![Yield Distribution: Human Center of Mass](/article-charts/webp/02-yield-distribution.webp)
+![Histogram of Yield for the full field of 1,628 records, with a median of 1.91.](/article-charts/webp/02-yield-distribution-v2.webp)
+
+*This chart shows the full field, before screening. The 1.68 median in the text is for the screened group of 1,498.*
 
 | Metric | Median | IQR (25th-75th) |
 |--------|--------|-----------------|
@@ -161,7 +161,9 @@ C : I : O = 19 : 1 : 0.09
 
 [28] This is why volume != yield. An operator with 10 trillion tokens and 0.01x yield is less efficient than an operator with 1 billion tokens and 1,000x yield. The first is pumping and the second is compounding.
 
-![Volume vs Yield: The Central Finding](/article-charts/webp/03-volume-vs-yield.webp)
+![Scatter plot of 1,628 records by total tokens and Yield. The record with the most tokens has a Yield near zero, and the highest Yield comes from a record with 6.7 billion tokens.](/article-charts/webp/03-volume-vs-yield-v2.webp)
+
+*All 1,628 records. The orange group is the input-share test in [15a] applied on its own: 114 records. One of them, `grenadeoftacoss`, is counted in this article among the 17 records flagged by a separate 6-signal score, which leaves 113 + 17 = 130 outliers.*
 
 [29] Volume-based leaderboards rank by total tokens, whereas SigRank ranks by yield. The 50 ghost-rank operators (below the volume median but above the yield median) are invisible on every volume-based leaderboard. SigRank is the only place that surfaces them. Take `grishin43` (Grishin Vlad): ranked 1,142nd by volume with 2.07B total tokens, but yield of 839,628. That's ~500,000x the median yield, hidden at position 1,142 on a volume board. On SigRank, that operator is near the top. Volume says "irrelevant" while Yield says "elite."
 
@@ -245,7 +247,7 @@ C : I : O = 19 : 1 : 0.09
 
 [45] **The [methodology page](/methodology) is live.** Full chi-square tables, the outlier detection algorithm, the clustering methodology, the provenance chain. This is the citation target, the place where "can I trust this?" gets answered.
 
-[46] **Phase 3: The Dataset.** Upload to Zenodo, get a DOI, register DataCite metadata. The dataset becomes formally citable in academic papers.
+[46] **The dataset is published.** The anonymized records are on Zenodo under CC-BY-4.0, with a DOI for citation: [10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519).
 
 [47] **Phase 4: The Paper.** "Benford's Law and Token Ratio Analysis for Outlier Detection in AI Coding Agent Leaderboards." The data and the analysis are done, so it's writing time.
 
@@ -259,7 +261,17 @@ C : I : O = 19 : 1 : 0.09
 
 [51] Volume isn't Yield. The cascade shows different ways AI work can run: a screened center, productive high-reuse signatures far beyond it, and input-heavy or replay anomalies. Ratios make those differences visible; workflow evidence can show which signatures came from HITL or agentic execution.
 
-[52] This is the first cut: 1,628 operators, one snapshot, one leaderboard. The methodology scales — the cascade math works on any token telemetry source, and the outlier detection framework generalizes to any operator leaderboard that exposes the four pillars. Next: longitudinal analysis (how operators move between archetypes over time), cross-platform comparison (does a Cache Architect on Anthropic look the same as one on OpenAI?), and the formal paper with full chi-square tables, clustering methodology, and the provenance chain. The dataset will be on Zenodo with a DOI. The field is young and the measurement layer is just being built.
+[52] This is the first cut: 1,628 operators, one snapshot, one leaderboard. The methodology scales — the cascade math works on any token telemetry source, and the outlier detection framework generalizes to any operator leaderboard that exposes the four pillars. Next: longitudinal analysis (how operators move between archetypes over time), cross-platform comparison (does a Cache Architect on Anthropic look the same as one on OpenAI?), and the formal paper with full chi-square tables, clustering methodology, and the provenance chain. The field is young and the measurement layer is just being built.
+
+---
+
+## Corrections and updates
+
+**Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. In this article, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The historical counts and clustering remain dated findings, not board-mode labels.
+
+**Board filters (2026-12-25):** The [live board](/board/all) now has HITL / Hybrid / Agency filters, explained in [The Three Modes](/blog/the-three-modes-behind-the-ai-operator-board).
+
+**Update (2026-08-09):** The 8 K-Means archetypes described in this article have been superseded by a [10 build archetype system](/field#archetypes) based on three deterministic dimensions — leverage, velocity, and construction. The original clustering analysis is preserved here as a historical record; the current classification is available on the [field page](/field).
 
 ---
 
@@ -267,7 +279,7 @@ C : I : O = 19 : 1 : 0.09
 *Analysis: Benford chi-square (scipy), K-Means clustering (scikit-learn), outlier detection (6-signal score + input/total ratio)*
 *Tool: SigRank, `npx sigrank` on npm*
 *Live board: [signalaf.com](https://signalaf.com) · [Field analysis](/field) · [Methodology](/methodology) · [Leaderboard](/board/all)*
-*Dataset: available for academic use (Zenodo upload pending)*
+*Dataset: [10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519) (Zenodo, CC-BY-4.0)*
 
 ---
 
