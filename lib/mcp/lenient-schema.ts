@@ -103,15 +103,20 @@ function safeKey(key: string): string {
 
 export function lenientInputSchema(toolName: string, schema: Json, example?: Json, questions: Record<string, Json> = {}): StandardSchemaWithJSON<Json, Json> {
   const strict = fromJsonSchema(schema) as StandardSchemaWithJSON<Json, Json>;
-  const advertised = Object.keys(questions).length
-    ? (fromJsonSchema({ ...schema, properties: { ...((schema.properties ?? {}) as Json), ...questions } } as Json) as StandardSchemaWithJSON<Json, Json>)
-    : strict;
+  // Only the published JSON Schema gains the questions. It is not compiled: this
+  // runs on every request, and the validator caches each new schema object forever.
+  const published = strict["~standard"].jsonSchema;
+  const withQuestions = (json: Json): Json => ({ ...json, properties: { ...((json.properties ?? {}) as Json), ...questions } });
   const known = new Set(Object.keys((schema.properties ?? {}) as Json));
   const dropUnknown = schema.additionalProperties === false;
   const help = validationHelp(toolName, schema, example);
   return {
     "~standard": {
-      ...advertised["~standard"],
+      ...strict["~standard"],
+      jsonSchema: {
+        input: (options) => withQuestions(published.input(options)),
+        output: (options) => withQuestions(published.output(options)),
+      },
       validate: async (raw: unknown) => {
         const value = raw && typeof raw === "object" && !Array.isArray(raw)
           ? Object.fromEntries(Object.entries(raw as Json).filter(([k]) => !Object.hasOwn(questions, k)))

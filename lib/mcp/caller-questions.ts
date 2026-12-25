@@ -56,26 +56,39 @@ const MODEL_WORDS = new Set(
   us eu apac global models hf ollama groq together fireworks
   opus sonnet haiku fable instant pro flash lite ultra mini nano micro small medium large max plus premier turbo high low xhigh fast
   thinking reasoning reasoner non preview latest exp experimental beta free chat instruct it base code coder codex vision vl omni audio realtime image
-  oss sol scout maverick r a next distill r1 k2 m2 e2b e4b`.split(/\s+/),
+  oss sol terra luna spark mythos air versatile scout maverick next distill`.split(/\s+/),
 );
 
-/** Versions, dates and sizes: 5, 4o, v3, 20251101, 70b, 8x7b, 1m. */
-const MODEL_NUMBER = /^(v?\d{1,8}[a-z]?|\d{1,3}x\d{1,3}b)$/;
+/** A release date from 2022 on, as 20251101 or 2025-11-01. */
+const RELEASE_DATE = /(?<!\d)20(?:2[2-9]|3\d)(-?)(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])(?!\d)/;
+/** A revision ending: -v1:0 (Bedrock) or -001 (Gemini). */
+const REVISION = /-(?:v\d(?::\d)?|00\d)$/;
+/** Bare version numbers: 5, 4o, v3, or a YYMM release such as 2411. At most two per name. */
+const VERSION = /^(?:v?\d{1,2}|\d{1,2}o|2[3-9](?:0[1-9]|1[0-2]))$/;
+/** Sizes and lettered versions: 70b, 1m, 128e, 8x7b, a22b, k2, m3, r1. At most two per name. */
+const SIZE = /^(?:\d{1,3}[bkme]|\d{1,2}x\d{1,3}b|[ae]\d{1,3}b|[kmr]\d{1,2})$/;
 
 /** Recorded instead of an answer that is not a recognised model name. */
 export const UNRECOGNIZED_MODEL = "unrecognized";
 
 /**
  * A reported model name in lower case, only when every part of it is a known
- * model word or a version number. Anything else could be personal text (a name,
- * an email address), so only the fixed label is kept: a rise in `unrecognized`
- * means a new model family needs adding above. Blank answers give undefined.
+ * model word, a version or a size, with at most one release date. Anything else
+ * could be personal text (a name, an email address, a phone number, a birth
+ * date), so only the fixed label is kept: a rise in `unrecognized` means a new
+ * model name needs adding above. Blank answers give undefined.
  */
 export function boundModelName(value: unknown): string | undefined {
   if (typeof value !== "string" || !value.trim()) return undefined;
   const name = value.trim().toLowerCase();
   if (name.length > 64 || !/^[a-z0-9][a-z0-9 ._:/@[\]-]*$/.test(name)) return UNRECOGNIZED_MODEL;
-  const parts = name.split(/[ ._:/@[\]-]+/).filter(Boolean);
-  const known = parts.every((part) => MODEL_FAMILY.test(part) || MODEL_WORDS.has(part) || MODEL_NUMBER.test(part));
-  return known && parts.some((part) => MODEL_FAMILY.test(part)) ? name : UNRECOGNIZED_MODEL;
+  const parts = name.replace(REVISION, "").replace(RELEASE_DATE, " ").split(/[ ._:/@[\]-]+/).filter(Boolean);
+  let families = 0, versions = 0, sizes = 0;
+  for (const part of parts) {
+    if (MODEL_FAMILY.test(part)) families++;
+    else if (VERSION.test(part)) versions++;
+    else if (SIZE.test(part)) sizes++;
+    else if (!MODEL_WORDS.has(part)) return UNRECOGNIZED_MODEL;
+  }
+  return families > 0 && versions <= 2 && sizes <= 2 ? name : UNRECOGNIZED_MODEL;
 }

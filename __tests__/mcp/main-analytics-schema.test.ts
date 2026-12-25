@@ -103,7 +103,7 @@ describe("main sigrank MCP server caller questions", () => {
     expect(props).not.toHaveProperty("sigrank_call_purpose");
   });
 
-  it.each(["jane.doe@gmail.com", "JaneDoe", "Jane Doe 1985", "claude-jane-doe", "helping Jane with claude"])(
+  it.each(["jane.doe@gmail.com", "JaneDoe", "Jane Doe 1985", "claude-jane-doe", "helping Jane with claude", "claude jane 555 123 4567"])(
     "never sends personal text such as %j, self-reported or from Codex metadata",
     async (text) => {
       const own = await rankPaste({ llm_model: text, call_purpose: text });
@@ -121,9 +121,30 @@ describe("main sigrank MCP server caller questions", () => {
     for (const ok of [
       "claude-opus-5-6", "us.anthropic.claude-opus-4-5-20251101-v1:0", "claude-opus-5-6[1m]", "claude-sonnet-4@20250514", "claude opus 5.6",
       "gpt-5.2", "gpt-4o-mini", "gpt-5.1-codex-max", "o3", "gemini-2.5-flash-lite", "meta/llama-4-maverick:free", "qwen3-coder", "deepseek-r1", "grok-4", "mixtral-8x7b-instruct",
+      "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.3-codex-spark", "claude-mythos-preview", "glm-4.5-air", "llama-3.3-70b-versatile", "minimax-m3", "kimi-k2.5",
+      "gpt-4o-2024-08-06", "claude-3-5-sonnet-20241022", "gemini-2.0-flash-001", "mistral-large-2411", "qwen3-235b-a22b", "llama-4-maverick-17b-128e-instruct",
     ]) expect(boundModelName(ok), ok).toBe(ok);
     expect(boundModelName(" Claude Opus 5.6 ")).toBe("claude opus 5.6");
-    for (const bad of ["opus", "5551234567", "gpt-5551234567", "x".repeat(65), "claude\n5", "claude, 5"]) expect(boundModelName(bad), bad).toBe("unrecognized");
+    for (const bad of ["opus", "5551234567", "gpt-5551234567", "gpt-555-123-4567", "claude 555 123 4567", "claude 55 51 23 45", "claude 19850412", "claude 1985-04-12", "claude 04/12/1985", "claude 0412", "claude 20251101 20251102",
+      "x".repeat(65), "claude\n5", "claude, 5"]) expect(boundModelName(bad), bad).toBe("unrecognized");
+  });
+});
+
+describe("schemas on a per-request server", () => {
+  it("compiles only the tool's own schema object, which the validator caches once", async () => {
+    vi.resetModules();
+    const compiled: unknown[] = [];
+    vi.doMock("@modelcontextprotocol/server", async (original) => {
+      const sdk = await original<typeof import("@modelcontextprotocol/server")>();
+      return { ...sdk, fromJsonSchema: (schema: Parameters<typeof sdk.fromJsonSchema>[0]) => { compiled.push(schema); return sdk.fromJsonSchema(schema); } };
+    });
+    const { createSigrankServer } = await import("@/lib/mcp/server");
+    createSigrankServer();
+    const first = new Set(compiled);
+    createSigrankServer();
+    expect(first.size).toBeGreaterThan(0);
+    expect(new Set(compiled).size).toBe(first.size);
+    vi.doUnmock("@modelcontextprotocol/server");
   });
 });
 
