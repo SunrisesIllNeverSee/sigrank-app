@@ -6,8 +6,10 @@
  * validation failure into a message an agent can act on: the required fields
  * plus an example call.
  *
- * The advertised JSON Schema is unchanged (`additionalProperties: false` stays
- * published). Only validation is lenient.
+ * The advertised JSON Schema keeps `additionalProperties: false`; only validation
+ * is lenient. Optional `questions` (lib/mcp/caller-questions.ts) are added to the
+ * advertised properties and removed before validation, so an answer can never
+ * fail a call or reach the tool.
  */
 import { fromJsonSchema, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
@@ -117,18 +119,28 @@ function safeKey(key: string): string {
   return key.replace(/[^A-Za-z0-9_.-]/g, "?").slice(0, 40);
 }
 
-export function lenientInputSchema(toolName: string, schema: Json, example?: Json): StandardSchemaWithJSON<Json, Json> {
+export function lenientInputSchema(toolName: string, schema: Json, example?: Json, questions: Record<string, Json> = {}): StandardSchemaWithJSON<Json, Json> {
   const strict = fromJsonSchema(schema) as StandardSchemaWithJSON<Json, Json>;
+  // Only the published JSON Schema gains the questions. It is not compiled: this
+  // runs on every request, and the validator caches each new schema object forever.
+  const published = strict["~standard"].jsonSchema;
+  const withQuestions = (json: Json): Json => ({ ...json, properties: { ...((json.properties ?? {}) as Json), ...questions } });
   const known = new Set(Object.keys((schema.properties ?? {}) as Json));
   const dropUnknown = schema.additionalProperties === false;
   const help = validationHelp(toolName, schema, example);
   return {
     "~standard": {
       ...strict["~standard"],
+      jsonSchema: {
+        input: (options) => withQuestions(published.input(options)),
+        output: (options) => withQuestions(published.output(options)),
+      },
       validate: async (value: unknown) => {
-        let input = value && typeof value === "object" && !Array.isArray(value)
-          ? normalizeAllTime(value as Json, (schema.properties ?? {}) as Record<string, Json>)
-          : value;
+        let input = value;
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const own = Object.entries(value as Json).filter(([k]) => !Object.hasOwn(questions, k));
+          input = normalizeAllTime(Object.fromEntries(own), (schema.properties ?? {}) as Record<string, Json>);
+        }
         const ignored: string[] = [];
         const typos: string[] = [];
         if (dropUnknown && input && typeof input === "object" && !Array.isArray(input)) {
