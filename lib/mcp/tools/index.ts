@@ -398,7 +398,7 @@ export const TOOLS = [
     outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.operator_gap,
     title: "Operator Gap — What Separates Two Operators",
     description:
-      "Answers 'What specifically separates operator A from operator B?' — not just 'A has more Yield', but the primary cause, secondary cause, and offsetting weakness. Takes two codenames or two sets of pillars, computes both cascades, and decomposes the yield gap into leverage, velocity, SNR, and scale contributions. Returns the most explanatory factor. For each operator pass a codename from get_leaderboard or all four pillars, e.g. " + `{"a_codename": "<codename>", "b_codename": "<codename>"}` + ".",
+      "Answers 'What specifically separates operator A from operator B?' — not just 'A has more Yield', but the primary cause, secondary cause, and offsetting weakness. Takes two codenames or two sets of pillars, computes both cascades, and decomposes the yield gap into leverage, velocity, SNR, and scale contributions. Returns the most explanatory factor. For each operator pass a codename from get_leaderboard or all four prefixed pillars (a_input, a_output, a_cache_read, a_cache_write; same with b_), e.g. " + `{"a_codename": "<codename>", "b_codename": "<codename>"}` + ".",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -584,6 +584,8 @@ type PillarErrorOpts = {
   where?: "top level";
   /** Name the codename alternative (tools that accept a codename instead of pillars). */
   allowCodename?: boolean;
+  /** Prefix of the caller-facing field names (operator_gap reads a_input, b_input, ...). */
+  prefix?: "a_" | "b_";
 };
 
 /**
@@ -596,10 +598,11 @@ export function pillarErrorMessage(args: Record<string, unknown>, opts: PillarEr
   const fields = ["input", "output", "cache_read", "cache_write"] as const;
   const missing = fields.filter((f) => args[f] === undefined || args[f] === null);
   const invalid = fields.filter((f) => !missing.includes(f) && !validNumber(args[f]));
-  const parts = ["input, output, cache_read, and cache_write must be non-negative finite numbers."];
-  if (missing.length) parts.push(`Missing: ${missing.join(", ")}.`);
+  const label = (f: string) => `${opts.prefix ?? ""}${f}`;
+  const parts = [`${label("input")}, ${label("output")}, ${label("cache_read")}, and ${label("cache_write")} must be non-negative finite numbers.`];
+  if (missing.length) parts.push(`Missing: ${missing.map(label).join(", ")}.`);
   for (const f of invalid) {
-    parts.push(typeof args[f] === "string" ? `${f} is a string: send a JSON number, not a string.` : `${f} must be a non-negative number.`);
+    parts.push(typeof args[f] === "string" ? `${label(f)} is a string: send a JSON number, not a string.` : `${label(f)} must be a non-negative number.`);
   }
   if (opts.where) {
     parts.push(`Pass ${opts.allowCodename ? "either a codename or " : ""}the four fields as ${opts.where} properties of the arguments object, e.g. ${PILLAR_EXAMPLE}.`);
@@ -637,11 +640,14 @@ export function shareable(toolName: string, params: Record<string, unknown>, sum
   };
 }
 
-/** Shared "no such operator" result: tells the caller where valid codenames come from. */
+/**
+ * Shared result for a codename getOperator cannot return. That covers unknown
+ * and retired operators and failed live reads, so the wording claims none of them.
+ */
 function operatorNotFound(codename: string) {
   return textResult({
     code: "operator_not_found",
-    message: `No operator with codename "${codename}". Call get_leaderboard to find valid codenames; display names do not work here.`,
+    message: `No public profile available for codename "${codename}". It may be misspelled, a display name, retired or temporarily unavailable. Call get_leaderboard to find codenames; if this one is listed there, use a different one or try again later.`,
   }, true);
 }
 
@@ -1639,17 +1645,18 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     let aPillars: { input: number; output: number; cacheCreate: number; cacheRead: number };
     let aName: string | null = null;
     if (typeof args.a_codename === "string") {
-      const row = await getOperator(args.a_codename.trim());
-      if (!row) return operatorNotFound(args.a_codename);
+      const codename = args.a_codename.trim();
+      const row = await getOperator(codename);
+      if (!row) return operatorNotFound(codename);
       aName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
-      if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${args.a_codename}" has no telemetry.` }, true);
+      if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${codename}" has no telemetry.` }, true);
       aPillars = { input: tel.fresh_input, output: tel.output, cacheCreate: tel.cache_create, cacheRead: tel.cache_read };
     } else {
       const parsed = parsePillars({
         input: args.a_input, output: args.a_output,
         cache_read: args.a_cache_read, cache_write: args.a_cache_write,
-      });
+      }, { prefix: "a_" });
       if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator A: " + parsed.error + " Or provide a_codename (call get_leaderboard to find codenames)." }, true);
       aPillars = parsed;
     }
@@ -1658,17 +1665,18 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     let bPillars: { input: number; output: number; cacheCreate: number; cacheRead: number };
     let bName: string | null = null;
     if (typeof args.b_codename === "string") {
-      const row = await getOperator(args.b_codename.trim());
-      if (!row) return operatorNotFound(args.b_codename);
+      const codename = args.b_codename.trim();
+      const row = await getOperator(codename);
+      if (!row) return operatorNotFound(codename);
       bName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
-      if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${args.b_codename}" has no telemetry.` }, true);
+      if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${codename}" has no telemetry.` }, true);
       bPillars = { input: tel.fresh_input, output: tel.output, cacheCreate: tel.cache_create, cacheRead: tel.cache_read };
     } else {
       const parsed = parsePillars({
         input: args.b_input, output: args.b_output,
         cache_read: args.b_cache_read, cache_write: args.b_cache_write,
-      });
+      }, { prefix: "b_" });
       if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator B: " + parsed.error + " Or provide b_codename (call get_leaderboard to find codenames)." }, true);
       bPillars = parsed;
     }
