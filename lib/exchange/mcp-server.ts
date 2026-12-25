@@ -310,7 +310,8 @@ export function filterExchangeToolsByScope(scopes: Set<ExchangeScope>) {
 
 /** A domain without an Exchange profile is a dead end; say where a working one can be found. */
 function withDomainHint(result: Record<string, unknown>): Record<string, unknown> {
-  if (result.outcome !== "not_found") return result;
+  const badManifest = result.outcome === "invalid" && typeof result.error === "string" && result.error.startsWith("manifest ");
+  if (result.outcome !== "not_found" && !badManifest) return result;
   return {
     ...result,
     next_step: "No usable Contribution Exchange profile was found for this domain. Try signalaf.com, or call exchange_list_signals and use a publisher_domain from an open Signal.",

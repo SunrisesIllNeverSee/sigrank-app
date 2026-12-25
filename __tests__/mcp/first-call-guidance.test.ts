@@ -2,11 +2,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ getLeaderboard: vi.fn(), outcome: "not_found" }));
+const h = vi.hoisted(() => ({ getLeaderboard: vi.fn(), outcome: "not_found", error: undefined as string | undefined }));
 vi.mock("@/lib/board", () => ({ getLeaderboard: h.getLeaderboard, getOperator: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/exchange/mcp-tools", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  handleDiscoverDomain: vi.fn(async () => ({ outcome: h.outcome, domain: "example.com" })),
+  handleDiscoverDomain: vi.fn(async () => ({ outcome: h.outcome, domain: "example.com", error: h.error })),
   handleGetPolicy: vi.fn(async () => ({ outcome: h.outcome, domain: "example.com" })),
   handlePreflight: vi.fn(async () => ({ outcome: h.outcome, domain: "example.com" })),
 }));
@@ -23,7 +23,7 @@ const board = (n: number) => Array.from({ length: n }, (_, i) => ({
   global_rank: i + 1, operator: { codename: `op-${i}`, display_name: `Op ${i}` }, snapshot: { class_tier: "BASE I", cascade: null },
 }));
 
-beforeEach(() => { h.getLeaderboard.mockReset().mockResolvedValue(board(40)); h.outcome = "not_found"; });
+beforeEach(() => { h.getLeaderboard.mockReset().mockResolvedValue(board(40)); h.outcome = "not_found"; h.error = undefined; });
 
 describe("board defaults and counts", () => {
   it.each(["get_leaderboard", "field_anomaly"])("%s reads the all-time board unless told otherwise", async (name) => {
@@ -32,11 +32,24 @@ describe("board defaults and counts", () => {
     expect((schemaOf(name).properties as Record<string, { default?: string }>).window.default).toBe("all_time");
   });
 
-  it("total_operators is the board size, returned_count the page size", async () => {
+  it("reports the board size only when the whole board was returned", async () => {
+    h.getLeaderboard.mockImplementation(async (p: { limit: number }) => board(40).slice(0, p.limit));
     const page = parse(await callTool("get_leaderboard", { limit: 5, window: "30d" }, {} as NextRequest));
-    expect(page).toMatchObject({ window: "30d", total_operators: 40, returned_count: 5 });
+    expect(page).toMatchObject({ window: "30d", returned_count: 5, has_more: true });
+    expect(page).not.toHaveProperty("total_operators");
     expect(page.entries.map((e: { rank: number }) => e.rank)).toEqual([1, 2, 3, 4, 5]);
-    expect(parse(await callTool("get_leaderboard", {}, {} as NextRequest))).toMatchObject({ total_operators: 40, returned_count: 25 });
+    for (const limit of [40, 41]) {
+      expect(parse(await callTool("get_leaderboard", { limit }, {} as NextRequest))).toMatchObject({ total_operators: 40, returned_count: 40, has_more: false });
+    }
+  });
+
+  it("a thin window points to the all-time board; the all-time board does not point to itself", async () => {
+    h.getLeaderboard.mockResolvedValue(board(3));
+    expect(parse(await callTool("field_anomaly", { window: "7d" }, {} as NextRequest)).message).toContain('window "all_time"');
+    vi.useFakeTimers({ now: Date.now() + 120_000 }); // past the 60s board memo
+    try {
+      expect(parse(await callTool("field_anomaly", {}, {} as NextRequest)).message).not.toContain("Retry with");
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -74,5 +87,14 @@ describe("dead ends", () => {
     expect(missing.next_step).toContain("exchange_list_signals");
     h.outcome = "self_hosted";
     expect(await run()).not.toHaveProperty("next_step");
+  });
+
+  it.each([
+    ["manifest is not valid JSON", true],
+    ["prohibited host (resolves to private/loopback/metadata address)", false],
+  ])("an invalid domain (%s) gets a next step: %s", async (error, hinted) => {
+    h.outcome = "invalid"; h.error = error;
+    const out = parse(await dispatchExchangeTool("exchange_discover_domain", { domain: "example.com" }, {} as NextRequest));
+    expect("next_step" in out).toBe(hinted);
   });
 });
