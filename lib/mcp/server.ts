@@ -25,6 +25,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { instrumentMcp } from "@/lib/mcp/analytics";
 import { lenientInputSchema, IGNORED_ARGUMENTS_KEY } from "@/lib/mcp/lenient-schema";
+import { CALLER_QUESTION_PROPERTIES } from "@/lib/mcp/caller-questions";
 import { posthogMcp } from "@/lib/mcp/posthog";
 import { TOOLS, NAME_BEARING_TOOLS, EXAMPLE_ARGUMENTS, callTool } from "@/lib/mcp/tools";
 import { isExchangeTool } from "@/lib/exchange/mcp-server";
@@ -73,12 +74,13 @@ export function createSigrankServer(req?: NextRequest): McpServer {
   );
 
   // PostHog MCP analytics with the shared SigRank options (lib/mcp/analytics):
-  // no exception autocapture for expected isError results, no parameters
-  // injected into tool schemas, and surface/traffic labels on every event.
+  // no exception autocapture for expected isError results, and surface/traffic
+  // labels on every event. This server also asks the caller two optional
+  // questions (lib/mcp/caller-questions): its model and what the call is for.
   // Every tool name this endpoint serves (its own 16 plus the legacy Exchange
   // bridge) counts as known; unknown tools are tracked separately from probes.
   const ownTools = new Set<string>(TOOLS.map((t) => t.name));
-  instrumentMcp(server, posthogMcp, (name) => ownTools.has(name) || isExchangeTool(name));
+  instrumentMcp(server, posthogMcp, (name) => ownTools.has(name) || isExchangeTool(name), { askCaller: true });
 
   // ── Register all 16 SigRank tools ──────────────────────────────────────
   // Each tool's handler delegates to the existing callTool dispatcher,
@@ -88,7 +90,7 @@ export function createSigrankServer(req?: NextRequest): McpServer {
     const toolName = tool.name;
     // Unknown extra properties are ignored (not rejected); validation errors
     // list the required fields and an example call.
-    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[toolName]);
+    const inputSchema = lenientInputSchema(toolName, tool.inputSchema as Record<string, unknown>, EXAMPLE_ARGUMENTS[toolName], CALLER_QUESTION_PROPERTIES);
     const outputSchema =
       "outputSchema" in tool && tool.outputSchema
         ? (fromJsonSchema(

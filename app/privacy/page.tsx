@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           <div className="mod">
             <div className="mini-h"><span className="sq" />PRIVACY</div>
             <div className="ws-kv">
-              <div className="row"><span className="k">updated</span><span className="v">2026-12-02</span></div>
+              <div className="row"><span className="k">updated</span><span className="v">2026-12-25</span></div>
               <div className="row"><span className="k">collected</span><span className="v acc">token counts</span></div>
               <div className="row"><span className="k">site</span><span className="v">web analytics</span></div>
               <div className="row"><span className="k">never</span><span className="v">prompts · code</span></div>
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="font-mono text-[11px] text-text-dim">
-          Last updated 2026-12-02
+          Last updated 2026-12-25
         </p>
       </header>
 
@@ -204,7 +204,7 @@ export default function PrivacyPage() {
               <span className="text-text-primary">Vercel</span> — hosting. Vercel Web Analytics and Speed Insights receive page views and page-performance measurements, and a few click events on our Vercel integration pages.
             </li>
             <li>
-              <span className="text-text-primary">PostHog</span> — product analytics. In your browser it receives page views with the full page URL (including any query string) and UTM campaign parameters, page-leave events, web vitals (turned on by a setting in our PostHog project), unhandled error reports, named interaction events (such as opening a board or sharing a profile), and the automatic click and interaction capture that posthog-js provides by default, which our code does not turn off. It stores an identifier in local storage and a cookie. Browser events go through our own <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">/ingest</code> path. When you are signed in, we identify your browser to PostHog by your codename, which links earlier events from that browser to your codename; signing out resets the browser identifier if it was identified. Session replay, if turned on in our PostHog project, uses the masking configured in our code: all input values are masked and text on every element is masked, and the token paste field carries PostHog&rsquo;s <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">ph-no-capture</code> class. Whether replay records anything depends on our project settings. Our servers also send PostHog events keyed to your codename (for example when a device enrolls, a snapshot is submitted or an account is deleted), automated-crawler visit events keyed to the crawler name, and pseudonymous Analyst connector usage events keyed to a hash of the connector session ID, sent without a person profile.
+              <span className="text-text-primary">PostHog</span> — product analytics. In your browser it receives page views with the full page URL (including any query string) and UTM campaign parameters, page-leave events, web vitals (turned on by a setting in our PostHog project), unhandled error reports, named interaction events (such as opening a board or sharing a profile), and the automatic click and interaction capture that posthog-js provides by default, which our code does not turn off. It stores an identifier in local storage and a cookie. Browser events go through our own <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">/ingest</code> path. When you are signed in, we identify your browser to PostHog by your codename, which links earlier events from that browser to your codename; signing out resets the browser identifier if it was identified. Session replay, if turned on in our PostHog project, uses the masking configured in our code: all input values are masked and text on every element is masked, and the token paste field carries PostHog&rsquo;s <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-primary">ph-no-capture</code> class. Whether replay records anything depends on our project settings. Our servers also send PostHog events keyed to your codename (for example when a device enrolls, a snapshot is submitted or an account is deleted), automated-crawler visit events keyed to the crawler name, and pseudonymous Analyst connector usage events keyed to a hash of the connector session ID, sent without a person profile. When an AI assistant calls our main SigRank MCP server, we send the same kind of usage event, plus the model name the assistant or its app reports and what the assistant says the call is for, chosen from a fixed list. Both answers are optional.
             </li>
             <li>
               <span className="text-text-primary">Google Analytics</span> — web analytics through Google Analytics 4 (gtag.js), loaded on every page with a standard configuration. We set no consent mode and send no custom events. It receives page views and visit information as described in Google&rsquo;s documentation.

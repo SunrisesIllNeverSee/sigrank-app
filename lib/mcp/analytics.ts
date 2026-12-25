@@ -12,6 +12,8 @@
  *   - `mcp_error_category` (error events only): validation | not_found | auth |
  *     rate_limited | unavailable | internal, from lib/mcp/error-category.ts.
  *     Measure server reliability on `internal` + `unavailable` only.
+ *   - `sigrank_call_purpose` and `$mcp_llm_model` (main server only): the
+ *     caller's optional answers, see lib/mcp/caller-questions.ts.
  *
  * Patterns come from the client names seen in PostHog (project 491591) on
  * 2026-11-11: real apps were `claude-ai` / `Claude-User/1.0 (Anthropic MCP
@@ -23,6 +25,7 @@ import type { PostHog } from "posthog-node";
 
 import { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 import { classifyMcpError } from "@/lib/mcp/error-category";
+import { LLM_MODEL_QUESTION, boundModelName, readCallPurpose } from "@/lib/mcp/caller-questions";
 import { attributeClient, boundClientField } from "@/lib/mcp/client-attribution";
 export { mcpSurface, mcpTraffic, isProbeCall } from "@/lib/mcp/traffic";
 export { MCP_ERROR_CATEGORIES, classifyMcpError, type McpErrorCategory } from "@/lib/mcp/error-category";
@@ -54,15 +57,28 @@ const UNSAFE_MCP_PROPS = new Set([
 
 export type KnownTools = readonly string[] | ((name: string) => boolean);
 
-export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
+export type McpAnalyticsExtras = {
+  /** Ask the caller its model and record its call purpose. Off for the Analyst connector. */
+  askCaller?: boolean;
+};
+
+export function mcpAnalyticsOptions(known?: KnownTools, { askCaller = false }: McpAnalyticsExtras = {}): MCPAnalyticsOptions {
   const isKnownTool = Array.isArray(known) ? ((n: string) => (known as readonly string[]).includes(n)) : (known as ((name: string) => boolean) | undefined);
   return {
-    // Keep the published tool schemas exactly as written: in @posthog/mcp (0.25 and 1.x)
-    // these features inject extra tool parameters (conversation_id, llm_model,
-    // context) by default, with context and llm_model marked required.
+    // By default @posthog/mcp adds conversation_id, llm_model and context
+    // parameters to every tool. Only llm_model (optional since 1.x) is allowed,
+    // and only on a server that opts in; the Analyst schemas stay as published.
     enableConversationId: false,
-    captureModel: false,
+    captureModel: askCaller ? { description: LLM_MODEL_QUESTION } : false,
     context: false,
+    ...(askCaller
+      ? {
+          eventProperties: (request) => {
+            const purpose = readCallPurpose(request.params?.arguments);
+            return purpose ? { sigrank_call_purpose: purpose } : null;
+          },
+        }
+      : {}),
     // isError results are expected user errors (unknown operator, bad
     // arguments), not bugs; they stay on $mcp_tool_call, out of error tracking.
     enableExceptionAutocapture: false,
@@ -122,6 +138,15 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
           else delete props[k];
         }
       }
+      // The model name is client-supplied as well: keep it only when it looks like one.
+      if ("$mcp_llm_model" in props) {
+        const model = boundModelName(props.$mcp_llm_model);
+        if (model) props.$mcp_llm_model = model;
+        else {
+          delete props.$mcp_llm_model;
+          delete props.$mcp_llm_model_source;
+        }
+      }
       // Capability names are client-supplied too (@posthog/mcp 1.15+). Keep whole names only, in the SDK's
       // own limits (32 names, 128 characters) and a restricted charset; drop the rest instead of cutting them.
       if ("$mcp_client_capabilities" in props) {
@@ -137,7 +162,7 @@ export function mcpAnalyticsOptions(known?: KnownTools): MCPAnalyticsOptions {
   };
 }
 
-export function instrumentMcp(server: unknown, posthog: PostHog | null, known?: KnownTools): void {
+export function instrumentMcp(server: unknown, posthog: PostHog | null, known?: KnownTools, extras?: McpAnalyticsExtras): void {
   if (!posthog) return;
-  instrument(server, posthog, mcpAnalyticsOptions(known));
+  instrument(server, posthog, mcpAnalyticsOptions(known, extras));
 }

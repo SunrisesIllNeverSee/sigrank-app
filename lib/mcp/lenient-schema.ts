@@ -6,8 +6,10 @@
  * validation failure into a message an agent can act on: the required fields
  * plus an example call.
  *
- * The advertised JSON Schema is unchanged (`additionalProperties: false` stays
- * published). Only validation is lenient.
+ * The advertised JSON Schema keeps `additionalProperties: false`; only validation
+ * is lenient. Optional `questions` (lib/mcp/caller-questions.ts) are added to the
+ * advertised properties and removed before validation, so an answer can never
+ * fail a call or reach the tool.
  */
 import { fromJsonSchema, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
@@ -99,16 +101,22 @@ function safeKey(key: string): string {
   return key.replace(/[^A-Za-z0-9_.-]/g, "?").slice(0, 40);
 }
 
-export function lenientInputSchema(toolName: string, schema: Json, example?: Json): StandardSchemaWithJSON<Json, Json> {
+export function lenientInputSchema(toolName: string, schema: Json, example?: Json, questions: Record<string, Json> = {}): StandardSchemaWithJSON<Json, Json> {
   const strict = fromJsonSchema(schema) as StandardSchemaWithJSON<Json, Json>;
+  const advertised = Object.keys(questions).length
+    ? (fromJsonSchema({ ...schema, properties: { ...((schema.properties ?? {}) as Json), ...questions } } as Json) as StandardSchemaWithJSON<Json, Json>)
+    : strict;
   const known = new Set(Object.keys((schema.properties ?? {}) as Json));
   const dropUnknown = schema.additionalProperties === false;
   const help = validationHelp(toolName, schema, example);
   return {
     "~standard": {
-      ...strict["~standard"],
-      validate: async (value: unknown) => {
-        let input = value;
+      ...advertised["~standard"],
+      validate: async (raw: unknown) => {
+        const value = raw && typeof raw === "object" && !Array.isArray(raw)
+          ? Object.fromEntries(Object.entries(raw as Json).filter(([k]) => !Object.hasOwn(questions, k)))
+          : raw;
+        let input: unknown = value;
         const ignored: string[] = [];
         const typos: string[] = [];
         if (dropUnknown && value && typeof value === "object" && !Array.isArray(value)) {
