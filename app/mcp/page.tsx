@@ -217,7 +217,7 @@ const REMOTE_SETUP = [
   {
     client: "Claude Code",
     where: "Run in your terminal",
-    code: `claude mcp add --transport http sigrank ${REMOTE_URL}`,
+    code: `claude mcp add --scope user --transport http sigrank ${REMOTE_URL}`,
   },
   {
     client: "Codex",
@@ -416,7 +416,7 @@ export default function MCPPage() {
       {/* Local install */}
       <section className="mt-10">
         <h2 className="font-mono text-xl font-bold text-text-primary">
-          Local install (stdio, 24 tools)
+          Local install (stdio, {LOCAL_TOOLS.length} tools)
         </h2>
         <div className="mt-4 rounded-lg border border-bg-border bg-bg-surface p-4">
           <code className="font-mono text-sm text-text-primary">

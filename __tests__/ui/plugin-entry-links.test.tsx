@@ -32,7 +32,7 @@ describe("/mcp remote setup", () => {
   });
 
   it("gives a working command or config for each client", () => {
-    expect(html).toContain("claude mcp add --transport http sigrank https://signalaf.com/api/mcp");
+    expect(html).toContain("claude mcp add --scope user --transport http sigrank https://signalaf.com/api/mcp");
     expect(html).toContain("codex mcp add sigrank --url https://signalaf.com/api/mcp");
     const json = html.match(/<pre[^>]*>(\{[\s\S]*?\})<\/pre>/)?.[1];
     expect(JSON.parse(json ?? "")).toEqual({
