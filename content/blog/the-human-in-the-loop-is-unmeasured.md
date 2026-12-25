@@ -5,12 +5,14 @@ description: Models are benchmarked constantly. Systems are safety-tested. But t
 seo_description: "Models are benchmarked constantly; the humans driving them are not. SigRank builds a public operator evaluation from passive token telemetry, not self-report."
 tags: [article, sigrank, operator-evaluation, measurement, token-cascade, yield, ai-operators, category-creation, human-model-context]
 timestamp: 2026-08-10T12:00:00Z
-modified: 2026-08-12
+modified: 2026-12-25
 author: Deric J. McHenry
 hero: /blog-hero-human-loop.svg
 og_image: /blog-hero-human-loop.png
-doi: 10.5281/zenodo.21876660
+doi: 10.5281/zenodo.21900519
 ---
+
+> **In short:** AI models, systems and applications all have public benchmarks. The people operating them have no widely used one. Across 1,628 public records, the median operator reused about 19 tokens of context for every token of fresh input, and the top 1% reused more than 1,000. The difference is large and measurable. Whether it predicts better work is still an open question.
 
 AI evaluation has a missing unit of analysis. We benchmark models, test systems for safety and robustness, and evaluate applications against tasks, but deployed AI capability is not produced by a model alone.
 
@@ -44,7 +46,7 @@ SigRank is an attempt to build that layer.
 
 The starting point is empirical: **operator-associated token cascades vary enormously.**
 
-SigRank analyzed an initial field of **1,628 human operator records** drawn from public AI coding-agent leaderboards. A separate set of **130 statistical outliers** was removed from the primary analytic population and retained for separate analysis, leaving **1,498 operators** in the principal field.
+SigRank analyzed an initial field of **1,628 public operator records** drawn from public AI coding-agent leaderboards. A separate set of **130 statistical outliers** was removed from the primary analytic population and retained for separate analysis, leaving **1,498 operators** in the principal field.
 
 Each record was reduced to four raw token pillars:
 
@@ -241,7 +243,7 @@ The intermediate terms cancel, which provides an internal consistency test: deri
 
 # 4. From numbers to operating shape
 
-Raw ratios are useful, but composition is more useful. Using the current SigRank classification rules, the 1,498-person analytic field can be described through **10 build archetypes**.
+Raw ratios are useful, but composition is more useful. Using the current SigRank classification rules, a later cut of the same field (1,586 operators) can be described through **10 build archetypes**.
 
 These archetypes are not personality types, and they do not measure intelligence or establish work quality. They describe the **shape of the observed token cascade**.
 
@@ -441,7 +443,7 @@ Those populations should not be conflated, because they have different provenanc
 
 # 8. From implementation to standard
 
-SigRank is pursuing an open-standard model. The methodology is being published, the current taxonomy dataset is available on Zenodo (**DOI: 10.5281/zenodo.21875675**), and the CLI is open source.
+SigRank is pursuing an open-standard model. The methodology is being published, the current taxonomy dataset is available on Zenodo ([10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519)), and the CLI is open source.
 
 But an open-source implementation is not automatically a standard.
 
@@ -570,9 +572,9 @@ Before we can explain who operates AI systems well, we need to establish somethi
 
 **Tool:** `npx sigrank`
 
-**Live board:** signalaf.com
+**Live board:** [signalaf.com](/board/all)
 
-**Taxonomy dataset:** DOI 10.5281/zenodo.21875675
+**Taxonomy dataset:** [10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519)
 
 ---
 
@@ -588,7 +590,7 @@ That is the layer SigRank is attempting to build.
 
 — **Deric J. McHenry** · MO§ES™ · @burnmydays on X · GitHub · ORCID [0009-0002-9904-5390](https://orcid.org/0009-0002-9904-5390)
 
-**Related:** Yield (Υ) Metric · Field Analysis · Methodology · Wiki · How to Improve Your Yield · [Interactive Dashboards](/blog/sigrank-dashboards)
+**Related:** [Volume Isn't Yield](/blog/volume-isnt-yield) · [Field Analysis](/field) · [Methodology](/methodology) · [Wiki](/wiki) · [Interactive Dashboards](/blog/sigrank-dashboards)
 
 ---
 
@@ -596,14 +598,14 @@ That is the layer SigRank is attempting to build.
 
 The anonymized taxonomy dataset, methodology, provenance documentation, and analytics dashboards are published on Zenodo under CC-BY 4.0:
 
-- **Dataset:** [10.5281/zenodo.21876660](https://doi.org/10.5281/zenodo.21876660)
+- **Dataset:** [10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519)
 - **Concept DOI:** [10.5281/zenodo.21875675](https://doi.org/10.5281/zenodo.21875675)
 - **CLI:** `npx sigrank` (open source)
 - **Interactive dashboards:** [signalaf.com/dashboards](/dashboards)
 
 The package includes:
 
-- Anonymized operator-level CSV (1,498 operators, 4 raw pillars + 6 derived metrics)
+- Anonymized operator-level CSVs (1,628 operators, raw token counts and derived metrics)
 - 10-archetype classification reference
 - 24-stage experience ladder distribution
 - 6 interactive HTML dashboards (archetype, tier ladder, cross-metric, operator scatter, platform board, model board)
@@ -616,20 +618,20 @@ Independent replication is encouraged. The metric definitions are algebraic and 
 
 **Citation:**
 
-McHenry, D. J. (2026). SigRank Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (v3.0) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.21876660
+McHenry, D. J. (2026). SigRank Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (v3.1) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.21900519
 
-- **DOI:** [10.5281/zenodo.21876660](https://doi.org/10.5281/zenodo.21876660) · **Concept DOI:** [10.5281/zenodo.21875675](https://doi.org/10.5281/zenodo.21875675)
+- **DOI:** [10.5281/zenodo.21900519](https://doi.org/10.5281/zenodo.21900519) · **Concept DOI:** [10.5281/zenodo.21875675](https://doi.org/10.5281/zenodo.21875675)
 - **License:** [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) · **ORCID:** [0009-0002-9904-5390](https://orcid.org/0009-0002-9904-5390)
 - **Author:** Deric J. McHenry · [signalaf.com](https://signalaf.com) · [MO§ES™](https://github.com/SunrisesIllNeverSee)
 
 ```
 @dataset{mchenry2026sigrank,
   author    = {McHenry, Deric J.},
-  title     = {{SigRank Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (v3.0)}},
+  title     = {{SigRank Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (v3.1)}},
   year      = 2026,
   publisher = {Zenodo},
-  version   = {3.0},
-  doi       = {10.5281/zenodo.21876660},
-  url       = {https://doi.org/10.5281/zenodo.21876660}
+  version   = {3.1},
+  doi       = {10.5281/zenodo.21900519},
+  url       = {https://doi.org/10.5281/zenodo.21900519}
 }
 ```

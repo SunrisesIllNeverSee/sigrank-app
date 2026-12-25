@@ -7,7 +7,7 @@ tags: [article, sigrank, benford, clustering, archetypes, human-center-of-mass, 
 timestamp: 2026-07-14T09:00:00Z
 modified: 2026-12-25
 author: Deric J. McHenry
-hero: /article-charts/webp/03-volume-vs-yield.webp
+hero: /article-charts/webp/03-volume-vs-yield-v2.webp
 ---
 
 > [1] We ranked 1,628 AI coding operator records by token volume, then measured how their four token flows relate. This historical analysis separated seven composition clusters and a statistical outlier group. The median record had 19 cache-read tokens per fresh-input token, and the shape is not what you'd expect.
@@ -79,7 +79,7 @@ Y = (cache_read × output) / input^2
 
 [15] **Aggregate Benford is not a per-record screen.** A complementary input/total ratio analysis identified unusual token-flow shapes in the tails. That ratio describes composition; it does not divide human-led from agentic workflows.
 
-![Outlier Detection: Input/Total Ratio](/article-charts/webp/06-outlier-zones.webp)
+![Histogram of fresh input as a share of total tokens for 1,628 records, with the under 0.1% and over 80% zones marked.](/article-charts/webp/06-input-share-v2.webp)
 
 | Zone | Signal | Count | % | What they're doing |
 |------|--------|-------|---|-------------------|
@@ -109,7 +109,9 @@ Y = (cache_read × output) / input^2
 
 [20] The **median** is the center of this historical comparison group. The original analysis called it the **Human Center of Mass**; that is a cohort name, not evidence that every measured workflow was manually operated.
 
-![Yield Distribution: Human Center of Mass](/article-charts/webp/02-yield-distribution.webp)
+![Histogram of Yield for the full field of 1,628 records, with a median of 1.91.](/article-charts/webp/02-yield-distribution-v2.webp)
+
+*This chart shows the full field, before screening. The 1.68 median in the text is for the screened group of 1,498.*
 
 | Metric | Median | IQR (25th-75th) |
 |--------|--------|-----------------|
@@ -159,7 +161,9 @@ C : I : O = 19 : 1 : 0.09
 
 [28] This is why volume != yield. An operator with 10 trillion tokens and 0.01x yield is less efficient than an operator with 1 billion tokens and 1,000x yield. The first is pumping and the second is compounding.
 
-![Volume vs Yield: The Central Finding](/article-charts/webp/03-volume-vs-yield.webp)
+![Scatter plot of 1,628 records by total tokens and Yield. The record with the most tokens has a Yield near zero, and the highest Yield comes from a record with 6.7 billion tokens.](/article-charts/webp/03-volume-vs-yield-v2.webp)
+
+*All 1,628 records. The orange group is the input-share test in [15a] applied on its own. The 130 outliers counted in this article also include records flagged by a separate 6-signal score.*
 
 [29] Volume-based leaderboards rank by total tokens, whereas SigRank ranks by yield. The 50 ghost-rank operators (below the volume median but above the yield median) are invisible on every volume-based leaderboard. SigRank is the only place that surfaces them. Take `grishin43` (Grishin Vlad): ranked 1,142nd by volume with 2.07B total tokens, but yield of 839,628. That's ~500,000x the median yield, hidden at position 1,142 on a volume board. On SigRank, that operator is near the top. Volume says "irrelevant" while Yield says "elite."
 

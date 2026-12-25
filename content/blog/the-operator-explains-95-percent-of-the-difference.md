@@ -3,11 +3,14 @@ type: article
 title: "The Operator Explains 95% of the Difference. The Tool Explains 1%."
 description: "We benchmark AI models constantly. SigRank asks a different question: how effectively are humans and AI systems operating together?"
 seo_title: "Operator Explains 95% of the Difference, Tool 1% · SignalAF"
-seo_description: "Early SigRank pilot evidence explores how operator behavior, interventions, and workflow structure shape collaborative human-AI performance."
+seo_description: "In a simulated 50-seat pilot, the operator explained about 95% of the measured variation in AI use and the tool about 1%. What that does and does not show."
 tags: [article, sigrank, signalaf, human-ai-performance-intelligence, ai-operators, enterprise-ai, token-telemetry, operator-performance, benchmarking, moses]
 timestamp: 2026-11-05T18:10:00Z
+modified: 2026-12-25
 author: Deric J. McHenry
 ---
+
+> **In short:** In a simulated 50-seat pilot, the person accounted for about 95% of the measured variation in how AI was used. The tool accounted for about 1%. The 50 people were a synthetic cohort scored by the real engine, so this shows what the measurement can separate. It is not yet a result about real teams.
 
 On October 26, Guillermo Rauch wrote something that stopped me because it described almost exactly what I had been trying to measure.
 
@@ -29,13 +32,15 @@ What they generally cannot answer is a much simpler question:
 
 That is the problem I started working on with SigRank.
 
+## More tokens did not mean a higher rank
+
 I did not start with the assumption that the person using the most AI must be the best operator.
 
 In fact, that assumption fell apart almost immediately.
 
-On the current SignalAF board, one account has consumed **79.3 billion tokens and ranks #17**.
+On the SignalAF board on November 5, 2026, one account had consumed **79.3 billion tokens and ranked #17**.
 
-My account has consumed **57.8 billion and ranks #3**.
+My account had consumed **57.8 billion and ranked #3**.
 
 More activity. More tokens. Lower rank.
 
@@ -51,9 +56,11 @@ It does not necessarily tell them whether those fifty people developed fifty dif
 
 And they almost certainly did.
 
+## What the simulated pilot found
+
 That is where my pilot work became interesting.
 
-In a controlled 50-seat demonstration using the production measurement engine, with the model and tools held constant, differences in operator behavior accounted for roughly **94.9% to 98.0% of the measured variation**.
+In a controlled demonstration with a synthetic 50-seat cohort, scored by the production measurement engine, with the model and tools held constant, differences in operator behavior accounted for roughly **94.9% to 98.0% of the measured variation**.
 
 Tool choice accounted for roughly **0.2% to 1.1%**.
 
@@ -66,6 +73,8 @@ It means something narrower and, to me, more useful:
 **When much of the technical environment is held constant, the way a person operates the system can dominate the measured differences.**
 
 The collaborative human-AI relationship itself becomes a meaningful unit of analysis.
+
+## Over-guiding and under-guiding leave different patterns
 
 That relationship also shows up in the telemetry.
 
@@ -93,9 +102,11 @@ Prompt content does not need to leave the machine.
 
 The objective is to quantify dimensions of **optimization, proficiency and operating performance** without turning the measurement system into another employee-surveillance product.
 
+## Not every intervention helped
+
 That distinction became even more important once I started looking at interventions.
 
-Across twelve interventions in the pilot work, **seven improved the measured result**.
+Across twelve interventions in the same synthetic pilot, **seven improved the measured result**.
 
 Two produced no meaningful change.
 
@@ -119,6 +130,8 @@ Meanwhile, **48 of 50 seats sat on a plateau**.
 
 If you only looked at the team average, much of that structure would disappear.
 
+## The result that did not work
+
 And that leads to the result that did not work.
 
 When I pooled the data at the aggregate level in a meta-pilot, I did **not** find a strong or moderate correlation.
@@ -141,9 +154,11 @@ Changing how somebody operates AI does not automatically make them better at it.
 
 Measurement should tell you that before a workflow change is rolled across an entire organization.
 
-The current field is still early.
+## How big the field is today
 
-There are roughly **50 real enrolled operators**, about **22 currently submitting telemetry**, and hundreds of billions of tokens represented on the board.
+The field is still early.
+
+As of November 5, 2026, there were roughly **50 real enrolled operators**, about **22 currently submitting telemetry**, and hundreds of billions of tokens represented on the board.
 
 There are additional field-research records and a separate seeded test population used to stress scoring and leaderboard behavior.
 
@@ -170,6 +185,8 @@ That participation helps create something conventional enterprise software rarel
 The leaderboard is not the thesis.
 
 **The measurement is.**
+
+## Questions a company can ask
 
 For an enterprise, the more useful question is not:
 
@@ -205,6 +222,8 @@ The cleanest way I have found to describe what we are measuring is:
 
 > **We measure the collaborative human-AI operating system, creating a benchmark for Enterprise Intelligence, not the employee.**
 
+## Where this fits
+
 That also explains where I think this fits as a market.
 
 Companies such as LangSmith, Braintrust, Arize, Langfuse and Weights & Biases help enterprises understand models, applications and agents.
@@ -226,6 +245,8 @@ SignalAF creates the external reference field.
 MO§ES Enterprise takes the same underlying measurement system into an organization, establishes a baseline, identifies operating differences, tests interventions and then measures what changed.
 
 Where appropriate business data is available, those operating changes can also be evaluated against cost, quality, throughput, delivery or another customer outcome.
+
+## The larger research question
 
 There is a larger research problem behind all of this as well.
 
@@ -266,3 +287,9 @@ As AI systems become more capable, the quality of that operating relationship ma
 Models already have benchmarks.
 
 **What we are only beginning to build are benchmarks for the systems humans form with them.**
+
+## Sources and further reading
+
+- [Volume Isn't Yield](/blog/volume-isnt-yield): what 1,628 public leaderboard records show about token totals.
+- [Methodology](/methodology): how Yield, Leverage and Velocity are calculated, and their limits.
+- [Live board](/board/all): current operators and rankings.

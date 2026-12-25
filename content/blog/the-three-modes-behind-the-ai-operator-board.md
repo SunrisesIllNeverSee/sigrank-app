@@ -5,6 +5,8 @@ description: "Equal token totals can hide radically different workflows. Read hu
 seo_description: "Equal token totals can hide different workflows. Read human-led, hybrid/HITL, and agentic operation from token pillars, operating ratio, and throughput."
 tags: [article, sigrank, ai-operators, operating-ratio, token-telemetry, hitl, agentic, cascade, methodology]
 timestamp: 2026-10-05T10:00:00Z
+modified: 2026-12-25
+hero: /article-charts/webp/three-modes-same-total.webp
 author: Deric J. McHenry
 ---
 
@@ -63,7 +65,7 @@ The same operator can use all three. Designing a workflow, supervising a run, an
 
 Token signatures help you find these differences. High output relative to fresh input, deep context reuse, and sustained throughput can make an agentic interpretation worth investigating. The execution record establishes how the workflow actually ran. Fresh input includes more than human typing, and an aggregate ratio does not count the number of human interventions.
 
-For the board release accompanying this work, the planned controls are **HITL / Agentic / All**: HITL uses the defined Human Center of Mass composition rule; Agentic uses an explicit assessment linked to a scored submission and workflow evidence; All combines the eligible rows. The three execution styles above provide a richer reading of the work. They are not three additional board filters, and the historical HCM screen is a composition rule rather than an intervention log.
+The [live board](/board/all) now has three workflow filters: **HITL / Hybrid / Agency**. Hybrid is the default view and combines the whole field. HITL narrows it to human-in-the-loop operators. Agency shows agentic workflows, along with candidates whose workflow has not been confirmed. The filters sort operators on the board. The three execution styles above describe how a particular run works.
 
 ## The operating ratio is the quick read
 
