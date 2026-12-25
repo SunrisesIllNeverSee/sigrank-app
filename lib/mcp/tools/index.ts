@@ -149,14 +149,15 @@ export const TOOLS = [
       additionalProperties: false,
       properties: {
         limit: { type: "integer", minimum: 1, maximum: 100, default: 25, description: "Maximum number of operators to return (1–100, default 25)." },
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Time window for the leaderboard: 7d, 30d, 90d, or all_time." },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "all_time", description: "Time window for the leaderboard: 7d, 30d, 90d, or all_time (default all_time, the fullest board; short windows can hold only a few operators)." },
       },
     },
     outputSchema: {
       type: "object",
       properties: {
         window: { type: "string", description: "The time window used for the query." },
-        total_operators: { type: "integer", description: "Number of operators returned." },
+        total_operators: { type: "integer", description: "Operators on the board for this window, not just those returned. Counted up to 1000." },
+        returned_count: { type: "integer", description: "Number of entries returned (bounded by limit)." },
         entries: {
           type: "array",
           items: {
@@ -428,7 +429,7 @@ export const TOOLS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "30d", description: "Public field comparison time window (default 30d)." },
+        window: { type: "string", enum: ["7d", "30d", "90d", "all_time"], default: "all_time", description: "Public field time window (default all_time; short windows can hold too few operators)." },
       },
     },
   },
@@ -504,13 +505,19 @@ export const LOCAL_TOOL_COUNT = 25;
 /** Tools that return user-supplied profile text; their advertised description carries an untrusted-data notice. */
 export const NAME_BEARING_TOOLS: ReadonlySet<string> = new Set(["get_leaderboard", "get_operator", "benchmark_me", "compare_to_field", "operator_gap", "field_anomaly", "who_operates_like_me", "operator_signature"]);
 
+/** Default window for the tools that read the board itself: short windows can hold only a few operators. */
+const DEFAULT_BOARD_WINDOW = "all_time";
+
 const EXAMPLE_PILLARS = JSON.parse(PILLAR_EXAMPLE) as Record<string, number>;
 
 /**
- * Example arguments for tools that have no required fields but still reject an
- * empty call. Shown in validation errors; not part of the advertised schema.
+ * Example arguments for tools whose generated example would not work: those with
+ * no required fields that still reject an empty call, and get_operator, which
+ * needs a codename that exists. Shown in validation errors; not part of the
+ * advertised schema.
  */
 export const EXAMPLE_ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
+  get_operator: { codename: "signal-92b4f9f485" },
   rank_windows: { "30d": EXAMPLE_PILLARS },
   operator_gap: {
     a_input: 1000000, a_output: 50000, a_cache_read: 20000000, a_cache_write: 500000,
@@ -541,7 +548,7 @@ function boardUnavailable(board: object) {
   return textResult({
     code: "board_unavailable",
     retryable: false,
-    message: "The live leaderboard has no operators for this window. Try a wider window (all or 90d); the public board is at https://signalaf.com/board.",
+    message: "The live leaderboard has no operators for this window. Try a wider window (all_time or 90d); the public board is at https://signalaf.com/board.",
   }, true);
 }
 
@@ -700,11 +707,14 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
   if (name === "get_leaderboard") {
     const requestedLimit = typeof args.limit === "number" ? Math.trunc(args.limit) : 25;
     const limit = Math.min(100, Math.max(1, requestedLimit));
-    const window = typeof args.window === "string" ? args.window : "30d";
-    const rows = await getLeaderboard({ window, windowFilter: true, limit });
+    const window = typeof args.window === "string" ? args.window : DEFAULT_BOARD_WINDOW;
+    // Read the board to its cap so total_operators is the board size, not the page size.
+    const board = await getLeaderboard({ window, windowFilter: true, limit: 1000 });
+    const rows = board.slice(0, limit);
     return textResult({
       window,
-      total_operators: rows.length,
+      total_operators: board.length,
+      returned_count: rows.length,
       entries: rows.map((row) => ({
         rank: row.global_rank,
         codename: row.operator.codename,
@@ -1730,7 +1740,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
   }
 
   if (name === "field_anomaly") {
-    const window = typeof args.window === "string" ? args.window : "30d";
+    const window = typeof args.window === "string" ? args.window : DEFAULT_BOARD_WINDOW;
     const board = await getFullBoard(window);
     if (board.length === 0) {
       return boardUnavailable(board);
