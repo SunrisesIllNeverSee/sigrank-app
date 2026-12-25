@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { ChatGptListingLink } from "@/components/plugin/ChatGptListingLink";
+import { ClaudeDirectoryLink } from "@/components/plugin/ClaudeDirectoryLink";
 
 export const metadata: Metadata = withOG({
   title: "SigRank | SignalAF Plugin",
@@ -76,14 +77,23 @@ export default function PluginPage() {
           <article className="min-w-0 rounded border border-border-base bg-surface p-5">
             <h3 className="font-mono text-lg font-semibold text-text-primary">Claude</h3>
             <p className="mt-3">
+              Find SigRank | SignalAF Analyst in Claude&apos;s directory: open{" "}
+              <strong className="text-text-primary">Plugins</strong> in the sidebar
+              (<strong className="text-text-primary">Customize</strong> on some accounts), search for{" "}
+              <strong className="text-text-primary">SignalAF</strong> and add it. It works in Claude
+              chat, Cowork and Claude Code when you use the same account.
+            </p>
+            <ClaudeDirectoryLink />
+            <h4 className="mt-5 font-mono text-sm font-semibold text-text-primary">Or set it up by hand</h4>
+            <p className="mt-3">
               In Claude Code, add the plugin from its GitHub marketplace:
             </p>
             <pre className="mt-3 whitespace-pre-wrap break-all rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
               {"/plugin marketplace add SunrisesIllNeverSee/signalaf-analyst-claude\n/plugin install signalaf-analyst@signalaf"}
             </pre>
             <p className="mt-3">
-              For Claude chat and Cowork, open <strong className="text-text-primary">Customize → Connectors</strong>
-              {" "}(or <strong className="text-text-primary">Settings → Connectors</strong>), choose{" "}
+              For Claude chat and Cowork, open <strong className="text-text-primary">Plugins</strong>
+              {" "}(or <strong className="text-text-primary">Customize → Connectors</strong>), choose{" "}
               <strong className="text-text-primary">Add custom connector</strong>, and enter this server URL:
             </p>
             <pre className="mt-3 whitespace-pre-wrap break-all rounded border border-border-base bg-surface p-3 font-mono text-xs text-text-primary">
@@ -138,7 +148,7 @@ export default function PluginPage() {
         <h2 className="font-mono text-xl font-bold text-text-primary">For IT admins</h2>
         <p>
           <strong className="text-text-primary">Authentication: none.</strong> The connector is public
-          and needs no accounts, API keys, OAuth or SSO. Four tools are read-only;{" "}
+          and needs no accounts, API keys, OAuth or SSO. Six tools are read-only;{" "}
           <span className="font-mono">report_beta_bug</span> sends one email to hello@signalaf.com,
           only when the user explicitly asks.
         </p>
@@ -191,6 +201,7 @@ export default function PluginPage() {
         <p>
           <strong className="text-text-primary">Disabling.</strong> Admins can turn the connector off
           for the whole organization in Claude&apos;s connector settings, like any other connector.
+          The Claude plugin has its own control: hide it on the Plugins page in Organization settings.
         </p>
         <p>
           <strong className="text-text-primary">Contact.</strong>{" "}
