@@ -398,7 +398,7 @@ export const TOOLS = [
     outputSchema: ANALYTICAL_OUTPUT_SCHEMAS.operator_gap,
     title: "Operator Gap — What Separates Two Operators",
     description:
-      "Answers 'What specifically separates operator A from operator B?' — not just 'A has more Yield', but the primary cause, secondary cause, and offsetting weakness. Takes two codenames or two sets of pillars, computes both cascades, and decomposes the yield gap into leverage, velocity, SNR, and scale contributions. Returns the most explanatory factor.",
+      "Answers 'What specifically separates operator A from operator B?' — not just 'A has more Yield', but the primary cause, secondary cause, and offsetting weakness. Takes two codenames or two sets of pillars, computes both cascades, and decomposes the yield gap into leverage, velocity, SNR, and scale contributions. Returns the most explanatory factor. For each operator pass a codename from get_leaderboard or all four pillars, e.g. " + `{"a_codename": "<codename>", "b_codename": "<codename>"}` + ".",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -637,6 +637,14 @@ export function shareable(toolName: string, params: Record<string, unknown>, sum
   };
 }
 
+/** Shared "no such operator" result: tells the caller where valid codenames come from. */
+function operatorNotFound(codename: string) {
+  return textResult({
+    code: "operator_not_found",
+    message: `No operator with codename "${codename}". Call get_leaderboard to find valid codenames; display names do not work here.`,
+  }, true);
+}
+
 export async function callTool(name: string, args: Record<string, unknown>, req: NextRequest) {
   if (name === "get_sigrank_standard_record") {
     try {
@@ -713,7 +721,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     }
     const row = await getOperator(codename);
     if (!row) {
-      return textResult({ code: "operator_not_found", message: `No operator with codename "${codename}".` }, true);
+      return operatorNotFound(codename);
     }
     const cascade = row.snapshot.cascade;
     return textResult({
@@ -1248,7 +1256,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     if (codename) {
       const row = await getOperator(codename);
       if (!row) {
-        return textResult({ code: "operator_not_found", message: `No operator with codename "${codename}".` }, true);
+        return operatorNotFound(codename);
       }
       const t = row.operator;
       operatorName = safeName(t.display_name, t.codename);
@@ -1632,7 +1640,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     let aName: string | null = null;
     if (typeof args.a_codename === "string") {
       const row = await getOperator(args.a_codename.trim());
-      if (!row) return textResult({ code: "operator_not_found", message: `No operator with codename "${args.a_codename}".` }, true);
+      if (!row) return operatorNotFound(args.a_codename);
       aName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
       if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${args.a_codename}" has no telemetry.` }, true);
@@ -1642,7 +1650,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
         input: args.a_input, output: args.a_output,
         cache_read: args.a_cache_read, cache_write: args.a_cache_write,
       });
-      if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator A: " + parsed.error + " Or provide a_codename." }, true);
+      if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator A: " + parsed.error + " Or provide a_codename (call get_leaderboard to find codenames)." }, true);
       aPillars = parsed;
     }
 
@@ -1651,7 +1659,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
     let bName: string | null = null;
     if (typeof args.b_codename === "string") {
       const row = await getOperator(args.b_codename.trim());
-      if (!row) return textResult({ code: "operator_not_found", message: `No operator with codename "${args.b_codename}".` }, true);
+      if (!row) return operatorNotFound(args.b_codename);
       bName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
       if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${args.b_codename}" has no telemetry.` }, true);
@@ -1661,7 +1669,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
         input: args.b_input, output: args.b_output,
         cache_read: args.b_cache_read, cache_write: args.b_cache_write,
       });
-      if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator B: " + parsed.error + " Or provide b_codename." }, true);
+      if ("error" in parsed) return textResult({ code: "invalid_arguments", message: "Operator B: " + parsed.error + " Or provide b_codename (call get_leaderboard to find codenames)." }, true);
       bPillars = parsed;
     }
 
@@ -1832,7 +1840,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
 
     if (codename) {
       const row = await getOperator(codename);
-      if (!row) return textResult({ code: "operator_not_found", message: `No operator with codename "${codename}".` }, true);
+      if (!row) return operatorNotFound(codename);
       myName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
       if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${codename}" has no telemetry.` }, true);
@@ -1924,7 +1932,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
 
     if (codename) {
       const row = await getOperator(codename);
-      if (!row) return textResult({ code: "operator_not_found", message: `No operator with codename "${codename}".` }, true);
+      if (!row) return operatorNotFound(codename);
       myName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
       if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${codename}" has no telemetry.` }, true);
@@ -2003,7 +2011,7 @@ export async function callTool(name: string, args: Record<string, unknown>, req:
 
     if (codename) {
       const row = await getOperator(codename);
-      if (!row) return textResult({ code: "operator_not_found", message: `No operator with codename "${codename}".` }, true);
+      if (!row) return operatorNotFound(codename);
       myName = safeName(row.operator.display_name, row.operator.codename);
       const tel = row.telemetry;
       if (!tel) return textResult({ code: "no_telemetry", message: `Operator "${codename}" has no telemetry.` }, true);
