@@ -12,7 +12,7 @@ og_image: /blog-hero-human-loop.png
 doi: 10.5281/zenodo.21900519
 ---
 
-> **In short:** AI models, systems and applications all have public benchmarks. The people operating them have no widely used one. Across 1,628 public records, the median operator reused about 19 tokens of context for every token of fresh input, and the top 1% reused more than 1,000. The difference is large and measurable. Whether it predicts better work is still an open question.
+> **In short:** AI models, systems and applications all have public benchmarks. The people operating them have no widely used one. Across 1,498 screened public records, the median operator reused about 19 tokens of context for every token of fresh input, and the top 1% reused more than 1,000. The difference is large and measurable. Whether it predicts better work is still an open question.
 
 AI evaluation has a missing unit of analysis. We benchmark models, test systems for safety and robustness, and evaluate applications against tasks, but deployed AI capability is not produced by a model alone.
 

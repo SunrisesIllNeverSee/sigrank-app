@@ -101,7 +101,7 @@ Y = (cache_read × output) / input^2
 
 [17] **The extreme case:** `grenadeoftacoss` has 9 quadrillion total tokens with 99.999943% being input. That is an input-dump anomaly in this dataset. This single record skews the field average by 248,000%.
 
-[18] **The outliers don't get deleted.** The historical analysis kept them visible while separating them from median calculations. Of the ratio-screened group, 89 productive high-reuse signatures have substantial output and cache construction despite near-zero input; replay and input-dump anomalies have different profiles. That statistical split is not today's proposed HITL/Agentic board split. The [field page](/field) shows the original outlier-detection methodology and charts.
+[18] **The outliers don't get deleted.** The historical analysis kept them visible while separating them from median calculations. Of the ratio-screened group, 89 productive high-reuse signatures have substantial output and cache construction despite near-zero input; replay and input-dump anomalies have different profiles. That statistical split is not the same as the live board's HITL / Hybrid / Agency filters. The [field page](/field) shows the original outlier-detection methodology and charts.
 
 ## The Human Center of Mass
 
@@ -163,7 +163,7 @@ C : I : O = 19 : 1 : 0.09
 
 ![Scatter plot of 1,628 records by total tokens and Yield. The record with the most tokens has a Yield near zero, and the highest Yield comes from a record with 6.7 billion tokens.](/article-charts/webp/03-volume-vs-yield-v2.webp)
 
-*All 1,628 records. The orange group is the input-share test in [15a] applied on its own. The 130 outliers counted in this article also include records flagged by a separate 6-signal score.*
+*All 1,628 records. The orange group is the input-share test in [15a] applied on its own: 114 records. One of them, `grenadeoftacoss`, is counted in this article among the 17 records flagged by a separate 6-signal score, which leaves 113 + 17 = 130 outliers.*
 
 [29] Volume-based leaderboards rank by total tokens, whereas SigRank ranks by yield. The 50 ghost-rank operators (below the volume median but above the yield median) are invisible on every volume-based leaderboard. SigRank is the only place that surfaces them. Take `grishin43` (Grishin Vlad): ranked 1,142nd by volume with 2.07B total tokens, but yield of 839,628. That's ~500,000x the median yield, hidden at position 1,142 on a volume board. On SigRank, that operator is near the top. Volume says "irrelevant" while Yield says "elite."
 
@@ -267,7 +267,7 @@ C : I : O = 19 : 1 : 0.09
 
 ## Corrections and updates
 
-**Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. In this article, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The planned HITL and Agentic board modes will use cohort membership and workflow evidence, respectively. The historical counts and clustering remain dated findings, not board-mode labels.
+**Terminology correction (2026-10-03):** Earlier versions called productive low-input records “extreme humans” and used a statistical outlier screen as though it identified who steered a workflow. The screen measured token-flow shape. In this article, **productive high-reuse signatures** names records with substantial output and cache writing despite little fresh input; replay and input-dump anomalies remain separate. The historical counts and clustering remain dated findings, not board-mode labels. The [live board](/board/all) now has HITL / Hybrid / Agency filters, explained in [The Three Modes](/blog/the-three-modes-behind-the-ai-operator-board).
 
 **Update (2026-08-09):** The 8 K-Means archetypes described in this article have been superseded by a [10 build archetype system](/field#archetypes) based on three deterministic dimensions — leverage, velocity, and construction. The original clustering analysis is preserved here as a historical record; the current classification is available on the [field page](/field).
 

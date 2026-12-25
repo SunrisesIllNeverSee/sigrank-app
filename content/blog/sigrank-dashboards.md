@@ -73,6 +73,8 @@ author: Deric J. McHenry
 
 These dashboards embed their own dated datasets. Explore the related [frozen July 31, 2026 leaderboard](/board/history), or open [today's live board](/board/all) for submitted operator data. The archive's 1,642 profiles are a separate snapshot, not a replacement for the datasets reported below.
 
+The charts and dashboards print the v3.0 citation they were made with. Version 3.1 adds the full operator dataset, so please cite v3.1.
+
 For the findings behind these charts, read [Volume Isn't Yield](/blog/volume-isnt-yield).
 
 *Data: 1,628 operators from public AI coding agent leaderboards (2026-07-13) · 17 platforms · 3,304 models*
