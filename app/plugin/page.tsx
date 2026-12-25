@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { ChatGptListingLink } from "@/components/plugin/ChatGptListingLink";
-import { ClaudeDirectoryLink } from "@/components/plugin/ClaudeDirectoryLink";
+import { ClaudeListingLink } from "@/components/plugin/ClaudeListingLink";
 
 export const metadata: Metadata = withOG({
   title: "SigRank | SignalAF Plugin",
@@ -77,13 +77,13 @@ export default function PluginPage() {
           <article className="min-w-0 rounded border border-border-base bg-surface p-5">
             <h3 className="font-mono text-lg font-semibold text-text-primary">Claude</h3>
             <p className="mt-3">
-              Find SigRank | SignalAF Analyst in Claude&apos;s directory: open{" "}
+              Find SigRank | SignalAF Analyst in Claude&apos;s directory with the button below, or open{" "}
               <strong className="text-text-primary">Plugins</strong> in the sidebar
-              (<strong className="text-text-primary">Customize</strong> on some accounts), search for{" "}
-              <strong className="text-text-primary">SignalAF</strong> and add it. It works in Claude
+              (<strong className="text-text-primary">Customize</strong> on some accounts) and search for{" "}
+              <strong className="text-text-primary">SignalAF</strong>, then add it. It works in Claude
               chat, Cowork and Claude Code when you use the same account.
             </p>
-            <ClaudeDirectoryLink />
+            <ClaudeListingLink />
             <h4 className="mt-5 font-mono text-sm font-semibold text-text-primary">Or set it up by hand</h4>
             <p className="mt-3">
               In Claude Code, add the plugin from its GitHub marketplace:

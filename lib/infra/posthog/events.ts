@@ -101,7 +101,7 @@ export const track = {
   chatgptListingClicked: (extra: { source: string }) => {
     if (on()) posthog.capture("chatgpt_listing_click", { ...extra, ...baseProps() });
   },
-  // Fires when a visitor clicks through to Claude's directory from the /plugin page.
+  // Fires when a visitor clicks through to the plugin's Claude directory listing from /plugin.
   claudeDirectoryClicked: (extra: { source: string }) => {
     if (on()) posthog.capture("claude_directory_click", { ...extra, ...baseProps() });
   },
