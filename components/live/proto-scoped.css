@@ -696,7 +696,7 @@
 .lbw-root .ftr .flinks a{color:var(--tx2)}
 .lbw-root .ftr .flinks a:hover{color:var(--ac)}
 .lbw-root .ftr .flinks .sep{color:var(--line2)}
-.lbw-root .ftr .fsig{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbw-root .ftr .fsig{margin-left:auto;flex-shrink:99;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbw-root .ftr.min .flinks{display:none}
 
 /* ---------- field stats rail module ---------- */

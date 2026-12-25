@@ -210,6 +210,27 @@ const CLIENTS = [
   { name: "Any MCP client", config: "npx sigrank or bunx sigrank (stdio transport)" },
 ];
 
+const REMOTE_URL = "https://signalaf.com/api/mcp";
+
+/** Copy-and-paste setup for the remote endpoint, one per client. */
+const REMOTE_SETUP = [
+  {
+    client: "Claude Code",
+    where: "Run in your terminal",
+    code: `claude mcp add --scope user --transport http sigrank ${REMOTE_URL}`,
+  },
+  {
+    client: "Codex",
+    where: "Run in your terminal",
+    code: `codex mcp add sigrank --url ${REMOTE_URL}`,
+  },
+  {
+    client: "Cursor",
+    where: "Add to ~/.cursor/mcp.json",
+    code: JSON.stringify({ mcpServers: { sigrank: { type: "http", url: REMOTE_URL } } }, null, 2),
+  },
+];
+
 export default function MCPPage() {
   const mcpJsonLd = {
     "@context": "https://schema.org",
@@ -262,6 +283,15 @@ export default function MCPPage() {
         cascade and live leaderboard as MCP tools.
       </p>
 
+      {/* Most people want the plugin: no config, and it is listed in ChatGPT. */}
+      <p className="mt-6 rounded-lg border border-bg-border bg-bg-surface p-4 font-sans text-sm text-text-secondary">
+        Just want to explore the leaderboard from a chat?{" "}
+        <Link href="/plugin" className="text-gold underline underline-offset-4">
+          Use the SigRank plugin for ChatGPT, Codex and Claude
+        </Link>
+        . It is the simplest way to start.
+      </p>
+
       {/* Remote endpoint */}
       <section className="mt-10">
         <h2 className="font-mono text-xl font-bold text-text-primary">
@@ -269,7 +299,7 @@ export default function MCPPage() {
         </h2>
         <div className="mt-4 rounded-lg border border-bg-border bg-bg-surface p-4">
           <code className="font-mono text-sm text-text-primary">
-            https://signalaf.com/api/mcp
+            {REMOTE_URL}
           </code>
           <p className="mt-2 font-sans text-xs text-text-muted">
             Streamable HTTP transport. Protocol versions {MCP_PROTOCOL_VERSIONS_TEXT} (stateless 2026-07-28 and legacy handshake). No auth required.
@@ -281,6 +311,27 @@ export default function MCPPage() {
             client that supports Streamable HTTP.
           </p>
         </div>
+      </section>
+
+      {/* Remote setup */}
+      <section className="mt-6" aria-labelledby="remote-setup-heading">
+        <h2 id="remote-setup-heading" className="font-mono text-xl font-bold text-text-primary">
+          Connect your AI app (remote)
+        </h2>
+        <div className="mt-4 flex flex-col gap-4">
+          {REMOTE_SETUP.map((s) => (
+            <div key={s.client}>
+              <h3 className="font-mono text-sm font-bold text-text-primary">{s.client}</h3>
+              <p className="mt-1 font-sans text-xs text-text-muted">{s.where}</p>
+              <pre className="mt-2 overflow-x-auto rounded-lg border border-bg-border bg-bg-base p-4 font-mono text-xs text-text-primary">
+                {s.code}
+              </pre>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 font-sans text-sm text-text-secondary">
+          Then ask: &ldquo;Show me the top operators on the SigRank leaderboard.&rdquo;
+        </p>
       </section>
 
       {/* Remote tools */}
@@ -365,7 +416,7 @@ export default function MCPPage() {
       {/* Local install */}
       <section className="mt-10">
         <h2 className="font-mono text-xl font-bold text-text-primary">
-          Local install (stdio, 24 tools)
+          Local install (stdio, {LOCAL_TOOLS.length} tools)
         </h2>
         <div className="mt-4 rounded-lg border border-bg-border bg-bg-surface p-4">
           <code className="font-mono text-sm text-text-primary">

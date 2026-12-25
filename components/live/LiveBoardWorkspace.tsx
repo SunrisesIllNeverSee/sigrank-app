@@ -2413,6 +2413,7 @@ export function LiveBoardWorkspace({
               )}
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>
+              <a href="/plugin">AI PLUGIN</a>
               <a href="/developers">API</a>
               <a href="/privacy">PRIVACY</a>
               <a href="https://www.npmjs.com/package/sigrank">npx sigrank</a>

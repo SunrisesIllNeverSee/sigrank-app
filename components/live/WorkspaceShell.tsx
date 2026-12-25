@@ -647,6 +647,7 @@ export function WorkspaceShell({
                   <Link href="/methodology">Methodology</Link>
                   <Link href="/wiki">Wiki</Link>
                   <Link href="/faq">FAQ</Link>
+                  <Link href="/plugin">AI plugin</Link>
                   <Link href="/mcp">MCP</Link>
                 </div>
                 <div className="fgroup">
@@ -672,6 +673,7 @@ export function WorkspaceShell({
               <a href="/me">PROFILE</a>
               <span className="sep">·</span>
               <a href="/methodology">METHODOLOGY</a>
+              <a href="/plugin">AI PLUGIN</a>
               <a href="/developers">API</a>
               <a href="/privacy">PRIVACY</a>
               <a href="https://www.npmjs.com/package/sigrank">npx sigrank</a>

@@ -38,7 +38,7 @@ pad with `env(safe-area-inset-*)`.
   popovers, filter sheet, ...).
 - `SearchOverlay` — full-screen search reusing `components/live/GlobalSearch`'s index
   (`loadIndex`) and matchers; 16px input.
-- `MenuNav` — nav groups in the menu drawer (Hall, SigRank, Field, Articles, Blog,
+- `MenuNav` — nav groups in the menu drawer (Hall, AI Plugin, SigRank, Field, Articles, Blog,
   Wiki, Methodology, Settings).
 - `useDialog(open, onClose, ref)` — the shared modal behavior. Pushes one history
   entry so the Back button closes the dialog; a link tapped inside a dialog first

@@ -5,13 +5,16 @@ import type { RailNavId } from "../live/GroupedRailNav";
 
 /**
  * MenuNav — the nav groups inside the top bar's menu drawer. Everything the
- * bottom tab bar does not carry (owner 2026-10-21): Hall, SigRank, Field,
- * Articles, Blog, Wiki, Original Board, Methodology, Settings.
+ * bottom tab bar does not carry (owner 2026-10-21): Hall, AI Plugin, SigRank,
+ * Field, Articles, Blog, Wiki, Original Board, Methodology, Settings.
  */
 const GROUPS: { label: string; items: { key?: RailNavId; label: string; href: string; prefetch?: false }[] }[] = [
   {
     label: "Operators",
-    items: [{ key: "hall", label: "Hall", href: "/hall" }],
+    items: [
+      { key: "hall", label: "Hall", href: "/hall" },
+      { label: "AI Plugin", href: "/plugin" },
+    ],
   },
   {
     label: "Writings",
