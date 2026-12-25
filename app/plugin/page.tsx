@@ -80,7 +80,7 @@ export default function PluginPage() {
               Find SigRank | SignalAF Analyst in Claude&apos;s directory with the button below, or open{" "}
               <strong className="text-text-primary">Plugins</strong> in the sidebar
               (<strong className="text-text-primary">Customize</strong> on some accounts) and search for{" "}
-              <strong className="text-text-primary">SignalAF</strong>. It works in Claude
+              <strong className="text-text-primary">SignalAF</strong>, then add it. It works in Claude
               chat, Cowork and Claude Code when you use the same account.
             </p>
             <ClaudeListingLink />
