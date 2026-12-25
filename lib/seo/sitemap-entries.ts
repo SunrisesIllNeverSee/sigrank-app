@@ -81,7 +81,7 @@ export const STATIC_ROUTES: StaticRouteEntry[] = [
   // files, so a revised post must update its date here too. No other page gets
   // a lastModified unless it has a real source date like this.
   { path: "/blog/the-operator-explains-95-percent-of-the-difference", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-11-05T18:10:00Z") },
-  { path: "/blog/volume-isnt-yield", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-11-23T00:00:00Z") },
+  { path: "/blog/volume-isnt-yield", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-12-25T00:00:00Z") },
   { path: "/blog/the-human-in-the-loop-is-unmeasured", priority: 0.9, changeFrequency: "weekly", lastModified: new Date("2026-08-12T00:00:00Z") },
   { path: "/blog/sigrank-dashboards", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-11-23T00:00:00Z") },
   { path: "/blog/the-three-modes-behind-the-ai-operator-board", priority: 0.8, changeFrequency: "weekly", lastModified: new Date("2026-10-05T10:00:00Z") },
