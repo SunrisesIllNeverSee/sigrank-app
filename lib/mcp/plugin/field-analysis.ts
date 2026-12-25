@@ -14,9 +14,10 @@ export interface FieldEntry {
 export function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
+/** A count above the published schema's limit is unavailable: sending it would fail the whole response. */
 export function tokenCount(value: unknown): number | null {
   const n = finite(value);
-  return n !== null && n >= 0 ? n : null;
+  return n !== null && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
 }
 export function metricValue(entry: FieldEntry, metric: SortMetric): number | null {
   if ((METRICS as readonly string[]).includes(metric)) return finite(entry.metrics[metric as typeof METRICS[number]]);

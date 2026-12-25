@@ -21,7 +21,7 @@ vi.mock("@/lib/mcp/posthog", () => ({ posthogMcp: null }));
 vi.mock("@/lib/mcp/plugin/radar", () => ({ radarMcp: null, instrumentPluginRadar: vi.fn() }));
 
 import { callPluginTool, liveBoard, platformBoard } from "@/lib/mcp/plugin/service";
-import { distribution, fieldPage, orderedEntries, metricValue } from "@/lib/mcp/plugin/field-analysis";
+import { SORT_METRICS, distribution, fieldPage, orderedEntries, metricValue, tokenCount } from "@/lib/mcp/plugin/field-analysis";
 import { POST } from "@/app/api/plugins/sigrank/mcp/route";
 
 function row(name: string, input = 10, output = 20, write: number | null = 0, read = 100, platform = "claude", rank = 1, nonCompounding = false) {
@@ -161,6 +161,47 @@ describe("frozen historical tool", () => {
     expect((await call("get_historical_board", { window: "all" })).error!.code).toBe("INVALID_ARGUMENT");
     expect((await call("get_historical_board", { codenames: ["nonexistent-record"] })).error!.code).toBe("NOT_FOUND");
     expect((await call("get_historical_board", { limit: 0 })).error!.code).toBe("INVALID_ARGUMENT");
+  });
+});
+
+describe("token counts above the published limit", () => {
+  const TOO_LARGE = Number.MAX_SAFE_INTEGER + 1;
+  it("keeps the largest exact count and treats anything above it as unavailable", () => {
+    expect(tokenCount(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(tokenCount(TOO_LARGE)).toBeNull();
+    expect(tokenCount(0)).toBe(0);
+  });
+  it.each(SORT_METRICS.flatMap(sort_by => [[sort_by, "desc"], [sort_by, "asc"]]))("reads the frozen board sorted by %s %s", async (sort_by, order) => {
+    const out = await call("get_historical_board", { sort_by, order, limit: 100 });
+    expect(out.status).toBe("ok"); expect(out.data!.entries).toHaveLength(100);
+  });
+  it("still returns the archive row whose input is above the limit", async () => {
+    const out = await call("get_historical_board", { codenames: ["grenadeoftacoss"] });
+    expect(out.data!.entries[0].pillars).toMatchObject({ input: null, output: 2012594285 });
+    expect(out.data!.token_distributions.input).toMatchObject({ n: 0, missing_count: 1 });
+  });
+  it.each(SORT_METRICS.map(m => [m]))("reads the live board sorted by %s with an oversized row", async sort_by => {
+    h.rows = [row("huge", TOO_LARGE, 5, 1, 1), row("normal", 30, 40, 20, 300, "codex", 2)];
+    const out = await call("get_leaderboard", { sort_by, view: "platforms" });
+    expect(out.status).toBe("ok"); expect(out.data!.entries).toHaveLength(2);
+    const huge = out.data!.entries.find((e: { codename: string }) => e.codename === "huge");
+    expect(huge.pillars).toMatchObject({ input: null, output: 5 });
+    if (sort_by === "input" || sort_by === "total") expect(out.data!.entries[0].codename).toBe("normal");
+  });
+  it("compares, counts and groups an oversized row without failing", async () => {
+    h.rows = h.platformRows = [row("huge", TOO_LARGE, 5, 1, 1), row("normal", 30, 40, 20, 300, "codex", 2)];
+    expect((await call("compare_operators", { codename_a: "huge", codename_b: "normal" })).status).toBe("ok");
+    expect((await call("get_field_stats")).data!.token_distributions.input).toMatchObject({ n: 1, missing_count: 1, max: 30 });
+    expect((await call("get_platform_stats")).status).toBe("ok");
+  });
+  it("answers the request that failed for ChatGPT through the actual SDK handler", async () => {
+    const response = await POST(new NextRequest(request.url, { method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_historical_board", arguments: { sort_by: "input" } } }),
+    }));
+    const text = await response.text(), data = text.split("\n").find(line => line.startsWith("data: "));
+    const rpc = JSON.parse(data ? data.slice(6) : text);
+    expect(rpc.error).toBeUndefined(); expect(rpc.result.isError).not.toBe(true);
   });
 });
 
