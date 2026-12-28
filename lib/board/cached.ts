@@ -28,11 +28,12 @@
  *
  * 2MB LIMIT: the full unfiltered `getLeaderboard` field (~2.5MB for 1,640
  * operators) exceeds `unstable_cache`'s 2MB per-entry cap. getLeaderboard goes
- * through the shared Data Cache and falls back to the in-memory memo
- * (`./memo.ts`) only for results over the cap — see the comment on
- * `sharedLeaderboard` below.
+ * through the shared Data Cache, gzipped when over the cap, and falls back to
+ * the in-memory memo (`./memo.ts`) only if it is still too big — see the
+ * comment on `sharedLeaderboard` below.
  */
 
+import { gunzipSync, gzipSync } from "node:zlib";
 import { unstable_cache } from "next/cache";
 
 import {
@@ -96,16 +97,17 @@ import type {
 // __tests__/board/leaderboard-cache-size.test.ts: ~1.9 KB per row, so the
 // claimed-only boards (hundreds of operators) are well below the cap, and the
 // full unfiltered field (~1,700 operators) is over it. Over-cap results are
-// detected inside the cached function, stored as a tiny marker, and served
-// from the old in-memory memo instead (seeded by the same fetch, so there is no
-// second database read on that instance). Failures are never cached: the
+// stored gzipped, so every instance shares them too. Only a result that is
+// still over the cap when compressed is stored as a tiny marker and served from
+// the in-memory memo (seeded by the same fetch, so there is no second database
+// read on that instance). Failures are never cached: the
 // cached function THROWS when the database is unreadable, and unstable_cache
 // does not store a thrown result.
 
 /** Stay under the 2 MB Data Cache cap with headroom for cache metadata. */
 export const LEADERBOARD_CACHE_MAX_BYTES = 1_800_000;
 
-type CachedLeaderboard = { rows: LeaderboardRow[] } | { oversize: true };
+type CachedLeaderboard = { rows: LeaderboardRow[] } | { gz: string } | { oversize: true };
 
 /**
  * Decide what goes into the shared cache. Size is measured in UTF-8 bytes of the
@@ -115,8 +117,20 @@ type CachedLeaderboard = { rows: LeaderboardRow[] } | { oversize: true };
  */
 export function prepareCacheEntry(rows: LeaderboardRow[]): CachedLeaderboard {
   const text = JSON.stringify(rows);
-  if (Buffer.byteLength(text, "utf8") > LEADERBOARD_CACHE_MAX_BYTES) return { oversize: true };
-  return { rows: JSON.parse(text) as LeaderboardRow[] };
+  if (Buffer.byteLength(text, "utf8") <= LEADERBOARD_CACHE_MAX_BYTES) {
+    return { rows: JSON.parse(text) as LeaderboardRow[] };
+  }
+  const gz = gzipSync(text).toString("base64");
+  return gz.length <= LEADERBOARD_CACHE_MAX_BYTES ? { gz } : { oversize: true };
+}
+
+/** The rows in a cache entry, or null when it was too big to store even compressed. */
+export function readCacheEntry(entry: CachedLeaderboard): LeaderboardRow[] | null {
+  if ("rows" in entry) return entry.rows;
+  if ("gz" in entry) {
+    return JSON.parse(gunzipSync(Buffer.from(entry.gz, "base64")).toString("utf8")) as LeaderboardRow[];
+  }
+  return null;
 }
 
 const sharedLeaderboard = unstable_cache(
@@ -130,7 +144,7 @@ const sharedLeaderboard = unstable_cache(
     if ("oversize" in entry) memoSet(memoKey(params), 3600, rows);
     return entry;
   },
-  ["board-leaderboard-v1"],
+  ["board-leaderboard-v2"],
   { revalidate: 3600, tags: ["board"] },
 );
 
@@ -147,7 +161,8 @@ export async function getLeaderboardResult(
 ): Promise<LeaderboardResult> {
   try {
     const hit = await sharedLeaderboard(params);
-    if ("rows" in hit) return { rows: hit.rows, unavailable: false };
+    const rows = readCacheEntry(hit);
+    if (rows) return { rows, unavailable: false };
     return {
       rows: await memoize(memoKey(params), 3600, () => _fetchLeaderboardOrThrow(params)),
       unavailable: false,

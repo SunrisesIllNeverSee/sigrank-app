@@ -1186,11 +1186,15 @@ export async function getHomepageStats(): Promise<HomepageStats> {
     // MOCK. Both are daily-stale under the homepage ISR — fine for the fogged strip.
     let active_last_hour = 0;
     try {
-      const { count } = await sb
-        .from("operators")
-        .select("*", { count: "exact", head: true })
-        .gte("last_seen", new Date(Date.now() - 3_600_000).toISOString());
-      active_last_hour = count ?? 0;
+      // last_seen is not readable by anon; this returns a count and no rows.
+      const svc = getSupabaseService();
+      if (svc) {
+        const { count } = await svc
+          .from("operators")
+          .select("operator_id", { count: "exact", head: true })
+          .gte("last_seen", new Date(Date.now() - 3_600_000).toISOString());
+        active_last_hour = count ?? 0;
+      }
     } catch {
       /* leave 0 */
     }
@@ -1420,7 +1424,7 @@ export interface OperatorReport {
 export async function getOperatorReport(
   operatorId: string,
 ): Promise<OperatorReport | null> {
-  const sb = getSupabaseServer();
+  const sb = getSupabaseService();
   if (!sb) return null;
   try {
     const { data, error } = await sb
@@ -1431,7 +1435,13 @@ export async function getOperatorReport(
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    return data as unknown as OperatorReport | null;
+    const row = data as unknown as OperatorReport | null;
+    // This read bypasses row security, so a hidden report's contents stop here.
+    // Only the fact that one exists is passed on (the owner's tab needs it).
+    if (row && row.report_visible !== true) {
+      return { report_visible: false, created_at: row.created_at } as OperatorReport;
+    }
+    return row;
   } catch {
     return null;
   }
@@ -1611,7 +1621,10 @@ export async function getOperatorSnapshotRecords(
       return [];
     }
 
-    const { data, error } = await sb
+    // anon has no access to snapshot_submissions; the visibility check above is the gate.
+    const svc = getSupabaseService();
+    if (!svc) return [];
+    const { data, error } = await svc
       .from("snapshot_submissions")
       .select(
         "snapshot_hash, submission_id, submitted_at, window_type, window_start, window_end, platform, ruleset_version, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, workflow_mode, workflow_evidence_url, workflow_mode_version, mode_assessed_at",
@@ -1784,7 +1797,10 @@ export async function getOperatorIntegrity(
     ) {
       return [];
     }
-    const { data, error } = await sb
+    // anon has no access to snapshot_submissions; the visibility check above is the gate.
+    const svc = getSupabaseService();
+    if (!svc) return [];
+    const { data, error } = await svc
       .from("snapshot_submissions")
       .select("submitted_at, integrity:payload_json->integrity")
       .eq("operator_id", op.operator_id)

@@ -14,7 +14,7 @@
  * (flags not null). A report without check 2 gets no mark.
  */
 
-import { getSupabaseServer } from "@/lib/infra/supabase/server";
+import { getSupabaseService } from "@/lib/infra/supabase/server";
 import { integrityMarkEnabled } from "@/lib/flags";
 import { parseIntegrityBlock, type IntegrityBlock } from "@/lib/integrity/model";
 
@@ -33,7 +33,16 @@ export interface IntegrityMarkInfo {
   flags: number;
 }
 
-type Row = { operator_id: string; integrity: unknown };
+type Row = {
+  operator_id: string;
+  integrity: unknown;
+  op: { claimed: boolean | null; status: string | null; profile_visibility: string | null } | null;
+};
+
+/** The service client bypasses row security, so apply the profile's own rule (getOperatorIntegrity). */
+function mayShow(op: Row["op"]): boolean {
+  return !!op && op.claimed === true && op.status !== "retired" && op.profile_visibility !== "private";
+}
 
 /**
  * One chunk (<= 100 ids): at most 2 queries. The first reads the newest block rows
@@ -43,20 +52,20 @@ type Row = { operator_id: string; integrity: unknown };
 async function markChunk(ids: string[]): Promise<Map<string, IntegrityMarkInfo> | null> {
   const out = new Map<string, IntegrityMarkInfo>();
   try {
-    const sb = getSupabaseServer();
+    const sb = getSupabaseService();
     if (!sb) return null;
 
     const read = async (want: string[]): Promise<Row[] | null> => {
       const { data, error } = await sb
         .from("snapshot_submissions")
-        .select("operator_id, integrity:payload_json->integrity")
+        .select("operator_id, integrity:payload_json->integrity, op:operators!inner(claimed, status, profile_visibility)")
         .in("operator_id", want)
         .eq("status", "scored")
         .not("payload_json->integrity", "is", null)
         .order("submitted_at", { ascending: false })
         .limit(want.length * ROWS_PER_ID);
       if (error || !Array.isArray(data)) return null;
-      return data as Row[];
+      return data as unknown as Row[];
     };
 
     const seen = new Set<string>();
@@ -65,7 +74,7 @@ async function markChunk(ids: string[]): Promise<Map<string, IntegrityMarkInfo> 
         if (seen.has(r.operator_id)) continue;
         seen.add(r.operator_id); // latest block decides, even if it does not earn the mark
         const block = parseIntegrityBlock(r.integrity);
-        if (block && blockEarnsMark(block)) {
+        if (mayShow(r.op) && block && blockEarnsMark(block)) {
           out.set(r.operator_id, { window: block.window, flags: block.flagCount });
         }
       }
