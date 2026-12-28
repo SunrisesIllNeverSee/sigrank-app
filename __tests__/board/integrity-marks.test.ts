@@ -20,7 +20,12 @@ vi.mock("@/lib/infra/supabase/server", () => ({
       q.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
         (state.throwIt
           ? Promise.reject(new Error("boom"))
-          : Promise.resolve({ data: state.byCall ? state.byCall(rec.ids ?? [], queries.length) : state.rows, error: state.error })
+          : Promise.resolve({
+              data: (state.byCall ? state.byCall(rec.ids ?? [], queries.length) : state.rows).map((r) => ({
+                op: { claimed: true, status: "active", profile_visibility: "public" }, ...(r as object),
+              })),
+              error: state.error,
+            })
         ).then(res, rej);
       return q;
     },
@@ -66,6 +71,20 @@ describe("getIntegrityMarkWindows", () => {
     queries.length = 0;
     await getIntegrityMarkWindows(Array.from({ length: 5000 }, (_, i) => `x${i}`));
     expect(queries.reduce((n, q) => n + (q.ids?.length ?? 0), 0)).toBeLessThanOrEqual(2000);
+  });
+
+  it("gives no mark to private, retired or unclaimed operators", async () => {
+    const ok = { claimed: true, status: "active", profile_visibility: "public" };
+    const row = (operator_id: string, op: unknown) => ({ operator_id, integrity: block("30d", 0), op });
+    state.rows = [
+      row("shown", ok),
+      row("private", { ...ok, profile_visibility: "private" }),
+      row("retired", { ...ok, status: "retired" }),
+      row("unclaimed", { ...ok, claimed: false }),
+      row("unknown", null),
+    ];
+    const m = await getIntegrityMarkWindows(["shown", "private", "retired", "unclaimed", "unknown"]);
+    expect([...m.keys()]).toEqual(["shown"]);
   });
 
   it("runs no query for an empty page", async () => {

@@ -253,7 +253,7 @@ export async function ProfileBody({
             // a private report never leaves the server; the owner fetches it
             // through the authenticated route after the auth gate resolves.
             <ReportTabGate
-              report={operatorReport.report_visible ? operatorReport : null}
+              report={operatorReport.report_visible && !isPrivate ? operatorReport : null}
               codename={operator.codename}
               archetype={archetype}
             />
