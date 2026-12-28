@@ -7,10 +7,11 @@
  * synthetic operators with every field populated, so the per-row figure is a
  * fair estimate for production.
  */
+import { randomBytes } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import { assembleLeaderboard } from "@/lib/board/assemble";
 import type { DbMetricSnapshot, DbOperator } from "@/lib/board/mappers";
-import { LEADERBOARD_CACHE_MAX_BYTES, prepareCacheEntry } from "@/lib/board/cached";
+import { LEADERBOARD_CACHE_MAX_BYTES, prepareCacheEntry, readCacheEntry } from "@/lib/board/cached";
 import type { LeaderboardRow } from "@/lib/board/types";
 
 function field(n: number) {
@@ -59,10 +60,15 @@ describe("getLeaderboard cache entry size (2 MB Data Cache cap)", () => {
     expect(bytes(rows)).toBeLessThan(LEADERBOARD_CACHE_MAX_BYTES);
   });
 
-  it("the full unfiltered field (1,693 operators) is over the cap and takes the memo fallback", () => {
+  it("the full unfiltered field (1,693 operators) is over the cap, so it is stored gzipped and reads back identical", () => {
     const rows = field(1693);
     console.log(`[size] 1,693 rows = ${bytes(rows)} bytes (cap ${LEADERBOARD_CACHE_MAX_BYTES})`);
     expect(bytes(rows)).toBeGreaterThan(LEADERBOARD_CACHE_MAX_BYTES);
+    const entry = prepareCacheEntry(rows);
+    if (!("gz" in entry)) throw new Error("expected a gzipped entry");
+    console.log(`[size] gzipped = ${entry.gz.length} bytes`);
+    expect(entry.gz.length).toBeLessThan(LEADERBOARD_CACHE_MAX_BYTES);
+    expect(readCacheEntry(entry)).toEqual(JSON.parse(JSON.stringify(rows)));
   });
 
   it("prepareCacheEntry: hit and miss return identical data (NaN/undefined normalized as JSON would)", () => {
@@ -85,6 +91,13 @@ describe("getLeaderboard cache entry size (2 MB Data Cache cap)", () => {
     const text = JSON.stringify([row]);
     expect(text.length).toBeLessThan(LEADERBOARD_CACHE_MAX_BYTES);
     expect(Buffer.byteLength(text, "utf8")).toBeGreaterThan(LEADERBOARD_CACHE_MAX_BYTES);
-    expect(prepareCacheEntry([row])).toEqual({ oversize: true });
+    expect("gz" in prepareCacheEntry([row])).toBe(true);
+  });
+
+  it("prepareCacheEntry: still too big when gzipped falls back to the memo marker", () => {
+    const row = { ...(field(1)[0] as object), bio: randomBytes(1_500_000).toString("hex") } as unknown as LeaderboardRow;
+    const entry = prepareCacheEntry([row]);
+    expect(entry).toEqual({ oversize: true });
+    expect(readCacheEntry(entry)).toBeNull();
   });
 });

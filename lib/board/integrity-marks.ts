@@ -14,7 +14,7 @@
  * (flags not null). A report without check 2 gets no mark.
  */
 
-import { getSupabaseServer } from "@/lib/infra/supabase/server";
+import { getSupabaseService } from "@/lib/infra/supabase/server";
 import { integrityMarkEnabled } from "@/lib/flags";
 import { parseIntegrityBlock, type IntegrityBlock } from "@/lib/integrity/model";
 
@@ -43,7 +43,7 @@ type Row = { operator_id: string; integrity: unknown };
 async function markChunk(ids: string[]): Promise<Map<string, IntegrityMarkInfo> | null> {
   const out = new Map<string, IntegrityMarkInfo>();
   try {
-    const sb = getSupabaseServer();
+    const sb = getSupabaseService();
     if (!sb) return null;
 
     const read = async (want: string[]): Promise<Row[] | null> => {

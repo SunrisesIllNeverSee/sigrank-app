@@ -24,7 +24,7 @@ function chain(table: string) {
 
 vi.mock("@/lib/infra/supabase/server", () => ({
   getSupabaseServer: () => ({ from: (t: string) => chain(t) }),
-  getSupabaseService: () => null,
+  getSupabaseService: () => ({ from: (t: string) => chain(t) }),
 }));
 
 import { getOperatorIntegrity } from "@/lib/board/queries";

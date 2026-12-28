@@ -8,7 +8,7 @@ const { enabled, queries, state } = vi.hoisted(() => ({
 
 vi.mock("@/lib/flags", () => ({ integrityMarkEnabled: enabled }));
 vi.mock("@/lib/infra/supabase/server", () => ({
-  getSupabaseServer: () => ({
+  getSupabaseService: () => ({
     from: (table: string) => {
       const rec: { ids?: string[]; limit?: number; table: string } = { table };
       queries.push(rec);

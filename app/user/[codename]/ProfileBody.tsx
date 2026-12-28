@@ -30,7 +30,7 @@ import {
   getLeaderboard,
   getHallOfSignal,
 } from "@/lib/board";
-import { getSupabaseServer } from "@/lib/infra/supabase/server";
+import { getSupabaseService } from "@/lib/infra/supabase/server";
 import { getProfileMarkOptions } from "@/lib/profile/profile-marks";
 import type { HallRecord } from "@/lib/board";
 import { computeFieldAverages } from "@/lib/analytics/field-average";
@@ -67,8 +67,9 @@ export async function ProfileBody({
   const { operator, snapshot, telemetry } = row;
   const pending = row.pending ?? false;
   const codename = operator.codename;
-  const svc = getSupabaseServer();
-  const markPreferencesPromise = svc
+  const svc = getSupabaseService();
+  // anon cannot read these columns; private profiles never show marks, so skip the read.
+  const markPreferencesPromise = svc && operator.profile_visibility !== "private"
     ? svc.from("operators").select("profile_pixel_badge, profile_secondary_logo").eq("operator_id", operator.operator_id).maybeSingle().then(({ data, error }) => error ? null : data as { profile_pixel_badge?: string | null; profile_secondary_logo?: string | null } | null)
     : Promise.resolve(null);
 

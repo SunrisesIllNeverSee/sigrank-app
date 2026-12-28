@@ -1,6 +1,6 @@
 import type { LeaderboardRow } from "@/lib/board";
 import { getLeaderboard, getHallOfSignal } from "@/lib/board";
-import { getSupabaseServer } from "@/lib/infra/supabase/server";
+import { getSupabaseService } from "@/lib/infra/supabase/server";
 import { computeFieldAverages } from "@/lib/analytics/field-average";
 import { computeTrophyCounts } from "@/lib/analytics/trophy-counts";
 import { buildArchetypeOf } from "@/lib/analytics/build-archetypes";
@@ -56,7 +56,7 @@ function benchmarkCells(self: LeaderboardRow, board: LeaderboardRow[]): Benchmar
 
 export async function HolocardGallery({ row }: { row: LeaderboardRow }) {
   if (row.operator.profile_visibility === "private") return <p>Holocard unavailable for a private profile.</p>;
-  const service = getSupabaseServer();
+  const service = getSupabaseService();
   const [board, hall, preferenceResult] = await Promise.all([
     getLeaderboard({ window: "all_time", operatorTotal: true, claimedOnly: true, mode: "all" }),
     getHallOfSignal(),
