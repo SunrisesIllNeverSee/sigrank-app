@@ -59,7 +59,7 @@
     "react-markdown": "^10.1.0",
     "recharts": "^3.11.3",
     "remark-gfm": "^4.0.1",
-    "resend": "^6.41.0",
+    "resend": "^6.51.2",
     "server-only": "^0.0.1",
     "simple-statistics": "^8.0.0",
     "stripe": "^23.2.0",
