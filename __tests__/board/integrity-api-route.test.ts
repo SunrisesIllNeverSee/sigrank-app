@@ -31,7 +31,7 @@ vi.mock("@/lib/infra/api-gate", () => ({
   enforceListGate: (_r: unknown, n: number) => ({ limit: n, gated: false }),
 }));
 vi.mock("@/lib/infra/supabase/server", () => ({
-  getSupabaseServer: () => ({
+  getSupabaseService: () => ({
     from: () => {
       const rec: { ids?: string[] } = {};
       queries.push(rec);
@@ -40,7 +40,12 @@ vi.mock("@/lib/infra/supabase/server", () => ({
       q.select = self; q.eq = self; q.not = self; q.order = self; q.limit = self;
       q.in = (_c: string, ids: string[]) => { rec.ids = ids; return q; };
       q.then = (res: (v: unknown) => unknown) =>
-        Promise.resolve({ data: state.data, error: state.error }).then(res);
+        Promise.resolve({
+          data: Array.isArray(state.data)
+            ? state.data.map((r: object) => ({ op: { claimed: true, status: "active", profile_visibility: "public" }, ...r }))
+            : state.data,
+          error: state.error,
+        }).then(res);
       return q;
     },
   }),
