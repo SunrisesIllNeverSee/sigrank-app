@@ -42,7 +42,7 @@ vi.mock("@/lib/infra/supabase/server", () => ({
       q.then = (res: (v: unknown) => unknown) =>
         Promise.resolve({
           data: Array.isArray(state.data)
-            ? state.data.map((r: object) => ({ op: { claimed: true, status: "active", profile_visibility: "public" }, ...r }))
+            ? state.data.map((r) => ({ op: { claimed: true, status: "active", profile_visibility: "public" }, ...(r as object) }))
             : state.data,
           error: state.error,
         }).then(res);
