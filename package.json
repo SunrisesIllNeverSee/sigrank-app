@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@pluginsradar/analytics": "0.2.0",
     "@posthog/mcp": "1.16.2",
     "@stripe/stripe-js": "^10.4.0",
