@@ -5,6 +5,7 @@ Browse AI operator token telemetry, explore personal profiles, and compare token
 [![CI](https://github.com/SunrisesIllNeverSee/sigrank-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SunrisesIllNeverSee/sigrank-app/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/sigrank.svg?style=flat-square&label=sigrank)](https://www.npmjs.com/package/sigrank)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](./LICENSE)
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/SunrisesIllNeverSee/sigrank-app?utm_source=badge)
 
 **[Live site](https://signalaf.com) · [Leaderboard](https://signalaf.com/board/all) · [Methodology](https://signalaf.com/methodology) · [CLI & MCP](https://github.com/SunrisesIllNeverSee/sigrank-mcp) · [Local setup](#local-setup)**
 
@@ -86,6 +87,7 @@ Unconfigured local development can use snapshot or demo data on supported read p
 | `npm run test:canonical` | Check canonical ingest parity (MO§ES Υ 18436.98) |
 | `npm run test:coverage` | Run `npm test` with c8 coverage |
 | `npm run e2e` | Run Playwright tests (`e2e:local` targets localhost:3000) |
+| `npm run bench` | Run the Vitest benchmarks in `benches/` (ingest gates, board assembly). CI runs them with [CodSpeed](https://app.codspeed.io/SunrisesIllNeverSee/sigrank-app) on every PR |
 | `npm run verify` | Run `tsc --noEmit`, the canonical test, and `npm test` |
 | `npm run db:parity` | Check local migrations against the remote ledger (`db:parity:ci` for CI) |
 | `npm run snapshot` | Refresh the cold-store board snapshot |
