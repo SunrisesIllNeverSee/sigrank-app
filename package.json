@@ -32,7 +32,8 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "sitemap:validate": "node scripts/validate-sitemap.mjs",
     "sitemap:validate:live": "node scripts/validate-sitemap.mjs --live",
-    "lint:tools": "eslint --config eslint.tools.config.mjs \"_workspace/**/*.{js,mjs,cjs,ts,tsx,jsx}\""
+    "lint:tools": "eslint --config eslint.tools.config.mjs \"_workspace/**/*.{js,mjs,cjs,ts,tsx,jsx}\"",
+    "bench": "vitest bench --run --config vitest.bench.config.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
@@ -69,6 +70,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@codspeed/vitest-plugin": "^6.1.1",
     "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "^16.5.3",
     "@opennextjs/cloudflare": "^1.21.2",
