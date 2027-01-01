@@ -22,10 +22,7 @@ import { SITE_ORIGIN } from "@/lib/seo";
 // The three public MCP endpoints are open too: agent directories that honour
 // robots.txt (wellknown.network) otherwise can't check them and list them as
 // unavailable.
-const ALLOW = [
-  "/", "/api/exchange/signals",
-  "/api/mcp", "/api/docs/mcp", "/api/exchange/mcp",
-];
+const ALLOW = ["/", "/api/exchange/signals", "/api/mcp", "/api/docs/mcp", "/api/exchange/mcp"];
 const DISALLOW = ["/api/", "/auth/", "/internal/"];
 
 // Owner 2026-11-12 (Ploy crawl finding): OAI-SearchBot spent ~47% of its
@@ -113,7 +110,7 @@ export default function robots(): MetadataRoute.Robots {
       // Default: all crawlers
       {
         userAgent: "*",
-        allow: ALLOW,
+        allow: ["/", "/api/exchange/signals", "/api/mcp", "/api/docs/mcp", "/api/exchange/mcp"],
         // Don't index API routes or auth callback — they're not content pages.
         // Exception: /api/exchange/signals is a public discovery surface for
         // agents (spec §11.4). The more specific Allow rule wins over the

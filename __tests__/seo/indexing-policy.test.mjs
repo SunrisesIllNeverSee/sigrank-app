@@ -596,9 +596,9 @@ test("named AI crawler groups share the default allow/disallow lists", async () 
   assert.equal(held.length, 12);
   for (const p of held) assert.match(policySrc, new RegExp(`"${p}": "HOLD"`), `${p} must stay HOLD`);
   // ALLOW/DISALLOW must stay identical to the literal `*` group.
-  assert.match(robots, /const ALLOW = \["\/", "\/api\/exchange\/signals"\];/);
+  assert.match(robots, /const ALLOW = \["\/", "\/api\/exchange\/signals", "\/api\/mcp", "\/api\/docs\/mcp", "\/api\/exchange\/mcp"\];/);
   assert.match(robots, /const DISALLOW = \["\/api\/", "\/auth\/", "\/internal\/"\];/);
-  assert.match(robots, /allow: \["\/", "\/api\/exchange\/signals"\],[\s\S]*disallow: \["\/api\/", "\/auth\/", "\/internal\/"\],/);
+  assert.match(robots, /allow: \["\/", "\/api\/exchange\/signals", "\/api\/mcp", "\/api\/docs\/mcp", "\/api\/exchange\/mcp"\],[\s\S]*disallow: \["\/api\/", "\/auth\/", "\/internal\/"\],/);
 });
 
 test("operator profile workspace does not bail out of server rendering", async () => {
