@@ -268,34 +268,16 @@
       "dataset": "SigRank database",
       "dataset_version": "computed at request",
       "population": "Tracked operators, unclaimed profiles included",
-      "inclusion_criteria": "Statistical outliers screened out",
+      "inclusion_criteria": "One all-time row per operator; outliers and records with no cache writes left out",
       "sample_size": null,
       "valid_observations": null,
       "scoring_window": "all-time",
       "observed_on": "at request",
       "value": null,
-      "source_and_lineage": "lib/marketing/top-operator-column.ts getAverageUsersColumn.",
+      "source_and_lineage": "lib/marketing/top-operator-column.ts getAverageUsersColumn and lib/stats/board-stats.ts, over the same board read.",
       "publication_locations": [
         "/sigrank",
-        "/wiki/four-degrees"
-      ]
-    },
-    {
-      "id": "all-snapshots-median-yield",
-      "status": "live",
-      "metric": "Yield (cache_read × output / input²)",
-      "calculation": "Median",
-      "dataset": "SigRank database",
-      "dataset_version": "computed at request",
-      "population": "All-time snapshot rows, unclaimed profiles included; one operator can have several",
-      "inclusion_criteria": "Input and output above zero; at most 1,000 rows are read",
-      "sample_size": null,
-      "valid_observations": null,
-      "scoring_window": "all-time",
-      "observed_on": "at request",
-      "value": null,
-      "source_and_lineage": "lib/board/queries.ts getHomepageStats and app/api/v1/stats.",
-      "publication_locations": [
+        "/wiki/four-degrees",
         "/api/v1/stats (median_yield)",
         "/llms.txt",
         "/llms-full.txt"

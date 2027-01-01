@@ -44,7 +44,7 @@ export interface GoldColumn {
 
 /** Is this a REAL operator (not a staged seed / The Field / a retired-and-anonymized row)?
  * Also filters outliers/bots via the shared isOutlier classifier (owner 2026-07-14). */
-function isRealOperator(row: LeaderboardRow): boolean {
+export function isRealOperator(row: LeaderboardRow): boolean {
   const code = row.operator.codename.toLowerCase();
   if (code === "the-field") return false;
   if (code.startsWith("static seed") || code.startsWith("app seed"))

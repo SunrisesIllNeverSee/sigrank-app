@@ -8,6 +8,8 @@ import { PROVENANCE_LINES, THEORY_RELATION, TTEOP_VERSION_NOTE, YIELD_CANONICAL_
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
 import { latestSnapshotDate } from "@/lib/jsonld";
+import { getBoardStats } from "@/lib/stats/board-stats";
+import { trackedCohortLabel } from "@/lib/stats/registry";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
@@ -34,10 +36,11 @@ const TOPIC_PAGES: { path: string; title: string; description: string }[] = [
 
 export async function GET() {
   // board: the same ranking scope and shared cache entry as /board/all.
-  const [homeStats, editorialPages, board] = await Promise.all([
+  const [homeStats, editorialPages, board, stats] = await Promise.all([
     getHomepageStats(),
     editorialPagesMarkdown(SITE_ORIGIN),
     getLeaderboardResult(liveBoardScope("all_time")),
+    getBoardStats(),
   ]);
   const countLines = operatorCountLines({
     tracked: homeStats.total_operators,
@@ -49,7 +52,6 @@ export async function GET() {
           top: boardSnapshotLines(board.rows, 1)[0] ?? null,
         },
   }).join("\n");
-  const medianYield = homeStats.median_yield;
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
   // refresh_system_stats() which selects by yield_).
@@ -226,7 +228,7 @@ ${countLines}
 - ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
-- Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+- Median Yield (${trackedCohortLabel(stats?.median_yield_operator_count)}): ${stats?.median_yield?.toFixed(2) ?? "unavailable"}
 - Statistics registry, with the population, date and source behind each published median: ${SITE_ORIGIN}/data/statistics-registry.json
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - Dataset DOI: 10.5281/zenodo.21900519

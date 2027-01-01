@@ -1145,7 +1145,6 @@ const UNAVAILABLE_HOMEPAGE_STATS: HomepageStats = {
   top_operator_codename: "",
   top_signa_rate: 0,
   top_yield: 0,
-  median_yield: 0,
   active_last_hour: 0,
   comparisons_ran: 0,
   isPlaceholder: true,
@@ -1211,37 +1210,6 @@ export async function getHomepageStats(): Promise<HomepageStats> {
       /* site_counters may not exist yet — leave 0 */
     }
 
-    // Median Yield from live submissions (same query as /api/v1/stats).
-    // Only yieldable rows (input > 0 AND output > 0) are included.
-    let median_yield = 0;
-    try {
-      const { data: snapData } = await sb
-        .from("metric_snapshots")
-        .select("input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens")
-        .eq("window_type", "all_time")
-        .gt("input_tokens", 0)
-        .gt("output_tokens", 0);
-      if (snapData && snapData.length > 0) {
-        const yields: number[] = [];
-        for (const row of snapData) {
-          const y = computeCascadeMetrics({
-            input: num(row.input_tokens), output: num(row.output_tokens),
-            cacheCreate: num(row.cache_creation_tokens), cacheRead: num(row.cache_read_tokens),
-          }).yield_;
-          if (Number.isFinite(y) && y > 0) yields.push(y);
-        }
-        if (yields.length > 0) {
-          const sorted = yields.sort((a, b) => a - b);
-          const mid = Math.floor(sorted.length / 2);
-          median_yield = sorted.length % 2 === 0
-            ? (sorted[mid - 1] + sorted[mid]) / 2
-            : sorted[mid];
-        }
-      }
-    } catch {
-      /* median not critical — leave 0 */
-    }
-
     return {
       total_operators: num(s.total_operators),
       total_snapshots: num(s.total_snapshots),
@@ -1251,7 +1219,6 @@ export async function getHomepageStats(): Promise<HomepageStats> {
       top_operator_codename: await publicOperatorCodename(sb, s.top_operator_id),
       top_signa_rate: num(s.top_signa_rate),
       top_yield: num(s.top_yield),
-      median_yield,
       active_last_hour,
       comparisons_ran,
       isPlaceholder: false,

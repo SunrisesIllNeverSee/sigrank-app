@@ -8,5 +8,5 @@
 
 /** Names the cohort behind the /sigrank and Four Degrees "average user" column. */
 export function trackedCohortLabel(operators?: number | null): string {
-  return `${operators ? `${operators.toLocaleString("en-US")} ` : ""}tracked operators, unclaimed profiles included, statistical outliers screened out`;
+  return `${operators ? `${operators.toLocaleString("en-US")} ` : ""}tracked operators, unclaimed profiles included, outliers and records with no cache writes left out`;
 }

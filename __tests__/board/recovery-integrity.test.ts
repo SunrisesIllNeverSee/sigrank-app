@@ -36,6 +36,7 @@ vi.mock("@/lib/board", () => ({
     ((g.__resultCalls as unknown[]) ??= []).push(params);
     return { rows: g.__unavailable ? [] : (g.__rows as LeaderboardRow[]), unavailable: !!g.__unavailable };
   },
+  getLeaderboard: async () => (g.__unavailable ? [] : (g.__rows as LeaderboardRow[])),
   getHomepageStats: async () => ({
     total_operators: 1662,
     total_snapshots: 2413,
@@ -44,7 +45,6 @@ vi.mock("@/lib/board", () => ({
     top_operator_codename: "Seed Record Leader",
     top_signa_rate: 0,
     top_yield: 44_632_698.78,
-    median_yield: 1.5,
     active_last_hour: 0,
     comparisons_ran: 0,
   }),
