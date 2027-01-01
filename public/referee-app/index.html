@@ -20,15 +20,30 @@
 <p class="note"><strong>Security update, December 22, 2026.</strong> If you downloaded the Referee before this date, please update. Earlier versions had a weakness that could let a web page open in your browser act in the Referee on your Mac, including answering a report. This version blocks that. <a href="#update">How to update ↓</a></p>
 <p class="note">Works with Codex and Claude Code · Source ZIP · macOS 14+ · Python 3.11+ · Node 22.5+<br>Recording and model calls stay off until you type RECORD and SEND.</p>
 </div>
-<figure class="verdict">
-<img src="/referee-app/live-verdict.jpg" width="1000" height="880" alt="A verdict card from the packaged build: the agent's mistake, a Wrong call button and Copy fix for the agent">
-<figcaption>The packaged build, December 18: a live Claude verdict on a refusal it had just recorded.</figcaption>
+<figure>
+<video id="promo" controls playsinline preload="metadata" poster="/referee-app/promo-poster-v2.jpg" src="/referee-app/Referee-promo-v2.mp4" aria-label="Referee promo, with sound and on-screen captions"></video>
+<figcaption>68 seconds, with sound. The public version of the app on invented projects. The verdicts are samples written for this demo, one job refereed by Codex and the others by Claude; no model was run.</figcaption>
 </figure>
+</section>
+<section class="story">
+<small>On your desktop</small>
+<div class="shots">
+<figure><a href="/referee-app/hud-feel-and-go.jpg"><img src="/referee-app/hud-feel-and-go.jpg" width="1920" height="1080" alt="A desktop stamped REFUSED, next to a small Agent report alert, the icon with a count of 2, and the Go ahead and Dismiss buttons" loading="lazy"></a><figcaption>Your screen shakes when work is refused and when it ships. When an agent needs an answer, a small alert appears by the icon, and Go ahead is one click away. Demo data, sample verdicts.</figcaption></figure>
+<figure><a href="/referee-app/hud-three-sizes.jpg"><img src="/referee-app/hud-three-sizes.jpg" width="1920" height="1080" alt="Three sizes of Referee side by side: the small icon with a red count of 2, the mini hub with a Go ahead button, and the full hub with a saved clip and a verdict" loading="lazy"></a><figcaption>One referee, three sizes: an icon that counts what needs you, a mini hub where you give the go-ahead, and the full hub with the saved clip and the verdict. Demo data, sample verdicts.</figcaption></figure>
+<p class="note">The shake needs Screen Recording permission. The live session list covers Claude Code sessions.</p>
+</div>
 </section>
 <section class="story">
 <small>The investigation</small>
 <div><h2>The tools all passed. The release still failed.</h2>
 <p>Claude's verdict flagged the step's commit, but the clip couldn't show which commit the step held. GPT-6.3 Astra traced both IDs through Git, GitHub and Ship Board. The step had recorded the squash merge instead of the PR head. The two commits have the same files and the same parent, but neither descends from the other. Recording the PR head passed Ship Board's unchanged check.</p>
+<figure>
+<video id="walk" controls playsinline preload="metadata" poster="/referee-app/cover-v2.png" src="/referee-app/SignalAF-v2.mp4" aria-label="Walkthrough with on-screen captions, no sound"></video>
+<figcaption>42 seconds, silent, with on-screen captions. The same kind of mistake on invented projects: two sample refusals in Flight Recorder, the fix, and then the icon, the mini hub and the full hub. The verdicts are samples, and GitHub's answers are stand-ins.</figcaption>
+<ul class="chapters" aria-label="Walkthrough chapters">
+<li><button type="button" data-t="8">0:08 Refusal</button></li><li><button type="button" data-t="12">0:12 Evidence</button></li><li><button type="button" data-t="17">0:17 Bad evidence rejected</button></li><li><button type="button" data-t="22">0:22 Correction</button></li><li><button type="button" data-t="26">0:26 Verified</button></li><li><button type="button" data-t="31">0:31 Shipped</button></li><li><button type="button" data-t="35">0:35 Mini hub</button></li><li><button type="button" data-t="38">0:38 Full hub</button></li>
+</ul>
+</figure>
 </div>
 </section>
 <section class="story" id="install">
@@ -67,9 +82,12 @@
 <small>Who built what</small>
 <div>
 <h2>Two agents, credited separately</h2>
-<p><b>Claude (Anthropic, Claude Code)</b> built the referee: the recorder, watcher, Codex and Claude Code session readers, judges, hub, HUD and alerts. The verdict shown on this page is Claude's.</p>
+<p><b>Claude (Anthropic, Claude Code)</b> built the referee: the recorder, watcher, Codex and Claude Code session readers, judges, hub, HUD and alerts.</p>
 <p><b>GPT-6.3 Astra (OpenAI, through Codex)</b> found the cause in Git and GitHub: the step had recorded the merge commit instead of the PR head. It verified the fix against Ship Board's unchanged check, built Flight Recorder and assembled this package. An earlier visual review of the clip, which it worked from, reports native video inspection, but the model behind that review is unconfirmed.</p>
 </div>
 </section>
 </main>
+<script>
+document.querySelectorAll('.chapters button').forEach(b=>b.onclick=()=>{const v=document.getElementById('walk');v.currentTime=+b.dataset.t;v.play()})
+</script>
 </body></html>
