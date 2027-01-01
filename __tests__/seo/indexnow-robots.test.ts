@@ -30,6 +30,10 @@ describe("robots.txt", () => {
     const star = rules.find((r) => r.userAgent === "*") as unknown as { disallow: string[] };
     expect(star.disallow).toEqual(["/api/", "/auth/", "/internal/"]);
   });
+  it("lets the * group reach the three public MCP endpoints", () => {
+    const star = rules.find((r) => r.userAgent === "*") as unknown as { allow: string[] };
+    expect(star.allow).toEqual(expect.arrayContaining(["/api/mcp", "/api/docs/mcp", "/api/exchange/mcp"]));
+  });
   it("explicitly declares content-use permissions in the default group", () => {
     const text = robotsWithSchemaMap(`${ORIGIN}/schemamap.xml`);
     const groups = text.split("\n\n");
