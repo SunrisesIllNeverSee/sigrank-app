@@ -21,6 +21,8 @@ import {
   THEORY_RELATION,
 } from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
+import { getBoardStats } from "@/lib/stats/board-stats";
+import { trackedCohortLabel } from "@/lib/stats/registry";
 import {
   boardSnapshotLines,
   boardSnapshotMarkdown,
@@ -108,9 +110,8 @@ export async function GET() {
   const operators = boardSnapshotMarkdown(boardRows, 10);
   const boardAsOf = latestSnapshotDate(boardRows);
 
-  const homeStats = await getHomepageStats();
+  const [homeStats, stats] = await Promise.all([getHomepageStats(), getBoardStats()]);
   const operatorCount = homeStats.total_operators;
-  const medianYield = homeStats.median_yield;
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
   // refresh_system_stats() which selects by yield_).
@@ -357,7 +358,7 @@ ${countLines}
 - ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
-- Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+- Median Yield (${trackedCohortLabel(stats?.median_yield_operator_count)}): ${stats?.median_yield?.toFixed(2) ?? "unavailable"}
 - Statistics registry, with the population, date and source behind each published median: ${SITE_ORIGIN}/data/statistics-registry.json
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - API: ${SITE_ORIGIN}/api/v1/stats
