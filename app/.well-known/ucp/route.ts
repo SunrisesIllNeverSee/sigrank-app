@@ -64,36 +64,6 @@ export async function GET() {
         },
       },
       {
-        id: "premium-insights",
-        name: "Premium Operator Insights",
-        type: "data",
-        description:
-          "Deep-dive analytics: cascade analysis, archetype distribution, and efficiency projections",
-        endpoint: `${SITE_ORIGIN}/api/v1/premium/insights`,
-        method: "GET",
-        pricing: {
-          model: "per-request",
-          amount: "0.01",
-          currency: "USDC",
-          payment_protocol: "x402",
-        },
-      },
-      {
-        id: "cascade-report",
-        name: "Cascade Analysis Report",
-        type: "data",
-        description:
-          "Full token-cascade analysis report with bottleneck identification and optimization recommendations",
-        endpoint: `${SITE_ORIGIN}/api/v1/premium/cascade-report`,
-        method: "GET",
-        pricing: {
-          model: "per-request",
-          amount: "0.05",
-          currency: "USDC",
-          payment_protocol: "x402",
-        },
-      },
-      {
         id: "submit-snapshot",
         name: "Submit Token Telemetry Snapshot",
         type: "action",
@@ -119,8 +89,8 @@ export async function GET() {
       },
     ],
     capabilities: {
-      payment_protocols: ["x402", "stripe"],
-      currencies: ["USDC", "USD"],
+      payment_protocols: ["stripe"],
+      currencies: ["USD"],
       authentication: ["oauth2", "bearer"],
       streaming: false,
       rate_limiting: true,
@@ -139,7 +109,6 @@ export async function GET() {
         openapi_spec: `${SITE_ORIGIN}/openapi.json`,
       },
       payment: {
-        x402_facilitator: "https://facilitator.x402.org",
         stripe_checkout: `${SITE_ORIGIN}/api/v1/billing/create-checkout-session`,
         stripe_portal: `${SITE_ORIGIN}/api/v1/billing/portal`,
       },
