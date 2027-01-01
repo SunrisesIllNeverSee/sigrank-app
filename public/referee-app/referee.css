@@ -23,3 +23,5 @@ ol{padding-left:20px}li{padding:5px}
 .chapters button{font:13px ui-monospace,monospace;background:none;color:var(--accent);border:1px solid var(--line);padding:5px 9px;cursor:pointer}
 .shots{display:grid;gap:28px}.shots img{width:100%;height:auto;display:block;border:1px solid var(--line)}.shots .note{margin:0}
 .credit p{margin:0 0 12px}
+.missing p{margin:0}.missing ul{margin:6px 0 0;padding-left:18px}.missing li{padding:2px 0}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
