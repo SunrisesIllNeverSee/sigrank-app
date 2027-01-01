@@ -4,7 +4,7 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
-import { PROVENANCE_LINES, TTEOP_VERSION_NOTE, YIELD_CANONICAL_TEXT } from "@/lib/public-claims";
+import { PROVENANCE_LINES, THEORY_RELATION, TTEOP_VERSION_NOTE, YIELD_CANONICAL_TEXT } from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import { boardSnapshotLines, liveBoardScope, medianYieldLines, operatorCountLines } from "@/lib/board/public-numbers";
 import { STATISTICS_REGISTRY_PATH } from "@/lib/stats/registry";
@@ -259,7 +259,7 @@ ${medianLines}
 - [SigRank MCP](${SITE_ORIGIN}/mcp): local MCP/CLI tool suite; remote Streamable HTTP: ${SITE_ORIGIN}/api/mcp
 - npm: https://www.npmjs.com/package/sigrank · Source: https://github.com/SunrisesIllNeverSee/sigrank-mcp
 - [Research / State of the Index](${SITE_ORIGIN}/research): anonymized July 2026 study dataset, scraped from tokscale.ai, on Zenodo (DOI: 10.5281/zenodo.21900519)
-- [Conservation Law of Commitment](${SITE_ORIGIN}/science): theoretical motivation (Zenodo: 10.5281/zenodo.20029607)
+- [Conservation Law of Commitment](${SITE_ORIGIN}/science): ${THEORY_RELATION} (Zenodo: 10.5281/zenodo.20029607)
 - Dataset license: CC-BY-4.0 · Leaderboard API: ${SITE_ORIGIN}/api/v1/leaderboard · Stats API: ${SITE_ORIGIN}/api/v1/stats
 - MO§ES™ governance: https://mos2es.com · SIGNOMY marketplace: https://signomy.xyz
 - GitHub org: https://github.com/SunrisesIllNeverSee · ORCID: https://orcid.org/0009-0002-9904-5390

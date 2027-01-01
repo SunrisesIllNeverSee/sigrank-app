@@ -266,11 +266,11 @@ export default function VsAiProductivityDashboardsPage() {
       {/* Science section */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Motivated by published theory
+          Founded on and motivated by published theory
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           Dashboards are internal analytics — useful, but not peer-reviewed and
-          not portable across providers. SigRank is motivated
+          not portable across providers. SigRank is founded on and motivated
           by published theory — the Conservation Law of Commitment (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"

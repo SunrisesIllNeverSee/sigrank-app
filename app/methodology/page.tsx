@@ -20,6 +20,7 @@ import {
   SIGNA_SENTENCE,
   STUDY_PROVENANCE,
   TTEOP_VERSION_NOTE,
+  THEORY_RELATION,
 } from "@/lib/public-claims";
 import Link from "next/link";
 import { getLeaderboard } from "@/lib/board";
@@ -608,8 +609,8 @@ export default async function MethodologyPage() {
         </p>
         <p className="text-base text-text-secondary">{TTEOP_VERSION_NOTE}</p>
         <p className="text-base text-text-secondary">
-          SigRank is motivated by published theory, the Conservation Law
-          of Commitment (DOI:{" "}
+          {THEORY_RELATION} The Conservation Law of Commitment is published
+          (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"
             className="text-gold underline underline-offset-2"

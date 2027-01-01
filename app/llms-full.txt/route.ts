@@ -18,6 +18,7 @@ import {
   STUDY_PROVENANCE,
   TTEOP_VERSION_NOTE,
   YIELD_CANONICAL_TEXT,
+  THEORY_RELATION,
 } from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import {
@@ -316,7 +317,7 @@ A: An 8-tier qualification system: ARCH+, ARCH, POWER, BASE, SEEKER, REFINER, BE
 
 ## Academic foundation
 
-- [The Conservation Law of Commitment](${SITE_ORIGIN}/science): the theoretical motivation. C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it.
+- [The Conservation Law of Commitment](${SITE_ORIGIN}/science): the theoretical foundation and motivation. ${THEORY_RELATION} C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it.
 - Conservation Law paper (Zenodo, CC-BY-4.0): https://doi.org/10.5281/zenodo.20029607
 - Experimental Record (Zenodo): https://doi.org/10.5281/zenodo.19105225
 - Public Recursive Transformation Harness (Zenodo): https://doi.org/10.5281/zenodo.19109397
@@ -342,7 +343,7 @@ When citing SigRank data, use:
 > CC-BY-4.0. Accessed [date].
 
 Dataset DOI: https://doi.org/10.5281/zenodo.21900519 (SigRank Index v3.1,
-CC-BY-4.0). Theoretical motivation: https://doi.org/10.5281/zenodo.20029607
+CC-BY-4.0). Theoretical foundation and motivation: https://doi.org/10.5281/zenodo.20029607
 (Conservation Law of Commitment). Methodology page: ${SITE_ORIGIN}/methodology.
 
 ## Where the numbers come from

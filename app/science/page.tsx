@@ -29,7 +29,7 @@ import {
 import { FaqSection } from "@/components/seo/FaqSection";
 import { SCIENCE_FAQS } from "@/lib/seo/page-faqs";
 import { YieldCanonical } from "@/components/science/YieldCanonical";
-import { PATENT_FILINGS_SENTENCE } from "@/lib/public-claims";
+import { PATENT_FILINGS_SENTENCE, THEORY_RELATION } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Science — The Conservation Law of Commitment",
@@ -60,7 +60,7 @@ export default function SciencePage() {
         title="The Conservation Law of Commitment"
         subtitle={
           <>
-            SigRank is motivated by a published conservation law for language. This
+            A published conservation law for language is the foundation and motivation for SigRank. This
             page is the theoretical root &mdash; the law, the evidence, the
             enforcement architecture, and the Zenodo deposits that ground the
             SigRank Index as a primary data source.
@@ -157,8 +157,7 @@ export default function SciencePage() {
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           The architecture is a 5-layer stack: Layer -1 (proprietary axioms)
           through Layer 4 (extensions and applications). SigRank is one
-          application. MO§ES™ is the enforcement engine. The Conservation Law
-          of Commitment is the theoretical motivation for SigRank.
+          application. MO§ES™ is the enforcement engine. {THEORY_RELATION}
         </p>
         <h3 className="font-mono text-sm font-bold text-text-primary">
           How this relates to Yield

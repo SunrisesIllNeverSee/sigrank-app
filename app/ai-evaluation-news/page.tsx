@@ -41,7 +41,7 @@ const RELATED = [
   {
     href: "/science",
     title: "The Conservation Law of Commitment",
-    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. The theory that motivates SigRank.",
+    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. SigRank's theoretical foundation and motivation.",
   },
 ];
 
@@ -155,7 +155,7 @@ export default function AIEvaluationNewsPage() {
             </strong>{" "}
             A published conservation law for language under compression
             (DOI: 10.5281/zenodo.20029607), with an empirical record and a
-            public transformation harness. The theoretical motivation for
+            public transformation harness. The theoretical foundation and motivation for
             operator evaluation.
           </li>
           <li>
