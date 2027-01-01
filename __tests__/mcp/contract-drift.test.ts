@@ -236,6 +236,15 @@ describe("well-known cards", () => {
     expect(mcp.protocolVersion).toBe(MCP_LATEST_PROTOCOL_VERSION);
   });
 
+  it("agent-card.json: required A2A fields are present and no payment role is claimed", async () => {
+    const c = await json(await agentCard.GET());
+    expect(c.provider.organization).toBe("SignalAF");
+    expect(c.defaultInputModes.length).toBeGreaterThan(0);
+    expect(c.defaultOutputModes.length).toBeGreaterThan(0);
+    for (const s of c.skills) expect(s.tags.length, s.id).toBeGreaterThan(0);
+    expect(JSON.stringify(c)).not.toMatch(/AP2|merchant/i);
+  });
+
   it("agent.json and api-catalog: endpoint is the transport route; tool count is the registry length", async () => {
     const a = await json(await agentJson.GET());
     expect(a.mcp.endpoint).toBe(`${SITE_ORIGIN}/api/mcp`);
