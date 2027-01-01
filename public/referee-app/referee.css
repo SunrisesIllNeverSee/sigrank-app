@@ -25,3 +25,5 @@ ol{padding-left:20px}li{padding:5px}
 .credit p{margin:0 0 12px}
 .missing p{margin:0}.missing ul{margin:6px 0 0;padding-left:18px}.missing li{padding:2px 0}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.stills{grid-template-columns:repeat(3,1fr);gap:12px 16px;margin-top:28px}.stills .note{grid-column:1/-1}
+@media(max-width:800px){.stills{grid-template-columns:100%}}
