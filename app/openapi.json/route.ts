@@ -258,64 +258,6 @@ export async function GET() {
           responses: { "202": { description: "Score computed and receipt acknowledged", content: { "application/json": { schema: { type: "object", required: ["status", "submission_id", "signa_rate", "class_tier"], properties: { status: { type: "string", enum: ["received"] }, submission_id: { type: "string" }, signa_rate: { type: "number" }, class_tier: { type: "string" }, scoring_eta_seconds: { type: "integer" } } } } } }, "400": { description: "Invalid paste body", content: problemContent }, "401": { description: "Browser session required", content: problemContent }, "422": { description: "Telemetry could not be parsed", content: problemContent } },
         },
       },
-      "/premium/insights": {
-        get: {
-          summary: "Get premium operator insights",
-          description:
-            "Return premium operator insights including extended telemetry breakdowns and archetype analysis. Requires x402 USDC micropayment.",
-          operationId: "getPremiumInsights",
-          tags: ["premium"],
-          "x-payment-info": {
-            intent: "charge",
-            method: "tempo",
-            amount: "0.01",
-            currency: "USDC",
-          },
-          responses: {
-            "200": {
-              description: "Premium insights data",
-              content: { "application/json": { schema: { type: "object" } } },
-            },
-            "402": {
-              description: "Payment required",
-              content: problemContent,
-            },
-            ...commonErrors,
-          },
-        },
-      },
-      "/premium/cascade-report": {
-        get: {
-          summary: "Get premium cascade analysis report",
-          description:
-            "Return a detailed token-cascade analysis report for a specific operator, including input/output/cache breakdowns and efficiency diagnostics. Requires x402 USDC micropayment.",
-          operationId: "getCascadeReport",
-          tags: ["premium"],
-          parameters: [
-            {
-              name: "codename",
-              in: "query",
-              required: true,
-              description: "The operator's unique codename to analyze.",
-              schema: { type: "string" },
-            },
-          ],
-          "x-payment-info": {
-            intent: "charge",
-            method: "tempo",
-            amount: "0.05",
-            currency: "USDC",
-          },
-          responses: {
-            "200": {
-              description: "Cascade report",
-              content: { "application/json": { schema: { type: "object" } } },
-            },
-            "402": { description: "Payment required", content: problemContent },
-            ...commonErrors,
-          },
-        },
-      },
     },
     components: {
       securitySchemes: {

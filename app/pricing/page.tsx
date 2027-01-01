@@ -109,15 +109,14 @@ export default function PricingPage() {
 
       <section className="mt-10">
         <h2 className="font-mono text-xl font-bold text-text-primary">
-          Premium and support
+          Support
         </h2>
         <p className="mt-3 font-sans text-sm leading-relaxed text-text-secondary">
-          Premium operator insights and cascade reports are available via x402
-          USDC micropayments. Optional build support is available through{" "}
+          Optional build support is available through{" "}
           <Link href="/upgrade" className="text-gold hover:text-text-primary">
             /upgrade
           </Link>
-          . These fund ongoing development and data collection.
+          . It funds ongoing development and data collection.
         </p>
       </section>
 

@@ -45,9 +45,9 @@ The first 1,000 operators get permanent free access. Specific perks are being fi
 | --- | --- |
 ${earlyTiers.map((t) => `| ${t.range} | ${t.label} |`).join("\n")}
 
-## Premium and support
+## Support
 
-Premium operator insights and cascade reports are available via x402 USDC micropayments. Optional build support is available at ${SITE_ORIGIN}/upgrade. These fund ongoing development and data collection.
+Optional build support is available at ${SITE_ORIGIN}/upgrade. It funds ongoing development and data collection.
 
 ## Developer resources
 
