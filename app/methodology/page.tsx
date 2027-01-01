@@ -17,6 +17,7 @@ import {
   LIVE_BOARD_PROVENANCE,
   PATENT_SHORT,
   RECORD_TYPES,
+  SIGNA_SENTENCE,
   STUDY_PROVENANCE,
   TTEOP_VERSION_NOTE,
 } from "@/lib/public-claims";
@@ -358,9 +359,7 @@ export default async function MethodologyPage() {
           <li>
             <strong className="text-text-primary">Scoring:</strong> the yield
             metric Υ is computed from the four token pillars via a cascade
-            model. The composite SIGNA rate blends Υ with signal-force and drift
-            components. Proprietary weights (RS.xx) govern the composite and
-            remain server-side.
+            model. {SIGNA_SENTENCE}
           </li>
         </ul>
       </section>
@@ -506,10 +505,8 @@ export default async function MethodologyPage() {
             independence, and collection behavior.
           </li>
           <li>
-            <strong className="text-text-primary">Proprietary weights:</strong>{" "}
-            the composite SIGNA rate uses server-only weights (RS.xx) that
-            are not published, preventing targeted optimization against the
-            composite.
+            <strong className="text-text-primary">Separate composite:</strong>{" "}
+            {SIGNA_SENTENCE}
           </li>
         </ul>
         <p className="text-sm text-text-muted">

@@ -101,6 +101,13 @@ export const PATENT_FILINGS_SENTENCE =
   PATENT_FILINGS.map((a) => `${a.serial} (${a.kind}, ${a.filed})`).join(", ") +
   ". An application is not a granted patent, and a filing date does not show an application's current status.";
 
+// ─── SIGNA RATE: general on purpose ─────────────────────────────────────────
+// Checked against computeSignaRate (Yield is not an input) and SORT_DEFAULT.
+// Name no inputs or weights here.
+
+export const SIGNA_SENTENCE =
+  "SIGNA RATE is SignalAF's own composite score. It is separate from Yield, which is what the leaderboard ranks by.";
+
 // ─── Yield and Commitment Theory ────────────────────────────────────────────
 //
 // Owner-approved wording of 2027-01-01, used verbatim. Shorter versions below
