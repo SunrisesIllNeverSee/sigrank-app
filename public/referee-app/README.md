@@ -140,7 +140,7 @@ settings when Tool Hub is connected.
 
 Claude (Anthropic) built the referee: the recorder, watcher, telemetry slice,
 judge, hub, HUD and the Claude verdicts. GPT-6.3 Astra (OpenAI, through Codex)
-investigated the filmed refusal through Git, GitHub and Ship Board. It found
+investigated the recorded refusal through Git, GitHub and Ship Board. It found
 that the step record held the squash-merge commit instead of the PR head, and
 verified the corrected record against Ship Board's unchanged check. It also
 built Flight Recorder and assembled this package.
