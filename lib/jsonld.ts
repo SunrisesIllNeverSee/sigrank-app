@@ -350,6 +350,8 @@ export function aggregateStats(opts: {
   topOperator: string;
   topYield: number;
   medianYield?: number;
+  /** The population the median covers, printed beside it. */
+  medianCohort?: string;
   averageYield?: number;
   platformCount?: number;
   modelCount?: number;
@@ -361,7 +363,7 @@ export function aggregateStats(opts: {
   ];
   if (opts.platformCount) descriptionParts.push(`${opts.platformCount} platforms tracked.`);
   if (opts.modelCount) descriptionParts.push(`${opts.modelCount.toLocaleString()} models measured.`);
-  if (opts.medianYield !== undefined) descriptionParts.push(`Median Yield: ${opts.medianYield.toFixed(2)}.`);
+  if (opts.medianYield !== undefined) descriptionParts.push(`Median Yield: ${opts.medianYield.toFixed(2)}${opts.medianCohort ? ` (${opts.medianCohort})` : ""}.`);
   descriptionParts.push(`Top Yield: ${opts.topYield.toLocaleString()} (${opts.topOperator}).`);
 
   const variableMeasured: { name: string; value: number | string }[] = [

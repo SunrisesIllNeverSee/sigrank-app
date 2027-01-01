@@ -265,8 +265,8 @@ export default async function MethodologyPage() {
             </p>
           )}
           <p className="text-base text-text-secondary">
-            The <strong className="text-text-primary">median</strong> operator
-            scores{" "}
+            The <strong className="text-text-primary">median</strong> Yield of the
+            claimed operators on this live board is{" "}
             <strong className="text-text-primary">
               Υ {medianYield.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
             </strong>

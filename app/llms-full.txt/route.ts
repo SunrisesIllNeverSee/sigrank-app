@@ -217,6 +217,8 @@ Class is assigned from total tokens accumulated - not compression, not yield, no
 - Top operator measured: **439 : 1 : 1.7** — leverage ~439×, velocity 1.7, both at once
 - Average-user yield ≈ **1.57**; power-user median ≈ **1.51** (leverage without velocity doesn't pay)
 - Top operator yield ≈ **745**
+- Source of 1.57: modeled from the Artificial Analysis 7:2:1 blended-price ratio (retrieved 2026-06-21), not measured
+- Source of 1.51: median of 10 operators from public tokscale.ai totals on the 2026-06-21 board
 - Baseline blended cost of the average mix: ~**$2.31/1M tokens**
 
 The power-user paradox: power users' median yield (1.51) is *below* the average
@@ -356,6 +358,7 @@ ${countLines}
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
 - Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+- Statistics registry, with the population, date and source behind each published median: ${SITE_ORIGIN}/data/statistics-registry.json
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - API: ${SITE_ORIGIN}/api/v1/stats
 

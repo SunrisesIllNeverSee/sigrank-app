@@ -126,7 +126,7 @@ const GOLD_FALLBACK: GoldColumn = {
   devLinear: "360×",
 };
 
-/** Frozen fallback for the "Average Users" median column (pre-seed reference). */
+/** Frozen fallback for the "Average Users" median column (registry: reference-average-user-yield). */
 const AVG_FALLBACK: GoldColumn = {
   yield_: "1.57",
   snr: "0.33",
@@ -138,7 +138,7 @@ const AVG_FALLBACK: GoldColumn = {
   devLinear: "3.2×",
 };
 
-/** Frozen fallback for the "Power users" median column (pre-seed reference). */
+/** Frozen fallback for the "Power users" median column (registry: reference-power-user-median-yield). */
 const POWER_FALLBACK: GoldColumn = {
   yield_: "1.51",
   snr: "0.07",

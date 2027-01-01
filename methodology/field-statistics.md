@@ -14,4 +14,6 @@ Leaderboard percentile is computed from a descending score order: for `total > 1
 
 Outlier handling must be explicit. Field records can carry a classification and bot score; an outlier label is a data-quality or distributional decision, not proof of automation or misconduct. Publish inclusion rules, sample date, source, and fence method with every aggregate.
 
+Every published median, study count and chart percentile is recorded in the statistics registry, `public/data/statistics-registry.json`, with its metric, dataset, population, sample size, date, source and publication pages. Change a figure there first; `__tests__/seo/statistics-registry.test.ts` recomputes the fixed ones from the data in this repository. Live figures are computed at request and have no stored value.
+
 Sources: `lib/analytics/field-types.ts`, `lib/board/queries.ts`, `lib/analytics/outlier-classify.ts`.

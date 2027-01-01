@@ -18,6 +18,7 @@ import { cliTool, aggregateStats } from "@/lib/jsonld";
 import { faqGroupId } from "@/components/seo/FaqSection";
 import { SIGRANK_FAQ_GROUPS } from "@/lib/seo/page-faqs";
 import { WorkspaceShell } from "@/components/live/WorkspaceShell";
+import { trackedCohortLabel } from "@/lib/stats/registry";
 import { FieldFamilyNav } from "@/components/field/FieldWorkspaceFrame";
 import Link from "next/link";
 
@@ -62,6 +63,7 @@ export default async function HomePage() {
   const [homeStats, averageColumn] = await Promise.all([getHomepageStats(), getAverageUsersColumn()]);
   const operatorCount = homeStats.total_operators;
   const medianYield = averageColumn ? Number(averageColumn.yield_) : null;
+  const medianOperators = averageColumn?.telemetry?.population;
 
   return (
     <WorkspaceShell
@@ -119,6 +121,7 @@ export default async function HomePage() {
           topOperator: homeStats.top_operator_codename,
           topYield: homeStats.top_yield,
           medianYield: medianYield ?? undefined,
+          medianCohort: trackedCohortLabel(medianOperators),
           platformCount: 17,
           modelCount: 3304,
         })}
@@ -159,7 +162,7 @@ export default async function HomePage() {
           <span className="font-mono text-2xl font-bold text-gold">
             {medianYield === null ? "—" : medianYield.toFixed(2)}
           </span>
-          <span className="font-sans text-sm text-text-dim">all-time real-operator median Yield (Υ)</span>
+          <span className="font-sans text-sm text-text-dim">median Yield (Υ), {trackedCohortLabel(medianOperators)}</span>
         </div>
       </section>
 
@@ -198,7 +201,8 @@ export default async function HomePage() {
           SigRank tracks {operatorCount.toLocaleString()} operator records,
           unclaimed seeded profiles included, across 17 platforms and 3,304 models, with{" "}
           {formatTokens(homeStats.total_tokens_scored)} tokens analyzed. The
-          all-time real-operator median Yield is {medianYield === null ? "unavailable" : medianYield.toFixed(2)}, and the top 30-day Yield
+          all-time median Yield is {medianYield === null ? "unavailable" : medianYield.toFixed(2)}{" "}
+          ({trackedCohortLabel(medianOperators)}), and the top 30-day Yield
           among all tracked records is {homeStats.top_yield.toLocaleString()}.{" "}
           {LIVE_BOARD_PROVENANCE} The
           full methodology, metric definitions, and evidence boundary are

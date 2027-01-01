@@ -39,7 +39,7 @@ function lastKey(o: LiveOperator): string {
 
 const STAT_LABEL: Record<string, string> = {
   total_operators: "Operators on the board",
-  median_yield: "Median Yield",
+  median_yield: "Live board median Yield",
   top_yield: "Top Yield",
 };
 const ROTATE_MS = 6000;

@@ -227,6 +227,7 @@ ${countLines}
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
 - Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+- Statistics registry, with the population, date and source behind each published median: ${SITE_ORIGIN}/data/statistics-registry.json
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - Dataset DOI: 10.5281/zenodo.21900519
 - Install: \`npx sigrank\` (local, publishes nothing); to publish, create a connect code in Settings, then \`sigrank enroll\` and \`sigrank submit\`

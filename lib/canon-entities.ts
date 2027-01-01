@@ -113,8 +113,9 @@ export const moses = {
   description:
     "Sovereign signal governance system. MO\u00A7ES\u2122 is the enforcement " +
     "architecture for Commitment Theory and operationalizes the Conservation " +
-    "Law of Commitment. Governs Signomy and CIVITAE. Patent 63/877,177 " +
-    "covers the enforcement architecture. Patent 19/426,028 covers the " +
-    "CIVITAS utility surface.",
+    "Law of Commitment. Governs Signomy and CIVITAE. Filed U.S. patent " +
+    "applications: 19/426,028 (utility, December 18, 2025), 63/991,282 " +
+    "(provisional, February 26, 2026), 63/877,177 and 63/883,018 " +
+    "(provisionals, September 2025).",
   authorityApprovalRef: "APPROVAL-2026-08-14-001 (ID-MOSES-001)",
 } as const;
