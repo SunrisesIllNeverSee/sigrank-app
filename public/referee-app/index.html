@@ -20,29 +20,15 @@
 <p class="note"><strong>Security update, December 22, 2026.</strong> If you downloaded the Referee before this date, please update. Earlier versions had a weakness that could let a web page open in your browser act in the Referee on your Mac, including answering a report. This version blocks that. <a href="#update">How to update ↓</a></p>
 <p class="note">Works with Codex and Claude Code · Source ZIP · macOS 14+ · Python 3.11+ · Node 22.5+<br>Recording and model calls stay off until you type RECORD and SEND.</p>
 </div>
-<figure>
-<iframe id="promo" class="yt" src="https://www.youtube-nocookie.com/embed/BtAm1V1Vqdc?rel=0" title="Referee promo (YouTube)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
-<figcaption>58 seconds, with sound. The real app filmed on a replay of real work from December 9, names hidden. Verdicts by Claude Opus 5.5 at one frame per second. The Tool Hub switches in the film are intercepted, not applied. <a href="https://youtu.be/BtAm1V1Vqdc" rel="noopener">Open on YouTube</a> · <a href="/referee-app/Referee-promo.mp4">MP4 file</a></figcaption>
+<figure class="verdict">
+<img src="/referee-app/live-verdict.jpg" width="1000" height="880" alt="A verdict card from the packaged build: the agent's mistake, a Wrong call button and Copy fix for the agent">
+<figcaption>The packaged build, December 18: a live Claude verdict on a refusal it had just recorded.</figcaption>
 </figure>
 </section>
 <section class="story">
 <small>The investigation</small>
 <div><h2>The tools all passed. The release still failed.</h2>
-<p>Claude's verdict flagged the step's commit, but the clip couldn't show which commit the step held. GPT-6.3 Astra traced both IDs through Git, GitHub and Ship Board. The step had recorded the squash merge (d0ea2fb) instead of the PR head (ff746af). The two commits have the same files and the same parent, but neither descends from the other. Recording the PR head passed Ship Board's unchanged check.</p>
-<figure>
-<video id="walk" controls playsinline preload="metadata" poster="/referee-app/cover.png" src="/referee-app/SignalAF.mp4" aria-label="Evidence walkthrough with on-screen captions"></video>
-<figcaption>35 seconds · Astra's evidence walkthrough in Flight Recorder. Scripted operator actions. The shipment view uses historical records; the verification runs locally. Private repository names are redacted.</figcaption>
-<ul class="chapters" aria-label="Walkthrough chapters">
-<li><button data-t="8">0:08 Refusal</button></li><li><button data-t="12">0:12 Evidence</button></li><li><button data-t="17">0:17 Bad evidence rejected</button></li><li><button data-t="22">0:22 Correction</button></li><li><button data-t="26">0:26 Verified</button></li><li><button data-t="31">0:31 Shipment</button></li>
-</ul>
-</figure>
-</div>
-</section>
-<section class="story">
-<small>On your desktop</small>
-<div class="shots">
-<figure><img src="/referee-app/live-verdict.jpg" alt="A verdict card from the packaged build: the agent's mistake, a Wrong call button and Copy fix for the agent" loading="lazy"><figcaption>The packaged build, December 18: a live Claude verdict on a refusal it had just recorded.</figcaption></figure>
-<figure><img src="/referee-app/hud.jpg" alt="The desktop HUD with Today, Verdicts, Reports, Quests, Party, Treasure, Tools and Journal" loading="lazy"><figcaption>The HUD: Ship Board quests, verdicts, agent reports, spend and tools, one click from the icon.</figcaption></figure>
+<p>Claude's verdict flagged the step's commit, but the clip couldn't show which commit the step held. GPT-6.3 Astra traced both IDs through Git, GitHub and Ship Board. The step had recorded the squash merge instead of the PR head. The two commits have the same files and the same parent, but neither descends from the other. Recording the PR head passed Ship Board's unchanged check.</p>
 </div>
 </section>
 <section class="story" id="install">
@@ -74,19 +60,16 @@
 <p><b>How the referee sees the clip</b> · Codex gets 30 still frames, one every 2 seconds of the 60-second clip. Claude gets 60 frames, one per second. Both also get the case details and session data. Neither analyses native video.</p>
 <p><b>Verified live</b> · Claude as referee, with a full refusal, verdict, correction and verification. Codex as referee: GPT-6.3 Astra at low effort, run through the Codex CLI on a ChatGPT subscription, judged the saved Case B clip in 24 seconds. Its verdict appeared on the HUD and in Flight Recorder. Codex doesn't report cost, so the referee shows it as N/A.</p>
 <p><b>Astra mode</b> · Requires your own OpenAI access and billing. It sends refusal clips and case data to OpenAI. Untested live in this preview.</p>
-<p class="note">The filmed project's private Git checkout and incident archive are not included in the download.</p>
+<p class="note">The private Git checkout and incident archive behind the investigation above are not included in the download.</p>
 </div>
 </section>
 <section class="story credit">
 <small>Who built what</small>
 <div>
 <h2>Two agents, credited separately</h2>
-<p><b>Claude (Anthropic, Claude Code)</b> built the referee: the recorder, watcher, Codex and Claude Code session readers, judges, hub, HUD and alerts. The verdicts in the film and on this page are Claude's.</p>
+<p><b>Claude (Anthropic, Claude Code)</b> built the referee: the recorder, watcher, Codex and Claude Code session readers, judges, hub, HUD and alerts. The verdict shown on this page is Claude's.</p>
 <p><b>GPT-6.3 Astra (OpenAI, through Codex)</b> found the cause in Git and GitHub: the step had recorded the merge commit instead of the PR head. It verified the fix against Ship Board's unchanged check, built Flight Recorder and assembled this package. An earlier visual review of the clip, which it worked from, reports native video inspection, but the model behind that review is unconfirmed.</p>
 </div>
 </section>
 </main>
-<script>
-document.querySelectorAll('.chapters button').forEach(b=>b.onclick=()=>{const v=document.getElementById('walk');v.currentTime=+b.dataset.t;v.play()})
-</script>
 </body></html>
