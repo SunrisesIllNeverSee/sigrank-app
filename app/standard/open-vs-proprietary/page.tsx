@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TTEOP } from "@/lib/public-claims";
 import type { Metadata } from "next";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -66,7 +67,7 @@ export default function OpenVsProprietaryPage() {
 
       <header className="space-y-4">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-gold">
-          TTEOP · tteop/0.1-draft
+          TTEOP · {TTEOP.protocol}
         </p>
         <h1 className="font-mono text-4xl font-bold text-text-primary sm:text-5xl">
           Open measurement. Defensible reference network.

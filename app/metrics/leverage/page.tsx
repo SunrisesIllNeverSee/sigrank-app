@@ -16,6 +16,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { ReferenceNotes } from "@/components/metrics/ReferenceNotes";
 import { MetricsWorkspaceFrame } from "@/components/metrics/MetricsWorkspaceFrame";
 import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Leverage Score — Cached Context Amplification",
@@ -322,7 +323,7 @@ export default function LeveragePage() {
           { label: "Evidence", body: <>Canonical test. Field data shows leverage distributions across operators.</> },
           { label: "Limitations", body: <>Does NOT establish causal leverage or business value. High leverage may indicate efficient reuse OR may indicate insufficient fresh input.</> },
           { label: "Evidence level", body: <>Production evidence</> },
-          { label: "Spec version", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft</> },
+          { label: "Spec version", body: <>{TTEOP_SPEC_LABEL}</> },
           { label: "Lineage", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol), cascade ontology (Reuse stage = cache_read / cache_create). Architecture: <a href="https://mos2es.com/architecture" className="text-text-accent underline-offset-2 hover:underline">mos2es.com/architecture</a>.</> },
           { label: "Last updated", body: <>2026-09-01</> },
         ]}

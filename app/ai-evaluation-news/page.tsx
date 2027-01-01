@@ -41,7 +41,7 @@ const RELATED = [
   {
     href: "/science",
     title: "The Conservation Law of Commitment",
-    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. The science behind the operator layer.",
+    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. SigRank's theoretical foundation and motivation.",
   },
 ];
 
@@ -155,7 +155,7 @@ export default function AIEvaluationNewsPage() {
             </strong>{" "}
             A published conservation law for language under compression
             (DOI: 10.5281/zenodo.20029607), with an empirical record and a
-            public transformation harness. The theoretical foundation for
+            public transformation harness. The theoretical foundation and motivation for
             operator evaluation.
           </li>
           <li>
@@ -163,7 +163,7 @@ export default function AIEvaluationNewsPage() {
               The SigRank operator leaderboard.
             </strong>{" "}
             A public, continuously-updated ranking of AI operators by Yield,
-            built from ed25519-signed token telemetry across 15+ platforms.
+            built from token-count telemetry across 15+ platforms.
             The first operator leaderboard.
           </li>
           <li>

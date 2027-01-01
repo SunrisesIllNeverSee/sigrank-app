@@ -49,6 +49,8 @@ import { WorkspaceShell } from "@/components/live/WorkspaceShell";
 import { FieldFamilyNav } from "@/components/field/FieldWorkspaceFrame";
 import { WaveHero } from "@/components/ui/WaveHero";
 import Link from "next/link";
+import { YieldCanonical } from "@/components/science/YieldCanonical";
+import { PATENT_FILINGS_SENTENCE } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Wiki",
@@ -1114,9 +1116,9 @@ function MosesSection() {
           leaderboards measured the models. Nobody measured the operator &mdash;
           the person actually steering the AI, making the calls, deciding what
           to keep and what to cut. The augmentation layer was invisible. So the
-          founder built a way to measure it, found a conservation law underneath
-          it, published the law, patented the enforcement architecture, and ran
-          it against the field. That&apos;s where SigRank and MO§ES™ came from
+          founder built a way to measure it, found a conservation law for
+          commitment in language, published the law, filed patent applications
+          on the architecture, and ran it against the field. That&apos;s where SigRank and MO§ES™ came from
           &mdash; not from a market thesis, from an operational gap.
         </p>
       </section>
@@ -1152,8 +1154,7 @@ function MosesSection() {
           >
             DOI: 10.5281/zenodo.20029607
           </a>
-          ). The enforcement architecture (MO§ES™) is patent-pending. The law
-          itself is open.
+          ). The law itself is open. {PATENT_FILINGS_SENTENCE}
         </p>
       </section>
 
@@ -1344,13 +1345,14 @@ function MosesSection() {
           How this connects to the board
         </h3>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Every snapshot on the SigRank leaderboard is{" "}
-          <strong className="text-text-primary">ed25519-signed</strong> on the
-          operator&apos;s device and verified server-side. Token counts only
-          &mdash; no message content is ever read or stored. The commitment
-          being conserved is the integrity of the measurement itself: what the
-          operator measured is what the board records, with no drift in between.
+          New snapshots reach the SigRank leaderboard as{" "}
+          <strong className="text-text-primary">ed25519-signed</strong>{" "}
+          submissions, signed on the operator&apos;s device and checked by the
+          server. Token counts only &mdash; no message content is ever read or
+          stored. A valid signature shows that the counts were not altered after
+          they left the device; it does not prove the activity behind them.
         </p>
+        <YieldCanonical />
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           The governance layer maps directly to how the board works: signed
           operator identity, token counts only, leaderboard ranking,
@@ -1445,8 +1447,8 @@ npx sigrank`}
           replies, your code, or your file contents. The four integers are all
           that leaves your machine. The server derives the cascade from those
           four, and no content is transmitted, stored, or seen by anyone. This
-          is not a privacy compromise we tolerate; it is the architecture the
-          Conservation Law predicts. Full detail in the Proof section below.
+          is not a privacy compromise we tolerate; it is how the measurement is
+          designed. Full detail in the Proof section below.
         </p>
       </div>
     </section>
@@ -1530,10 +1532,9 @@ function SubmitFlow() {
           transmitted, stored, or seen by anyone.
         </p>
         <p className="font-sans text-xs text-text-muted">
-          This is not a privacy compromise we tolerate; it is the architecture
-          the Conservation Law predicts. EXP-007 established that conserved
-          structure is detectable without reading content. Token counts are a
-          legitimate statistical witness; we never need to see what you typed.
+          This is not a privacy compromise we tolerate; it is how the
+          measurement is designed. Yield and its component ratios need only the
+          four token counts; we never need to see what you typed.
         </p>
       </section>
     </section>
@@ -1939,7 +1940,7 @@ export default function Draft1Page() {
       <JsonLd
         data={definedTerm(
           "Conservation Law of Commitment",
-          "C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it. Commitment content (obligations, prohibitions, modal constraints) persists under recursive transformative compression when an enforcement gate is present. Published under CC-BY-4.0 (DOI: 10.5281/zenodo.20029607). Enforced by MO§ES™ (Modus Operandi §ignal Scaling Expansion System) — constitutional governance framework co-authored by nine rival AI architectures. Patent portfolio: Provisional 63/877,177 + 63/883,018 + 63/991,282 + Utility 19/426,028 + trademark TM 99408355 (IC 042).",
+          `C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it. Commitment content (obligations, prohibitions, modal constraints) persists under recursive transformative compression when an enforcement gate is present. Published under CC-BY-4.0 (DOI: 10.5281/zenodo.20029607). Enforced by MO§ES™ (Modus Operandi §ignal Scaling Expansion System) — constitutional governance framework co-authored by nine rival AI architectures. ${PATENT_FILINGS_SENTENCE}`,
           "/wiki#conservation-law-of-commitment",
         )}
       />

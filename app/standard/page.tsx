@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TTEOP, TTEOP_VERSION_NOTE } from "@/lib/public-claims";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
@@ -74,7 +75,7 @@ export default function StandardPage() {
       />
 
       <WaveHero
-        eyebrow="TTEOP · tteop/0.1-draft"
+        eyebrow={`TTEOP · ${TTEOP.protocol}`}
         terminalText="STANDARD"
         title="The Open Standard for Operator Metrics"
         subtitle={
@@ -98,8 +99,8 @@ export default function StandardPage() {
           >
             TTEOP
           </a>{" "}
-          (Token Telemetry Evaluation Operator Protocol, <code className="font-mono text-gold">tteop/0.1-draft</code>).
-          The wire protocol identifier <code className="font-mono text-gold">sigrank/0.1-draft</code>{" "}
+          (Token Telemetry Evaluation Operator Protocol, <code className="font-mono text-gold">{TTEOP.protocol}</code>).
+          The record identifier <code className="font-mono text-gold">sigrank/0.1-draft</code>{" "}
           remains an accepted compatibility alias that resolves to current TTEOP semantics — it is
           not a second active standard. This page is retained for historical reference and existing
           consumers. For current protocol semantics, see the{" "}
@@ -121,10 +122,13 @@ export default function StandardPage() {
           Product boundary
         </p>
         <h2 className="mt-2 font-mono text-xl font-bold text-text-primary">
-          TTEOP, Upsilon, and the wire protocol
+          TTEOP, Upsilon, and the three identifiers
         </h2>
         <p className="mt-3 font-sans text-sm leading-relaxed text-text-secondary">
-          TTEOP (Token Telemetry Evaluation Operator Protocol) is the open interoperability protocol authority. Upsilon is SignalAF's commercial measurement engine and the reference implementation for TTEOP. SigRank is the public leaderboard and proof surface for eligible observations. The wire protocol identifier remains <code className="font-mono text-gold">tteop/0.1-draft</code> for all records and consumers.
+          TTEOP (Token Telemetry Evaluation Operator Protocol) is the open interoperability protocol authority. Upsilon is SignalAF's commercial measurement engine and the reference implementation for TTEOP. SigRank is the public leaderboard and proof surface for eligible observations.
+        </p>
+        <p className="mt-3 font-sans text-sm leading-relaxed text-text-secondary">
+          {TTEOP_VERSION_NOTE}
         </p>
       </section>
 
@@ -314,7 +318,7 @@ INFRASTRUCTURE`}
           <div>
             <dt className="font-semibold text-text-primary">Is this already a universal industry standard?</dt>
             <dd className="mt-1 font-sans text-sm leading-relaxed text-text-secondary">
-              No. TTEOP v0.1-draft is an open draft protocol, not a universally adopted industry standard. The objective is to
+              No. TTEOP ({TTEOP.protocol}) is an open draft protocol, not a universally adopted industry standard. The objective is to
               publish an implementable vocabulary, reference implementation, and
               compatibility path that others can evaluate, critique, and adopt.
             </dd>

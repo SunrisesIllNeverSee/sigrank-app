@@ -13,6 +13,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { CitationMeta } from "@/components/seo/CitationMeta";
 import { FaqSection } from "@/components/seo/FaqSection";
 import { breadcrumb, sigrankDataset, researchArticle, faqPage, SIGRANK_DATASET_PUBLISHED } from "@/lib/jsonld";
+import { LIVE_BOARD_PROVENANCE, STUDY_COUNT_NOTE, STUDY_PROVENANCE } from "@/lib/public-claims";
 import { FieldWorkspaceFrame } from "@/components/field/FieldWorkspaceFrame";
 import { WaveHero } from "@/components/ui/WaveHero";
 
@@ -21,7 +22,7 @@ export const revalidate = 3600; // 1h — the seed corpus is stable
 export const metadata: Metadata = withOG({
   title: "State of the Index — AI Operator Token Efficiency",
   description:
-    "Anonymized seed dataset of 1,628 AI operators across 17 platforms and 3,304 models: token telemetry and cascade metrics, CC-BY-4.0 on Zenodo.",
+    "Anonymized dataset of 1,628 AI operators across 17 platforms and 3,304 models, scraped from tokscale.ai on 2026-07-13. CC-BY-4.0 on Zenodo.",
   path: "/research",
   article: {
     publishedTime: "2026-07-13", // SNAPSHOT_DATE
@@ -47,12 +48,12 @@ const RESEARCH_FAQS = [
   {
     question: "What is the SigRank dataset?",
     answer:
-      "The SigRank seed dataset is an anonymized collection of AI operator token telemetry — 1,628 operators across 17 platforms and 3,304 models. It contains raw token counts (input, output, cache creation, cache read) and derived cascade metrics (Yield, Leverage, Velocity, SNR). Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0.",
+      `The SigRank seed dataset is an anonymized collection of AI operator token telemetry — 1,628 operators across 17 platforms and 3,304 models. It contains raw token counts (input, output, cache creation, cache read) and derived cascade metrics (Yield, Leverage, Velocity, SNR). ${STUDY_PROVENANCE} Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0.`,
   },
   {
     question: "How many AI operators are in the SigRank dataset?",
     answer:
-      "The SigRank seed dataset contains 1,628 AI operators measured across 17 platforms (Claude, ChatGPT, Gemini, Cursor, Copilot, and more) and 3,304 models. This is the seed corpus — the live leaderboard at signalaf.com/board/all includes additional enrolled operators. The Operator Center of Mass — operators with realistic usage patterns — is 1,498, with the remainder classified as outliers or bots.",
+      "The SigRank seed dataset contains 1,628 AI operators measured across 17 platforms (Claude, ChatGPT, Gemini, Cursor, Copilot, and more) and 3,304 models. This is the fixed seed corpus, scraped from tokscale.ai and not signed. The live leaderboard at signalaf.com/board/all is a separate layer that ranks claimed operators. The Operator Center of Mass — operators with realistic usage patterns — is 1,498, with the remainder classified as outliers or bots.",
   },
   {
     question: "Is the SigRank dataset free to download?",
@@ -154,7 +155,9 @@ export default function StateOfTheIndexPage() {
               <div className="row"><span className="k">platforms</span><span className="v">{platformCount}</span></div>
               <div className="row"><span className="k">models</span><span className="v">{DATASET.modelCount.toLocaleString("en-US")}</span></div>
               <div className="row"><span className="k">license</span><span className="v">CC-BY-4.0</span></div>
-              <div className="row"><span className="k">snapshot</span><span className="v">{SNAPSHOT_DATE}</span></div>
+              <div className="row"><span className="k">scraped</span><span className="v">{SNAPSHOT_DATE}</span></div>
+              <div className="row"><span className="k">source</span><span className="v">tokscale.ai</span></div>
+              <div className="row"><span className="k">signed</span><span className="v">no</span></div>
             </div>
           </div>
           <div className="mod">
@@ -178,7 +181,7 @@ export default function StateOfTheIndexPage() {
             slug: "",
             title: "State of the Index — AI Operator Token Efficiency",
             description:
-              "The primary anonymized seed dataset: 1,628 AI operators across 17 platforms. Raw token telemetry, derived cascade metrics, per-platform breakdowns. Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0.",
+              "The primary anonymized seed dataset: 1,628 AI operators across 17 platforms, scraped from tokscale.ai on 2026-07-13. Raw token telemetry, derived cascade metrics, per-platform breakdowns. Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0.",
             datePublished: SNAPSHOT_DATE,
             dateModified: DATA_MODIFIED,
             headlineFindings,
@@ -194,7 +197,7 @@ export default function StateOfTheIndexPage() {
 
       <CitationMeta
         title="State of the Index — AI Operator Token Efficiency"
-        description="The primary anonymized seed dataset: 1,628 AI operators across 17 platforms. Raw token telemetry, derived cascade metrics, per-platform breakdowns. Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0."
+        description="The primary anonymized seed dataset: 1,628 AI operators across 17 platforms, scraped from tokscale.ai on 2026-07-13. Raw token telemetry, derived cascade metrics, per-platform breakdowns. Available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0."
         date={SNAPSHOT_DATE}
         slug="/research"
         doi={ZENODO_VERSION_DOI}
@@ -387,11 +390,14 @@ export default function StateOfTheIndexPage() {
           Methodology
         </h2>
         <p className="text-base text-text-secondary">
-          Figures are computed from the SigRank Index — a privacy-preserving
-          leaderboard ranking AI operators by token-cascade efficiency (Υ ={" "}
-          cache_read × output / input²). Data is built from on-device,
-          ed25519-signed token-telemetry snapshots. No message content is ever
-          read or stored. The full methodology is at{" "}
+          Every figure on this page is computed from the fixed study dataset with
+          the SigRank formula for token-cascade efficiency (Υ ={" "}
+          cache_read × output / input²). {STUDY_PROVENANCE} {STUDY_COUNT_NOTE} They carry token
+          counts only, never message content.
+        </p>
+        <p className="text-base text-text-secondary">
+          {LIVE_BOARD_PROVENANCE} None of those snapshots are in this dataset.
+          The full methodology is at{" "}
           <Link href="/methodology" className="text-gold underline underline-offset-2">
             /methodology
           </Link>

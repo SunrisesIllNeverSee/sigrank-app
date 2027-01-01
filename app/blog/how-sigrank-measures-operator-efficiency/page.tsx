@@ -11,6 +11,7 @@
  */
 
 import type { Metadata } from "next";
+import { YIELD_DERIVATION } from "@/lib/public-claims";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { SITE_ORIGIN } from "@/lib/seo";
@@ -224,8 +225,7 @@ export default function HowSigrankMeasuresOperatorEfficiencyPage() {
             Input is squared in the denominator
           </h3>
           <p className="mt-2 font-sans text-sm leading-relaxed text-text-secondary">
-            Fresh input is the expensive resource. Squaring it in the
-            denominator means{" "}
+            {YIELD_DERIVATION} So{" "}
             <span className="text-gold">doubling your input quarters your
             yield</span> — all else equal. This penalizes operators who flood
             the model with fresh context instead of reusing cached results.

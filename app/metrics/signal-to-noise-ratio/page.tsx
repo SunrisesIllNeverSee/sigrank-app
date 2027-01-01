@@ -3,7 +3,7 @@
  *
  * Defines SNR: output / (input + output) — the share of fresh conversational
  * traffic represented by model output. A bounded (0-1) view of Velocity.
- * Connects to the Conservation Law of Commitment.
+ * States how SNR does (and does not) relate to the Conservation Law of Commitment.
  *
  * JSON-LD: breadcrumb + definedTerm + faqPage.
  */
@@ -16,11 +16,12 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { ReferenceNotes } from "@/components/metrics/ReferenceNotes";
 import { MetricsWorkspaceFrame } from "@/components/metrics/MetricsWorkspaceFrame";
 import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL, YIELD_THEORY_BOUNDARY } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Token SNR \u2014 Signal-to-Noise Ratio in AI Coding",
   description:
-    "Token SNR (signal-to-noise ratio) = output / (input + output) \u2014 the signal density metric for AI coding. Learn what signal vs noise means, how SNR links to the Conservation Law, and why it matters.",
+    "Token SNR (signal-to-noise ratio) = output / (input + output) \u2014 the signal density metric for AI coding. Learn what signal vs noise means, how SNR relates to Velocity, and why it matters.",
   path: "/metrics/signal-to-noise-ratio",
 });
 
@@ -68,7 +69,7 @@ export default function SignalToNoiseRatioPage() {
               question:
                 "How does SNR relate to the Conservation Law of Commitment?",
               answer:
-                "The Conservation Law of Commitment states that commitment content survives transformation only with an enforcement gate. In token-cascade terms, signal (the commitment content of your context) survives across turns only when you maintain a stable, structured context — the enforcement gate is your context discipline. Without it, signal decays into noise with each transformation.",
+                `The Conservation Law of Commitment is about commitment content in language; SNR is a ratio of token counts. A high or low SNR does not test the law and is not evidence for it. ${YIELD_THEORY_BOUNDARY}`,
             },
             {
               question: "How do I increase my signal-to-noise ratio?",
@@ -244,21 +245,14 @@ export default function SignalToNoiseRatioPage() {
           <strong className="text-text-primary">C(T(S)) &lt; C(S)</strong>.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          In token-cascade terms, the &ldquo;commitment content&rdquo; of your
-          context is the <strong className="text-text-primary">signal</strong> —
-          the accumulated understanding, conventions, and code that should
-          survive across turns. The &ldquo;enforcement gate&rdquo; is your{" "}
-          <strong className="text-text-primary">context discipline</strong>:
-          stable prefixes, conversation continuity, structured prompts. With
-          discipline, signal survives transformation (each new turn) and
-          compounds. Without it, signal decays into noise — you re-explain,
-          re-paste, and re-establish context every turn.
+          SNR is a ratio of token counts. It does not read language, so it
+          cannot show whether commitment content survived a turn: a high or low
+          SNR neither tests the law nor counts as evidence for it. Keeping a
+          stable, structured context is good practice for its own reasons — you
+          re-explain and re-paste less.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          High SNR is the empirical signature of the conservation law holding:
-          the enforcement gate (your context discipline) is present, and signal
-          survives. Low SNR is the signature of the law failing: no gate, signal
-          decays, noise dominates. The law is published under CC-BY-4.0 (
+          {YIELD_THEORY_BOUNDARY} The law is published under CC-BY-4.0 (
           <a
             href="https://doi.org/10.5281/zenodo.20029607"
             className="text-gold underline underline-offset-2"
@@ -302,12 +296,9 @@ export default function SignalToNoiseRatioPage() {
               How does SNR relate to the Conservation Law of Commitment?
             </dt>
             <dd className="font-sans text-sm leading-relaxed text-text-secondary">
-              The Conservation Law states commitment content survives
-              transformation only with an enforcement gate. In token-cascade
-              terms, signal survives across turns only when you maintain stable,
-              structured context — the gate is your context discipline. Without
-              it, signal decays into noise. High SNR is the empirical signature
-              of the law holding.
+              The law is about commitment content in language; SNR is a ratio
+              of token counts. A high or low SNR does not test the law and is
+              not evidence for it. {YIELD_THEORY_BOUNDARY}
             </dd>
           </div>
           <div className="flex flex-col gap-1">
@@ -338,7 +329,7 @@ export default function SignalToNoiseRatioPage() {
           { label: "Evidence", body: <>Canonical test. Field data shows SNR distributions.</> },
           { label: "Limitations", body: <>Does NOT establish output quality. SNR is bounded [0, 1] and loses information about absolute scale.</> },
           { label: "Evidence level", body: <>Production evidence</> },
-          { label: "Spec version", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft</> },
+          { label: "Spec version", body: <>{TTEOP_SPEC_LABEL}</> },
           { label: "Lineage", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol). Architecture: <a href="https://mos2es.com/architecture" className="text-text-accent underline-offset-2 hover:underline">mos2es.com/architecture</a>.</> },
           { label: "Last updated", body: <>2026-09-01</> },
         ]}

@@ -133,7 +133,8 @@ export default async function FieldHubPage() {
               <h2>State of the Index</h2>
               <p>
                 The primary anonymized seed dataset covers 1,628 operators
-                across 17 platforms and 3,304 models, with 9.07Q total tokens,
+                across 17 platforms and 3,304 models, with 9.07Q total tokens.
+                It was scraped from tokscale.ai on 2026-07-13, is not signed,
                 and is available on Zenodo at DOI 10.5281/zenodo.21900519 under
                 CC-BY-4.0.
               </p>

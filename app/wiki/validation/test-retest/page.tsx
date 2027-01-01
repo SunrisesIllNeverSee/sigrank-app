@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Test-Retest Reliability",
@@ -40,7 +41,7 @@ export default function TestRetestPage() {
         summary="Whether the same operator measured twice under the same conditions produces the same metrics."
         category="validation"
         evidenceLevel="concept"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft (proposed)"
+        specVersion={`${TTEOP_SPEC_LABEL} (proposed)`}
         definition={
           <>
             Whether the same operator measured twice under the same conditions

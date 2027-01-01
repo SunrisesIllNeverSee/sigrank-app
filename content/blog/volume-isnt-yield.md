@@ -36,7 +36,7 @@ Y = (cache_read × output) / input^2
 
 [7] Yield combines cache reuse and generated output relative to fresh input. Cache writing is a separate pillar that helps explain context construction. Volume ranks total traffic while Yield ranks a relationship among token flows, and that is the central distinction.
 
-> **Why input is squared.** Input appears in the denominator as input², not input. With cache read and output held fixed, less fresh input increases Yield quadratically; the formula does not itself penalize a near-zero denominator. The outlier checks in [15a] separately examine whether a low-input record also has substantial output and cache writing, or resembles replay-only traffic. Neither the formula nor that screen determines how much human steering occurred.
+> **Why input is squared.** Yield is Leverage × Velocity: (cache_read / input) × (output / input). Both ratios are normalized by the same fresh input, so input appears in the denominator as input². With cache read and output held fixed, less fresh input increases Yield quadratically; the formula does not itself penalize a near-zero denominator. The outlier checks in [15a] separately examine whether a low-input record also has substantial output and cache writing, or resembles replay-only traffic. Neither the formula nor that screen determines how much human steering occurred.
 
 ## What the Numbers Show
 

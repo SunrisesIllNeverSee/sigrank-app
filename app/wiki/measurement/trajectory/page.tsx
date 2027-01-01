@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Trajectory",
@@ -40,7 +41,7 @@ export default function TrajectoryPage() {
         summary="How an operator's metrics change over time — the temporal dimension of operator measurement."
         category="measurement"
         evidenceLevel="repeated-experiment"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft"
+        specVersion={TTEOP_SPEC_LABEL}
         definition={
           <>
             How an operator&apos;s metrics change over time. The temporal

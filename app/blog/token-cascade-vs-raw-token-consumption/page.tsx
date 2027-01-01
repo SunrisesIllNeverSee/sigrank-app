@@ -12,6 +12,7 @@
  */
 
 import type { Metadata } from "next";
+import { YIELD_DERIVATION } from "@/lib/public-claims";
 import Link from "next/link";
 import { withOG } from "@/lib/seo";
 import { SITE_ORIGIN } from "@/lib/seo";
@@ -66,7 +67,7 @@ const faqs = [
   {
     question: "Why does input² appear in the yield formula?",
     answer:
-      "Input is squared in the denominator because fresh input is the expensive resource. Doubling your input while keeping output and cache_read constant quarters your yield. This penalizes operators who flood the model with fresh context instead of reusing cached results.",
+      `${YIELD_DERIVATION} Doubling your input while keeping output and cache_read constant quarters your yield.`,
   },
   {
     question: "Is high token usage bad?",
@@ -215,11 +216,9 @@ export default function TokenCascadeVsRawTokenConsumptionPage() {
           Why input is squared
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          The input² term is the part that surprises people, and it&apos;s the
-          part that does the most work. Fresh input is the expensive resource in
-          the cascade — it costs compute, it adds noise, and it doesn&apos;t
-          compound. Squaring it in the denominator means the penalty for burning
-          input grows super-linearly:
+          The input² term is the part that surprises people. {YIELD_DERIVATION}{" "}
+          The effect is that burning fresh input lowers the score faster than
+          linearly:
         </p>
         <div className="rounded-lg border border-bg-border bg-bg-surface p-5">
           <p className="font-sans text-sm leading-relaxed text-text-secondary">
@@ -231,8 +230,8 @@ export default function TokenCascadeVsRawTokenConsumptionPage() {
           </p>
         </div>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          This is deliberate. Operators who flood the model with fresh context
-          — pasting entire files, repeating instructions, starting every
+          Operators who flood the model with fresh context — pasting entire files,
+          repeating instructions, starting every
           session from scratch — are the ones whose cascades burn instead of
           compound. The input² term makes that behavior visible in the number.
         </p>

@@ -11,6 +11,15 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
+import {
+  PATENT_FILINGS_SENTENCE,
+  PROVENANCE_LINES,
+  STUDY_COUNT_NOTE,
+  STUDY_PROVENANCE,
+  TTEOP_VERSION_NOTE,
+  YIELD_CANONICAL_TEXT,
+  THEORY_RELATION,
+} from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import {
   boardSnapshotLines,
@@ -162,10 +171,9 @@ you work with AI than any benchmark, any model choice, any prompt-engineering tr
 
     Υ = (cache_read × output) / input²
 
-Input is **squared** because every time you re-paste the same context, it costs
-you quadratically. Structure and reuse compounds. If you build sessions so the
-model reuses what it already knows — massive cache leverage with surgical inputs —
-yield grows exponentially.
+${YIELD_CANONICAL_TEXT}
+
+With cache read and output held fixed, halving fresh input quadruples Yield.
 
 The formula is public. Every secondary metric is public. Audit it. Run it on
 your own logs.
@@ -285,7 +293,7 @@ A: An 8-tier qualification system: ARCH+, ARCH, POWER, BASE, SEEKER, REFINER, BE
 
 ## Research
 
-- [State of the Index](${SITE_ORIGIN}/research${UTM}): The primary anonymized seed dataset on Zenodo — 1,628 operators, 17 platforms, 3,304 models. DOI: 10.5281/zenodo.21900519. CC-BY-4.0. The live leaderboard at /board/all includes additional enrolled operators beyond the seed corpus.
+- [State of the Index](${SITE_ORIGIN}/research${UTM}): The primary anonymized seed dataset on Zenodo — 1,628 operators, 17 platforms, 3,304 models. DOI: 10.5281/zenodo.21900519. CC-BY-4.0. ${STUDY_PROVENANCE} ${STUDY_COUNT_NOTE}
 - [Field Analysis](${SITE_ORIGIN}/field${UTM}): Full field distribution analysis — 12 sections covering volume vs yield, token cascade, SNR separation, leverage × velocity, platform dominance, cascade composition, yield quartiles, 80% band, percentile ladder, ghost ranks, build archetypes, and outlier detection.
 - [Field Analysis Hub](${SITE_ORIGIN}/fieldhub${UTM}): Overview hub with headline stats and Benford validation badge.
 
@@ -304,16 +312,20 @@ A: An 8-tier qualification system: ARCH+, ARCH, POWER, BASE, SEEKER, REFINER, BE
 
 ## Academic foundation
 
-- [The Conservation Law of Commitment](${SITE_ORIGIN}/science): the theoretical foundation. C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it.
+- [The Conservation Law of Commitment](${SITE_ORIGIN}/science): the theoretical foundation and motivation. ${THEORY_RELATION} C(T(S)) ≈ C(S) with enforcement; C(T(S)) < C(S) without it.
 - Conservation Law paper (Zenodo, CC-BY-4.0): https://doi.org/10.5281/zenodo.20029607
 - Experimental Record (Zenodo): https://doi.org/10.5281/zenodo.19105225
 - Public Recursive Transformation Harness (Zenodo): https://doi.org/10.5281/zenodo.19109397
 - P-000 Propositions Prospectus (Zenodo): https://doi.org/10.5281/zenodo.20031715
 - Two-Axis Operator Taxonomy: Finalized Datasets and Analytics Dashboards (Zenodo, v3.1): https://doi.org/10.5281/zenodo.21900519 (concept: https://doi.org/10.5281/zenodo.21875675)
 
+## TTEOP identifiers
+
+${TTEOP_VERSION_NOTE}
+
 ## Governance
 
-- MO§ES™ governance framework (patent pending 63/877,177): https://mos2es.com
+- MO§ES™ governance framework: https://mos2es.com. ${PATENT_FILINGS_SENTENCE}
 - SIGNOMY governed agent marketplace: https://signomy.xyz
 - GitHub org: https://github.com/SunrisesIllNeverSee
 - ORCID: https://orcid.org/0009-0002-9904-5390
@@ -326,8 +338,14 @@ When citing SigRank data, use:
 > CC-BY-4.0. Accessed [date].
 
 Dataset DOI: https://doi.org/10.5281/zenodo.21900519 (SigRank Index v3.1,
-CC-BY-4.0). Theoretical foundation: https://doi.org/10.5281/zenodo.20029607
+CC-BY-4.0). Theoretical foundation and motivation: https://doi.org/10.5281/zenodo.20029607
 (Conservation Law of Commitment). Methodology page: ${SITE_ORIGIN}/methodology.
+
+## Where the numbers come from
+
+Four kinds of record. Do not describe one with another's provenance.
+
+${PROVENANCE_LINES}
 
 ## Aggregate stats
 

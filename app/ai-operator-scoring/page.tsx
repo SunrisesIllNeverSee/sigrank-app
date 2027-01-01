@@ -19,6 +19,7 @@ import { withOG } from "@/lib/seo";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage } from "@/lib/jsonld";
+import { SIGNA_SENTENCE } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "AI Operator Evaluation with Token Telemetry",
@@ -127,7 +128,7 @@ const RELATED = [
   {
     href: "/score",
     title: "The SIGNA Score",
-    desc: "The composite operator score that blends yield with signal-force and drift. How the number on the leaderboard is computed and what it means.",
+    desc: "SignalAF's own composite score, and how it differs from Yield, which the leaderboard ranks by.",
   },
 ];
 
@@ -143,7 +144,7 @@ export default function AIOperatorScoringPage() {
             {
               question: "What is AI operator scoring?",
               answer:
-                "AI operator scoring is the systematic ranking of operators — the accounts associated with AI-work telemetry — by the efficiency of their token cascade. Instead of ranking which AI model is best (model benchmarking) or how many hours a developer spent (time tracking), it ranks who ranks highest at operating their AI under the stated metric and time window — measured by yield (Υ = cache_read × output / input²) and the composite SIGNA rate. It is a new performance layer that sits between model benchmarks and time trackers.",
+                "AI operator scoring is the systematic ranking of operators — the accounts associated with AI-work telemetry — by the efficiency of their token cascade. Instead of ranking which AI model is best (model benchmarking) or how many hours a developer spent (time tracking), it ranks who ranks highest at operating their AI under the stated metric and time window — measured by yield (Υ = cache_read × output / input²). It is a new performance layer that sits between model benchmarks and time trackers.",
             },
             {
               question:
@@ -159,7 +160,7 @@ export default function AIOperatorScoringPage() {
             {
               question: "What is the SigRank scoring system?",
               answer:
-                "SigRank scores operators from four on-device token pillars (input, output, cache-read, cache-write). The yield metric Υ = cache_read × output / input² is the headline. The composite SIGNA rate blends yield with signal-force and drift components. Proprietary weights (RS.xx) govern the composite and stay server-side to prevent gaming. Operators are classified into tiers (IGNITER to ARCH+) and ranked over 7-day, 30-day, 90-day, and all-time windows. Snapshots are ed25519-signed and verified server-side.",
+                `SigRank scores operators from four on-device token pillars (input, output, cache-read, cache-write). The yield metric Υ = cache_read × output / input² is the headline. ${SIGNA_SENTENCE} Operators are classified into tiers (IGNITER to ARCH+) and ranked over 7-day, 30-day, 90-day, and all-time windows. Board submissions are ed25519-signed and verified server-side.`,
             },
             {
               question: "Is operator scoring private?",
@@ -453,10 +454,7 @@ export default function AIOperatorScoringPage() {
             Υ = cache_read × output / input²
           </code>{" "}
           is the headline — it measures the architecture of the cascade in one
-          number. The composite SIGNA rate blends yield with signal-force and
-          drift components to produce the final operator score. Proprietary
-          weights (RS.xx) govern the composite and remain server-side — the
-          scoring shape is public, the exact weights are not, to prevent gaming.
+          number. {SIGNA_SENTENCE}
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           Operators are classified into 8 experience tiers - IGNITER through
@@ -747,8 +745,7 @@ export default function AIOperatorScoringPage() {
               The systematic ranking of operators — the accounts
               associated with AI-work telemetry — by token-cascade efficiency.
               It ranks who ranks highest at operating their AI under the stated
-              metric and time window — measured by yield and the composite SIGNA
-              rate — not which model is best or who spent the most hours.
+              metric and time window — measured by yield — not which model is best or who spent the most hours.
             </dd>
           </div>
           <div className="flex flex-col gap-1">
@@ -782,8 +779,7 @@ export default function AIOperatorScoringPage() {
             </dt>
             <dd className="font-sans text-sm leading-relaxed text-text-secondary">
               Four on-device token pillars feed yield (Υ = cache_read × output /
-              input²) and the composite SIGNA rate. Weights (RS.xx) are
-              server-side. Operators are tiered (IGNITER to ARCH+) and
+              input²). {SIGNA_SENTENCE} Operators are tiered (IGNITER to ARCH+) and
               ranked over multiple windows. Snapshots are ed25519-signed and
               verified.
             </dd>

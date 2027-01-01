@@ -37,7 +37,7 @@ const RELATED = [
   {
     href: "/science",
     title: "The Conservation Law of Commitment",
-    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. The science behind the operator-evaluation standard.",
+    desc: "The academic foundation: a published conservation law for language under compression, with Zenodo DOIs and an empirical record. SigRank's theoretical foundation and motivation.",
   },
   {
     href: "/ai-evaluation-frameworks",
@@ -71,7 +71,7 @@ export default function AIComplianceStandardsPage() {
             {
               question: "How does SigRank help with AI compliance?",
               answer:
-                "SigRank provides governed operator evaluation with cryptographic provenance. Every snapshot is ed25519-signed on-device and verified server-side, so you can prove the token counts came from a real session without revealing what was in the session. The four token pillars (input, output, cache-read, cache-write) and the Yield metric (Υ = cache_read × output / input²) are computed from signed data. This gives compliance teams an auditable, provenance-backed record of operator performance — exactly what a NIST AI RMF \"Measure\" function or an EU AI Act conformity assessment requires for the operator layer.",
+                "SigRank provides governed operator evaluation with cryptographic provenance. Board submissions are ed25519-signed on-device and checked server-side: a valid signature shows which device key sent the token counts and that they were not altered afterward, without revealing content. It does not prove the activity behind the counts. The Yield metric (Υ = cache_read × output / input²) is computed from those counts. This gives compliance teams an auditable, provenance-backed record of operator performance — exactly what a NIST AI RMF \"Measure\" function or an EU AI Act conformity assessment requires for the operator layer.",
             },
             {
               question: "How does SigRank fit into the NIST AI RMF?",
@@ -140,10 +140,11 @@ export default function AIComplianceStandardsPage() {
           <code className="rounded bg-bg-elevated px-1.5 py-0.5 font-mono text-xs text-gold">
             Υ = cache_read × output / input²
           </code>{" "}
-          computed from signed data. Second, cryptographic provenance: every
-          snapshot is ed25519-signed on-device and verified server-side, so
-          you can prove the token counts came from a real session without
-          revealing what was in the session. Third, privacy by design: no
+          computed from token counts. Second, cryptographic provenance: board
+          submissions are ed25519-signed on-device and checked server-side. A
+          valid signature shows which device key sent the counts and that they
+          were not altered afterward; it does not prove the activity behind
+          them. Third, privacy by design: no
           prompt content is ever read or stored, so there is no content to
           protect or leak.
         </p>

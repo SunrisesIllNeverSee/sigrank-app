@@ -1,4 +1,5 @@
 import { getHomepageStats } from "@/lib/board";
+import { LIVE_BOARD_PROVENANCE, STUDY_PROVENANCE } from "@/lib/public-claims";
 import { MotionPause } from "@/components/home/MotionPause";
 import { DeletedNotice } from "@/components/home/DeletedNotice";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
@@ -138,7 +139,7 @@ export default async function HomePage() {
           <span className="font-mono text-2xl font-bold text-gold">
             {operatorCount.toLocaleString()}
           </span>
-          <span className="font-sans text-sm text-text-dim">operators ranked</span>
+          <span className="font-sans text-sm text-text-dim">operator records tracked, unclaimed included</span>
         </div>
         <div className="flex flex-col gap-0.5 text-center">
           <span className="font-mono text-2xl font-bold text-gold">
@@ -194,19 +195,20 @@ export default async function HomePage() {
           .
         </p>
         <p className="mt-3 font-sans text-sm leading-relaxed text-text-secondary">
-          The dataset spans {operatorCount.toLocaleString()} operators
-          across 17 platforms and 3,304 models, with{" "}
+          SigRank tracks {operatorCount.toLocaleString()} operator records,
+          unclaimed seeded profiles included, across 17 platforms and 3,304 models, with{" "}
           {formatTokens(homeStats.total_tokens_scored)} tokens analyzed. The
-          all-time real-operator median Yield is {medianYield === null ? "unavailable" : medianYield.toFixed(2)}, and the top operator
-          achieves a 30-day Yield of {homeStats.top_yield.toLocaleString()}. The
+          all-time real-operator median Yield is {medianYield === null ? "unavailable" : medianYield.toFixed(2)}, and the top 30-day Yield
+          among all tracked records is {homeStats.top_yield.toLocaleString()}.{" "}
+          {LIVE_BOARD_PROVENANCE} The
           full methodology, metric definitions, and evidence boundary are
           documented at{" "}
           <Link href="/methodology" className="text-gold underline underline-offset-2">
             /methodology
           </Link>
-          . The anonymized research dataset is available on Zenodo (DOI:
+          . {STUDY_PROVENANCE} It is available, anonymized, on Zenodo (DOI:
           10.5281/zenodo.21900519) under a CC-BY-4.0 license. The theoretical
-          foundation, the Conservation Law of Commitment, is published
+          foundation and motivation, the Conservation Law of Commitment, is published
           separately (Zenodo: 10.5281/zenodo.20029607). Operators can check
           their efficiency without installing anything using the{" "}
           <Link href="/score" className="text-gold underline underline-offset-2">
