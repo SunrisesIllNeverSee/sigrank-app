@@ -325,7 +325,7 @@
         "/llms.txt",
         "/llms-full.txt"
       ],
-      "note": "Until 2027-01 this read only the first 1,000 of more than 2,300 rows, so 3.27 was not a valid median of this population."
+      "note": "Until 2027-01 this read only the first 1,000 of more than 2,300 rows, so 3.27 was not a valid median of this population. Over all 2,337 eligible rows on 2027-01-01 it was 2.37."
     }
   ]
 }
