@@ -412,14 +412,13 @@ function Provenance() {
           Average users (all operators median) · <span className="text-gold">measured live</span>
         </p>
         <p>
-          The median of the screened all-time operator cohort, with the historical
-          statistical outliers separated for this reference calculation. Median, not mean: the
-          board is heavily right-skewed (a single IGNITER-class operator with 9
-          quadrillion input tokens pulls the mean yield to 427 vs the median of
-          2.5, a 170× spread). The median is the exact 50th percentile, immune
-          to any outlier no matter how extreme, whereas the trimmed mean (drop 5%
-          each end) still lands at 17.6 vs 2.5, still pulled by the upper-middle,
-          so the median is the cleanest cut. The gap between this column and the AA
+          The median of all tracked operators, unclaimed profiles included, with
+          the historical statistical outliers separated. It is not the live board
+          median, which covers claimed operators only. Median, not mean: the
+          field is heavily right-skewed. On July 13, 2026, when the board held
+          507 operators, the mean yield was 427 against a median of 2.5, and a
+          trimmed mean (drop 5% each end) still landed at 17.6. The median is the
+          exact 50th percentile, so a few extreme operators cannot move it far. The gap between this column and the AA
           baseline is the selection effect: real operators who install a token
           scanner are cache-heavy (leverage ~20× vs AA&apos;s 3.5×) but
           output-light (velocity ~0.09 vs AA&apos;s 0.50) — net yield is close

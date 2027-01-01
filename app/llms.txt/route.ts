@@ -6,7 +6,8 @@
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
 import { PROVENANCE_LINES, TTEOP_VERSION_NOTE, YIELD_CANONICAL_TEXT } from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
-import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
+import { boardSnapshotLines, liveBoardScope, medianYieldLines, operatorCountLines } from "@/lib/board/public-numbers";
+import { STATISTICS_REGISTRY_PATH } from "@/lib/stats/registry";
 import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/identity/public-contact";
@@ -49,7 +50,10 @@ export async function GET() {
           top: boardSnapshotLines(board.rows, 1)[0] ?? null,
         },
   }).join("\n");
-  const medianYield = homeStats.median_yield;
+  const medianLines = medianYieldLines(
+    board.unavailable ? null : { rows: board.rows, asOf: latestSnapshotDate(board.rows) },
+    homeStats.median_yield,
+  );
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
   // refresh_system_stats() which selects by yield_).
@@ -226,7 +230,8 @@ ${countLines}
 - ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
-- Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+${medianLines}
+- Statistics registry, with the population behind every median: ${SITE_ORIGIN}${STATISTICS_REGISTRY_PATH}
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - Dataset DOI: 10.5281/zenodo.21900519
 - Install: \`npx sigrank\` (local, publishes nothing); to publish, create a connect code in Settings, then \`sigrank enroll\` and \`sigrank submit\`

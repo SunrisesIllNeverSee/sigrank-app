@@ -23,6 +23,7 @@ import {
 } from "@/lib/public-claims";
 import Link from "next/link";
 import { getLeaderboard } from "@/lib/board";
+import { liveBoardMedianYield } from "@/lib/board/public-numbers";
 import { isPublishedBoardRow } from "@/lib/board/published-row";
 import { toEntry } from "@/lib/board/to-entry";
 import { PLATFORM_COUNT } from "@/lib/constants";
@@ -77,12 +78,7 @@ export default async function MethodologyPage() {
 
   const operatorCount = entries.length;
   const topYield = yields.length > 0 ? yields[yields.length - 1] : 0;
-  const medianYield =
-    yields.length > 0
-      ? yields.length % 2 === 0
-        ? (yields[yields.length / 2 - 1] + yields[yields.length / 2]) / 2
-        : yields[Math.floor(yields.length / 2)]
-      : 0;
+  const liveMedian = liveBoardMedianYield(liveRows);
   const topDecileStart =
     yields.length > 0 ? yields[Math.floor(yields.length * 0.9)] : 0;
 
@@ -264,10 +260,10 @@ export default async function MethodologyPage() {
             </p>
           )}
           <p className="text-base text-text-secondary">
-            The <strong className="text-text-primary">median</strong> operator
-            scores{" "}
+            The <strong className="text-text-primary">median</strong> Yield of the
+            claimed operators on this live board is{" "}
             <strong className="text-text-primary">
-              Υ {medianYield.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
+              Υ {(liveMedian?.value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
             </strong>
             ; the top decile starts at{" "}
             <strong className="text-text-primary">

@@ -76,8 +76,8 @@ export default function TwoLevelStats({
         ))}
       </div>
       <p className="text-xs text-text-muted">
-        Operator Center of Mass: {operatorCount.toLocaleString()} operators. Median
-        of ratios.
+        July 2026 study medians: {operatorCount.toLocaleString()} operators
+        (Operator Center of Mass), median of ratios.
       </p>
 
       {/* Statistical Details (collapsible) */}

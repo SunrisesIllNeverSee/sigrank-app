@@ -110,7 +110,7 @@ function warnTruncation(table: string, hit: number, ceiling: number) {
  * The `buildQuery` fn receives the supabase client and should return a SELECT
  * query builder (NOT awaited) — the helper applies `.range()` + awaits.
  */
-async function fetchAllPaginated<T>(
+export async function fetchAllPaginated<T>(
   sb: SupabaseClient,
   buildQuery: (sb: SupabaseClient) => any,
   table: string,
@@ -1215,13 +1215,22 @@ export async function getHomepageStats(): Promise<HomepageStats> {
     // Only yieldable rows (input > 0 AND output > 0) are included.
     let median_yield = 0;
     try {
-      const { data: snapData } = await sb
-        .from("metric_snapshots")
-        .select("input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens")
-        .eq("window_type", "all_time")
-        .gt("input_tokens", 0)
-        .gt("output_tokens", 0);
-      if (snapData && snapData.length > 0) {
+      // Paginated: one unbounded select stops at 1000 rows, in no set order.
+      const snapData = await fetchAllPaginated<
+        Pick<DbMetricSnapshot, "input_tokens" | "output_tokens" | "cache_creation_tokens" | "cache_read_tokens">
+      >(
+        sb,
+        (s) =>
+          s
+            .from("metric_snapshots")
+            .select("input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens")
+            .eq("window_type", "all_time")
+            .gt("input_tokens", 0)
+            .gt("output_tokens", 0)
+            .order("metric_snapshot_id"),
+        "metric_snapshots",
+      );
+      if (snapData.length > 0) {
         const yields: number[] = [];
         for (const row of snapData) {
           const y = computeCascadeMetrics({

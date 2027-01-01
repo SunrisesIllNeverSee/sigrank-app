@@ -78,7 +78,7 @@ describe("leaderboard briefings", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Open Wire/ }));
     const region = screen.getByRole("region", { name: "All updates" });
     expect(region).toHaveTextContent("Alpha");
-    expect(region).toHaveTextContent("Median Yield 12.5");
+    expect(region).toHaveTextContent("Live board median Yield 12.5");
     expect(region).toHaveTextContent("Top Yield 99.1");
     await advance(12000);
     expect(pager()).toContain("1 / 5");

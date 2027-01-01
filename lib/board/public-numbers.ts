@@ -11,7 +11,9 @@
 
 import type { BoardParams } from "@/lib/board/mappers";
 import type { LeaderboardRow } from "@/lib/board/types";
+import { isPublishedBoardRow } from "@/lib/board/published-row";
 import { toEntry } from "@/lib/board/to-entry";
+import { STUDY_MEDIAN_LABEL, liveMedianLabel } from "@/lib/stats/registry";
 import {
   STUDY_FIELD,
   liveBoardCountLabel,
@@ -37,6 +39,36 @@ export function liveBoardScope(windowEnum: string): BoardParams {
 
 const fixed = (v: number | null | undefined, digits: number, suffix = "") =>
   typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(digits)}${suffix}` : "—";
+
+/** The live board median and how many operators it covers. Null when no row has a Yield. */
+export function liveBoardMedianYield(rows: LeaderboardRow[]): { value: number; operators: number } | null {
+  const yields = rows
+    .filter(isPublishedBoardRow)
+    .map((r) => r.snapshot.cascade?.yield_)
+    .filter((y): y is number => typeof y === "number" && Number.isFinite(y))
+    .sort((a, b) => a - b);
+  if (yields.length === 0) return null;
+  const mid = Math.floor(yields.length / 2);
+  const value = yields.length % 2 === 0 ? (yields[mid - 1] + yields[mid]) / 2 : yields[mid];
+  return { value, operators: yields.length };
+}
+
+/** The median lines both llms files print, each with its population. */
+export function medianYieldLines(
+  live: { rows: LeaderboardRow[]; asOf: string | null } | null,
+  allSnapshots: number,
+): string {
+  const m = live && liveBoardMedianYield(live.rows);
+  return [
+    ...(m ? [`- ${liveMedianLabel({ ...m, asOf: live!.asOf })}`] : []),
+    `- ${STUDY_MEDIAN_LABEL}`,
+    ...(allSnapshots > 0
+      ? [
+          `- Median Yield of all stored all-time snapshot rows, unclaimed profiles included: ${allSnapshots.toFixed(2)}. One operator can have several rows, so this is not a median of operators.`,
+        ]
+      : []),
+  ].join("\n");
+}
 
 /** One row of the board as the text surfaces print it. */
 export interface BoardSnapshotLine {

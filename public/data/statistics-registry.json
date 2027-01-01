@@ -1,0 +1,331 @@
+{
+  "title": "SignalAF statistics registry",
+  "updated": "2027-01-01",
+  "about": "Every published Yield median, study count and chart percentile, with the population it describes. Figures for different populations are not interchangeable. A null value is computed when the page is requested.",
+  "statistics": [
+    {
+      "id": "study-rows",
+      "status": "historical",
+      "metric": "Row count",
+      "calculation": "Rows returned by the scrape",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1, doi:10.5281/zenodo.21900519",
+      "population": "All scraped rows",
+      "inclusion_criteria": "None excluded",
+      "sample_size": 1628,
+      "valid_observations": 1628,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 1628,
+      "source_and_lineage": "tokscale.ai leaderboard scrape of 2026-07-13T18:51:35Z. One operator is listed twice, at ranks 700 and 701, with identical token counts.",
+      "publication_locations": [
+        "/research",
+        "/fieldhub",
+        "/methodology",
+        "/llms.txt",
+        "/llms-full.txt"
+      ]
+    },
+    {
+      "id": "study-distinct-operators",
+      "status": "historical",
+      "metric": "Operator count",
+      "calculation": "Distinct handles in the scraped rows",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1, doi:10.5281/zenodo.21900519",
+      "population": "All scraped rows",
+      "inclusion_criteria": "Duplicate handle counted once",
+      "sample_size": 1628,
+      "valid_observations": 1627,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 1627,
+      "source_and_lineage": "tokscale.ai leaderboard scrape of 2026-07-13T18:51:35Z; public/data/field-analysis.json meta.total_scraped.",
+      "publication_locations": [
+        "/field",
+        "/fieldhub",
+        "/methodology"
+      ]
+    },
+    {
+      "id": "study-median-yield",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median of per-operator Yield rounded to two decimals, then floored to two decimals (1.685 becomes 1.68)",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1",
+      "population": "Operator Center of Mass",
+      "inclusion_criteria": "Rows left after 130 are separated: 17 flagged by the source screen and 113 by input share of total tokens (scripts/gen-field-analysis.mjs)",
+      "sample_size": 1498,
+      "valid_observations": 1498,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 1.68,
+      "source_and_lineage": "public/data/field-analysis.json meta.medians.yield, written by scripts/gen-field-analysis.mjs. Unrounded per-operator values give 1.6862.",
+      "publication_locations": [
+        "/field",
+        "/fieldhub",
+        "/blog/volume-isnt-yield",
+        "/blog/the-human-in-the-loop-is-unmeasured",
+        "/methodology",
+        "/llms.txt",
+        "/llms-full.txt"
+      ],
+      "note": "1.69 was the same statistic under ordinary rounding, printed on two chart footers."
+    },
+    {
+      "id": "study-median-leverage",
+      "status": "historical",
+      "metric": "Leverage (cache_read / input)",
+      "calculation": "Median, floored to two decimals",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1",
+      "population": "Operator Center of Mass",
+      "inclusion_criteria": "Rows left after 130 are separated: 17 flagged by the source screen and 113 by input share of total tokens (scripts/gen-field-analysis.mjs)",
+      "sample_size": 1498,
+      "valid_observations": 1498,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 18.57,
+      "source_and_lineage": "public/data/field-analysis.json meta.medians.leverage.",
+      "publication_locations": [
+        "/field",
+        "/fieldhub",
+        "/blog/volume-isnt-yield",
+        "/blog/the-human-in-the-loop-is-unmeasured"
+      ],
+      "note": "Shown as 18.6×. It describes the typical operator, not the top operators."
+    },
+    {
+      "id": "study-median-yield-all-rows",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1",
+      "population": "All scraped rows",
+      "inclusion_criteria": "None excluded",
+      "sample_size": 1628,
+      "valid_observations": 1628,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 1.91,
+      "source_and_lineage": "public/data/study-yield-distribution.json all_rows.median; also documented in the Zenodo dataset README.",
+      "publication_locations": [
+        "/blog/volume-isnt-yield"
+      ]
+    },
+    {
+      "id": "study-max-yield",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Maximum",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1",
+      "population": "All scraped rows",
+      "inclusion_criteria": "None excluded",
+      "sample_size": 1628,
+      "valid_observations": 1628,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": 2462655.8,
+      "source_and_lineage": "public/data/study-yield-distribution.json all_rows.max.",
+      "publication_locations": [
+        "/field"
+      ],
+      "note": "/field had printed 18,436.98 here, which is the value of a canonical test record and not part of the study."
+    },
+    {
+      "id": "study-chart-percentiles",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Linear-interpolated percentiles",
+      "dataset": "SigRank July 2026 study",
+      "dataset_version": "v3.1",
+      "population": "Rows not flagged by the source screen",
+      "inclusion_criteria": "Yield above zero; the 113 input-share outliers stay in",
+      "sample_size": 1611,
+      "valid_observations": 1609,
+      "scoring_window": "all-time totals as listed on the day of the scrape",
+      "observed_on": "2026-07-13",
+      "value": {
+        "p10": 0.1,
+        "p50": 1.95,
+        "p75": 12.54,
+        "p90": 176.69,
+        "p95": 1187.67,
+        "p99": 82244.13,
+        "p999": 1575319.18
+      },
+      "source_and_lineage": "public/data/study-yield-distribution.json chart_cohort, written by scripts/gen-study-yield-distribution.mjs from the original scrape.",
+      "publication_locations": [
+        "/field#distribution-band",
+        "/field#percentile-ladder"
+      ],
+      "note": "Replaces two chart images of 2026-07-15 that printed 1.96, 12.77 and 176.76 for the 50th, 75th and 90th percentiles under a footer naming 1,498 operators. Their upper three values reproduce exactly on this cohort; the lower three differ slightly and could not be reproduced."
+    },
+    {
+      "id": "archive-median-yield",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "Original SigRank board, frozen",
+      "dataset_version": "2026-07-31",
+      "population": "Archived board records: 1,626 seeded and 16 real",
+      "inclusion_criteria": "Records with a computed Yield",
+      "sample_size": 1642,
+      "valid_observations": 1509,
+      "scoring_window": "all-time",
+      "observed_on": "2026-07-31",
+      "value": 2.1553,
+      "source_and_lineage": "data/history/board-all_time-2026-07-31.json; provenance in data/history/manifest.json.",
+      "publication_locations": [
+        "/board/history"
+      ]
+    },
+    {
+      "id": "archive-max-yield",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Maximum",
+      "dataset": "Original SigRank board, frozen",
+      "dataset_version": "2026-07-31",
+      "population": "Archived board records: 1,626 seeded and 16 real",
+      "inclusion_criteria": "Records with a computed Yield",
+      "sample_size": 1642,
+      "valid_observations": 1509,
+      "scoring_window": "all-time",
+      "observed_on": "2026-07-31",
+      "value": 2462655.8,
+      "source_and_lineage": "data/history/board-all_time-2026-07-31.json.",
+      "publication_locations": [
+        "/board/history"
+      ]
+    },
+    {
+      "id": "early-board-mean-and-median",
+      "status": "historical",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Mean, median and 5% trimmed mean",
+      "dataset": "Live board at the time",
+      "dataset_version": "2026-07-13",
+      "population": "507 operators on the all-time board that day",
+      "inclusion_criteria": "Not recorded",
+      "sample_size": 507,
+      "valid_observations": null,
+      "scoring_window": "all-time",
+      "observed_on": "2026-07-13",
+      "value": {
+        "mean": 427,
+        "median": 2.5,
+        "trimmed_mean": 17.6
+      },
+      "source_and_lineage": "Commit 15ffabab (2026-07-13), which records the board size and all three values.",
+      "publication_locations": [
+        "/wiki/four-degrees"
+      ]
+    },
+    {
+      "id": "reference-average-user-yield",
+      "status": "historical, lineage incomplete",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Not recorded",
+      "dataset": "Reference figures of 2026-07-02",
+      "dataset_version": "2026-07-02",
+      "population": "Average-user reference mix (3.5 : 1 : 0.5)",
+      "inclusion_criteria": "Not recorded",
+      "sample_size": null,
+      "valid_observations": null,
+      "scoring_window": "Not recorded",
+      "observed_on": "2026-07-02",
+      "value": 1.57,
+      "source_and_lineage": "Published in the initial commit (2026-06-24) and in llms-full.txt (2026-07-06) as owner-verified. The source dataset has not been recovered.",
+      "publication_locations": [
+        "/llms-full.txt"
+      ]
+    },
+    {
+      "id": "reference-power-user-median-yield",
+      "status": "historical, lineage incomplete",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "Reference figures of 2026-07-02",
+      "dataset_version": "2026-07-02",
+      "population": "Power users (22 : 1 : 0.08)",
+      "inclusion_criteria": "Not recorded",
+      "sample_size": null,
+      "valid_observations": null,
+      "scoring_window": "Not recorded",
+      "observed_on": "2026-07-02",
+      "value": 1.51,
+      "source_and_lineage": "Published in the initial commit (2026-06-24) and in llms-full.txt (2026-07-06) as owner-verified. The source dataset has not been recovered.",
+      "publication_locations": [
+        "/llms-full.txt"
+      ]
+    },
+    {
+      "id": "live-board-median-yield",
+      "status": "live",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "Live SigRank board",
+      "dataset_version": "computed at request",
+      "population": "Claimed operators ranked on /board/all",
+      "inclusion_criteria": "Claimed, published row with a computable Yield",
+      "sample_size": null,
+      "valid_observations": null,
+      "scoring_window": "all-time",
+      "observed_on": "at request",
+      "value": null,
+      "source_and_lineage": "lib/board/public-numbers.ts liveBoardMedianYield over the same rows as /board/all. On 2027-01-01 it was 79.3966 over 21 of 22 operators.",
+      "publication_locations": [
+        "/methodology",
+        "/board/all",
+        "/llms.txt",
+        "/llms-full.txt"
+      ]
+    },
+    {
+      "id": "tracked-field-median-yield",
+      "status": "live",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "SigRank database",
+      "dataset_version": "computed at request",
+      "population": "Tracked operators, unclaimed profiles included",
+      "inclusion_criteria": "Statistical outliers screened out",
+      "sample_size": null,
+      "valid_observations": null,
+      "scoring_window": "all-time",
+      "observed_on": "at request",
+      "value": null,
+      "source_and_lineage": "lib/marketing/top-operator-column.ts getAverageUsersColumn.",
+      "publication_locations": [
+        "/sigrank",
+        "/wiki/four-degrees"
+      ]
+    },
+    {
+      "id": "all-snapshots-median-yield",
+      "status": "live",
+      "metric": "Yield (cache_read × output / input²)",
+      "calculation": "Median",
+      "dataset": "SigRank database",
+      "dataset_version": "computed at request",
+      "population": "All-time snapshot rows, unclaimed profiles included; one operator can have several",
+      "inclusion_criteria": "Input and output above zero",
+      "sample_size": null,
+      "valid_observations": null,
+      "scoring_window": "all-time",
+      "observed_on": "at request",
+      "value": null,
+      "source_and_lineage": "lib/board/queries.ts getHomepageStats and app/api/v1/stats.",
+      "publication_locations": [
+        "/api/v1/stats (median_yield)",
+        "/llms.txt",
+        "/llms-full.txt"
+      ],
+      "note": "Until 2027-01 this read only the first 1,000 of more than 2,300 rows, so 3.27 was not a valid median of this population."
+    }
+  ]
+}
