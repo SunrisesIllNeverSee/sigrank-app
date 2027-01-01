@@ -18,7 +18,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseService } from "@/lib/infra/supabase/server";
 import { getHomepageStats } from "@/lib/board";
-import { fetchAllPaginated } from "@/lib/board/queries";
 import { rateLimit, rateLimitHeaders, rateLimitedResponse } from "@/lib/infra/api-gate";
 import { computeCascadeMetrics } from "@/lib/analytics/cascade";
 
@@ -61,23 +60,16 @@ export async function GET(req: NextRequest) {
       // Yield aggregates + token breakdowns from all_time snapshots.
       // Only rows with input > 0 AND output > 0 are yieldable (matches the
       // board's ghost-row guard in lib/board/queries.ts).
-      // Paginated: one unbounded select stops at 1000 rows, in no set order.
-      const snapData = await fetchAllPaginated<
-        Record<"input_tokens" | "output_tokens" | "cache_creation_tokens" | "cache_read_tokens", number | null>
-      >(
-        sb,
-        (s) =>
-          s
-            .from("metric_snapshots")
-            .select("input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens")
-            .eq("window_type", "all_time")
-            .gt("input_tokens", 0)
-            .gt("output_tokens", 0)
-            .order("metric_snapshot_id"),
-        "metric_snapshots",
-      );
+      const { data: snapData } = await sb
+        .from("metric_snapshots")
+        .select(
+          "input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens",
+        )
+        .eq("window_type", "all_time")
+        .gt("input_tokens", 0)
+        .gt("output_tokens", 0);
 
-      if (snapData.length > 0) {
+      if (snapData && snapData.length > 0) {
         const yields: number[] = [];
         let totalInput = 0;
         let totalOutput = 0;

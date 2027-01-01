@@ -25,10 +25,8 @@ import {
   boardSnapshotLines,
   boardSnapshotMarkdown,
   liveBoardScope,
-  medianYieldLines,
   operatorCountLines,
 } from "@/lib/board/public-numbers";
-import { STATISTICS_REGISTRY_PATH } from "@/lib/stats/registry";
 import { latestSnapshotDate } from "@/lib/jsonld";
 import { editorialPagesMarkdown, siteMapMarkdown, NAMING_MARKDOWN } from "@/lib/seo/llms-pages";
 import { isSitemapPromoted } from "@/lib/seo/search-index-policy";
@@ -112,10 +110,7 @@ export async function GET() {
 
   const homeStats = await getHomepageStats();
   const operatorCount = homeStats.total_operators;
-  const medianLines = medianYieldLines(
-    board.unavailable ? null : { rows: boardRows, asOf: boardAsOf },
-    homeStats.median_yield,
-  );
+  const medianYield = homeStats.median_yield;
 
   // Top Yield (Υ) — from system_stats.top_yield (populated by
   // refresh_system_stats() which selects by yield_).
@@ -215,13 +210,15 @@ Class is assigned from total tokens accumulated - not compression, not yield, no
 
 **TRANSMITTER** is a separate peak badge (RS.08), not a class tier. It is awarded temporarily when an operator sustains the highest cascade performance.
 
-## Headline stats — reference figures of 2026-07-02 (owner-verified; historical, not the July 2026 study — see "Aggregate stats" for current figures)
+## Headline stats — 2026-07-02 study (owner-verified; historical — see "Live aggregate stats" for current figures)
 
 - Average user operating ratio: **3.5 : 1 : 0.5** (cache : input : output)
 - Power-user median: **22 : 1 : 0.08** — leverage 22×, velocity 0.08
 - Top operator measured: **439 : 1 : 1.7** — leverage ~439×, velocity 1.7, both at once
 - Average-user yield ≈ **1.57**; power-user median ≈ **1.51** (leverage without velocity doesn't pay)
 - Top operator yield ≈ **745**
+- Source of 1.57: modeled from the Artificial Analysis 7:2:1 blended-price ratio (retrieved 2026-06-21), not measured
+- Source of 1.51: median of 10 operators from public tokscale.ai totals on the 2026-06-21 board
 - Baseline blended cost of the average mix: ~**$2.31/1M tokens**
 
 The power-user paradox: power users' median yield (1.51) is *below* the average
@@ -360,8 +357,8 @@ ${countLines}
 - ${formatTokensLong(homeStats.total_tokens_scored)} tokens analyzed (all tracked records)
 - ${homeStats.total_snapshots.toLocaleString()} snapshots scored
 - ${homeStats.transmitter_count} transmitters (high-activity operators)
-${medianLines}
-- Statistics registry, with the population behind every median: ${SITE_ORIGIN}${STATISTICS_REGISTRY_PATH}
+- Median Yield (all-time yieldable snapshots): ${medianYield.toFixed(2)}
+- Statistics registry, with the population, date and source behind each published median: ${SITE_ORIGIN}/data/statistics-registry.json
 - Top Yield across all tracked records, unclaimed seed records included (latest 30-day snapshots): ${topYield.toLocaleString()} (${topOperatorName}). This is not the live board #1.
 - API: ${SITE_ORIGIN}/api/v1/stats
 

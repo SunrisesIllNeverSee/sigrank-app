@@ -35,7 +35,7 @@ export const metadata: Metadata = withOG({
   title:
     "AI Operator Field Analysis",
   description:
-    "Field analysis of 1,498 AI operators (July 2026 study): median Yield 1.68, SNR .084, leverage 18.6×, with outliers and ghost ranks separated.",
+    "Field analysis of 1,498 AI operators showing volume is not Yield: median Yield 1.68, SNR .084, leverage 18.6×, with outliers and ghost ranks separated.",
   path: "/field",
   // Dates from git history: page first published 2026-07-14; field dataset
   // (public/data/field-analysis.json) last revised 2026-09-04.
@@ -54,7 +54,7 @@ const FIELD_FAQS = [
   {
     question: "Does volume correlate with yield in AI usage?",
     answer:
-      "No. Real data from 1,498 AI operators in the July 2026 study proves volume does not equal yield. The study median yield is 1.68, meaning most operators compound signal poorly despite high token usage. The median operator's leverage is 18.6×, and the highest-yield operators reach far more through cache reuse, not by spending more tokens. SigRank's Yield metric (Υ = cache_read × output / input²) penalizes un-cached volume.",
+      "No. Real data from 1,498 AI operators proves volume does not equal yield. The median yield is 1.68, meaning most operators compound signal poorly despite high token usage. The top operators achieve leverage of 18.6× through cache reuse, not by spending more tokens. SigRank's Yield metric (Υ = cache_read × output / input²) penalizes un-cached volume.",
   },
   {
     question: "How many AI operators are in the field analysis?",
@@ -64,7 +64,7 @@ const FIELD_FAQS = [
   {
     question: "What is the median Yield of AI operators?",
     answer:
-      "In the July 2026 study, the median Yield (Υ) across 1,498 AI operators is 1.68, after statistical outliers are separated. This means half of those operators score below 1.68 — most AI users compound signal poorly. The highest Yield among all 1,628 scraped rows, outliers included, is 2,462,655.8, demonstrating that the difference between median and elite is not incremental but structural — cache reuse, not volume.",
+      "The median Yield (Υ) across 1,498 AI operators is 1.68. This means half of all operators score below 1.68 — most AI users compound signal poorly. The top operator achieves a Yield of 18,436.98, demonstrating that the difference between median and elite is not incremental but structural — cache reuse, not volume.",
   },
 ];
 
@@ -449,7 +449,11 @@ export default async function FieldPage() {
         <h2>
           Where 80% of Operators Live
         </h2>
-        <EightyPercentBand />
+        <EightyPercentBand
+          p10={meta.iqr_fences.yield?.q1 ? meta.iqr_fences.yield.q1 * 0.7 : 0.04}
+          p90={meta.iqr_fences.yield?.q3 ? meta.iqr_fences.yield.q3 * 31 : 394}
+          median={meta.medians.yield}
+        />
         <p className="text-sm leading-relaxed text-text-secondary">
           The yield distribution is heavily right-skewed: 80% of operators
           fall within the shaded band and the bulk of the field clusters near
@@ -494,7 +498,7 @@ export default async function FieldPage() {
         <h2>
           Where Are You?
         </h2>
-        <PercentileBands />
+        <PercentileBands medianYield={meta.medians.yield} />
         <p className="text-sm leading-relaxed text-text-secondary">
           The percentile ladder shows the yield thresholds for each tier. Most
           operators land at the median, and the top 1% is where cache

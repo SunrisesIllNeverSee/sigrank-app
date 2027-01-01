@@ -1,7 +1,7 @@
 {
   "title": "SignalAF statistics registry",
   "updated": "2027-01-01",
-  "about": "Every published Yield median, study count and chart percentile, with the population it describes. Figures for different populations are not interchangeable. A null value is computed when the page is requested.",
+  "about": "Published Yield medians and study counts, with the population each one describes. Figures for different populations are not interchangeable. A null value is computed when the page is requested.",
   "statistics": [
     {
       "id": "study-rows",
@@ -66,12 +66,9 @@
         "/field",
         "/fieldhub",
         "/blog/volume-isnt-yield",
-        "/blog/the-human-in-the-loop-is-unmeasured",
-        "/methodology",
-        "/llms.txt",
-        "/llms-full.txt"
+        "/blog/the-human-in-the-loop-is-unmeasured"
       ],
-      "note": "1.69 was the same statistic under ordinary rounding, printed on two chart footers."
+      "note": "The same statistic appears as 1.69, under ordinary rounding, on two chart images."
     },
     {
       "id": "study-median-leverage",
@@ -94,7 +91,7 @@
         "/blog/volume-isnt-yield",
         "/blog/the-human-in-the-loop-is-unmeasured"
       ],
-      "note": "Shown as 18.6×. It describes the typical operator, not the top operators."
+      "note": "Shown as 18.6×."
     },
     {
       "id": "study-median-yield-all-rows",
@@ -110,59 +107,38 @@
       "scoring_window": "all-time totals as listed on the day of the scrape",
       "observed_on": "2026-07-13",
       "value": 1.91,
-      "source_and_lineage": "public/data/study-yield-distribution.json all_rows.median; also documented in the Zenodo dataset README.",
+      "source_and_lineage": "README of the Zenodo dataset, computed over every row.",
       "publication_locations": [
         "/blog/volume-isnt-yield"
       ]
     },
     {
-      "id": "study-max-yield",
-      "status": "historical",
-      "metric": "Yield (cache_read × output / input²)",
-      "calculation": "Maximum",
-      "dataset": "SigRank July 2026 study",
-      "dataset_version": "v3.1",
-      "population": "All scraped rows",
-      "inclusion_criteria": "None excluded",
-      "sample_size": 1628,
-      "valid_observations": 1628,
-      "scoring_window": "all-time totals as listed on the day of the scrape",
-      "observed_on": "2026-07-13",
-      "value": 2462655.8,
-      "source_and_lineage": "public/data/study-yield-distribution.json all_rows.max.",
-      "publication_locations": [
-        "/field"
-      ],
-      "note": "/field had printed 18,436.98 here, which is the value of a canonical test record and not part of the study."
-    },
-    {
       "id": "study-chart-percentiles",
-      "status": "historical",
+      "status": "historical, frozen",
       "metric": "Yield (cache_read × output / input²)",
-      "calculation": "Linear-interpolated percentiles",
+      "calculation": "Percentiles as printed on the charts",
       "dataset": "SigRank July 2026 study",
       "dataset_version": "v3.1",
-      "population": "Rows not flagged by the source screen",
-      "inclusion_criteria": "Yield above zero; the 113 input-share outliers stay in",
-      "sample_size": 1611,
-      "valid_observations": 1609,
+      "population": "Operators in the July 2026 study",
+      "inclusion_criteria": "Not recorded on the charts",
+      "sample_size": null,
+      "valid_observations": null,
       "scoring_window": "all-time totals as listed on the day of the scrape",
       "observed_on": "2026-07-13",
       "value": {
-        "p10": 0.1,
-        "p50": 1.95,
-        "p75": 12.54,
-        "p90": 176.69,
+        "p50": 1.96,
+        "p75": 12.77,
+        "p90": 176.76,
         "p95": 1187.67,
         "p99": 82244.13,
         "p999": 1575319.18
       },
-      "source_and_lineage": "public/data/study-yield-distribution.json chart_cohort, written by scripts/gen-study-yield-distribution.mjs from the original scrape.",
+      "source_and_lineage": "Chart images public/article-charts/09-percentile-ladder.png and 14-eighty-percent-band.png, added 2026-07-15.",
       "publication_locations": [
         "/field#distribution-band",
         "/field#percentile-ladder"
       ],
-      "note": "Replaces two chart images of 2026-07-15 that printed 1.96, 12.77 and 176.76 for the 50th, 75th and 90th percentiles under a footer naming 1,498 operators. Their upper three values reproduce exactly on this cohort; the lower three differ slightly and could not be reproduced."
+      "note": "The top three values match the 1,609 study rows that the source screen did not flag and that have a Yield above zero."
     },
     {
       "id": "archive-median-yield",
@@ -227,38 +203,39 @@
     },
     {
       "id": "reference-average-user-yield",
-      "status": "historical, lineage incomplete",
+      "status": "historical, modeled",
       "metric": "Yield (cache_read × output / input²)",
-      "calculation": "Not recorded",
-      "dataset": "Reference figures of 2026-07-02",
-      "dataset_version": "2026-07-02",
-      "population": "Average-user reference mix (3.5 : 1 : 0.5)",
-      "inclusion_criteria": "Not recorded",
-      "sample_size": null,
-      "valid_observations": null,
-      "scoring_window": "Not recorded",
-      "observed_on": "2026-07-02",
+      "calculation": "cache_read 6.3 × output 1 / input 2², which is 1.575",
+      "dataset": "Artificial Analysis blended-price ratio of 7:2:1 (cache hit, input, output)",
+      "dataset_version": "retrieved 2026-06-21",
+      "population": "One synthetic reference operator, not measured",
+      "inclusion_criteria": "The cache share of 7 is split into 6.3 read and 0.7 write",
+      "sample_size": 1,
+      "valid_observations": 1,
+      "scoring_window": "none",
+      "observed_on": "2026-06-21",
       "value": 1.57,
-      "source_and_lineage": "Published in the initial commit (2026-06-24) and in llms-full.txt (2026-07-06) as owner-verified. The source dataset has not been recovered.",
+      "source_and_lineage": "https://artificialanalysis.ai/methodology, as recorded in components/marketing/ThreeDegreesChart.tsx in the first commit of the site code (2026-06-24), which credits an owner document of 2026-06-22.",
       "publication_locations": [
         "/llms-full.txt"
-      ]
+      ],
+      "note": "The same 7:2:1 baseline is shown elsewhere as 1.75, which counts the whole cache share as cache read (3.5 × 0.5)."
     },
     {
       "id": "reference-power-user-median-yield",
-      "status": "historical, lineage incomplete",
+      "status": "historical",
       "metric": "Yield (cache_read × output / input²)",
-      "calculation": "Median",
-      "dataset": "Reference figures of 2026-07-02",
-      "dataset_version": "2026-07-02",
-      "population": "Power users (22 : 1 : 0.08)",
-      "inclusion_criteria": "Not recorded",
-      "sample_size": null,
-      "valid_observations": null,
-      "scoring_window": "Not recorded",
-      "observed_on": "2026-07-02",
+      "calculation": "Median of per-operator Yield (1.5145)",
+      "dataset": "Frozen seed corpus of public tokscale.ai totals",
+      "dataset_version": "2026-06-18",
+      "population": "10 operators, ranks 5 to 14 of the board on 2026-06-21, median about 500 billion tokens",
+      "inclusion_criteria": "The public seed operators; the owner's own rows are excluded",
+      "sample_size": 10,
+      "valid_observations": 10,
+      "scoring_window": "lifetime totals",
+      "observed_on": "2026-06-21",
       "value": 1.51,
-      "source_and_lineage": "Published in the initial commit (2026-06-24) and in llms-full.txt (2026-07-06) as owner-verified. The source dataset has not been recovered.",
+      "source_and_lineage": "Recorded in components/marketing/ThreeDegreesChart.tsx in the first commit of the site code (2026-06-24), which credits an owner document of 2026-06-22. The ten operators' token totals are in the same commit; recomputing them gives 1.51, and the published leverage of 22.3, velocity of 0.08 and efficiency of 5.61.",
       "publication_locations": [
         "/llms-full.txt"
       ]
@@ -277,12 +254,10 @@
       "scoring_window": "all-time",
       "observed_on": "at request",
       "value": null,
-      "source_and_lineage": "lib/board/public-numbers.ts liveBoardMedianYield over the same rows as /board/all. On 2027-01-01 it was 79.3966 over 21 of 22 operators.",
+      "source_and_lineage": "app/methodology/page.tsx, over the same rows as /board/all. On 2027-01-01 it was 79.3966 over 21 of 22 operators.",
       "publication_locations": [
         "/methodology",
-        "/board/all",
-        "/llms.txt",
-        "/llms-full.txt"
+        "/board/all"
       ]
     },
     {
@@ -313,7 +288,7 @@
       "dataset": "SigRank database",
       "dataset_version": "computed at request",
       "population": "All-time snapshot rows, unclaimed profiles included; one operator can have several",
-      "inclusion_criteria": "Input and output above zero",
+      "inclusion_criteria": "Input and output above zero; at most 1,000 rows are read",
       "sample_size": null,
       "valid_observations": null,
       "scoring_window": "all-time",
@@ -324,8 +299,7 @@
         "/api/v1/stats (median_yield)",
         "/llms.txt",
         "/llms-full.txt"
-      ],
-      "note": "Until 2027-01 this read only the first 1,000 of more than 2,300 rows, so 3.27 was not a valid median of this population. Over all 2,337 eligible rows on 2027-01-01 it was 2.37."
+      ]
     }
   ]
 }

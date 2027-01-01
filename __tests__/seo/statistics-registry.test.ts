@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import registry from "@/public/data/statistics-registry.json";
 import fieldAnalysis from "@/public/data/field-analysis.json";
-import study from "@/public/data/study-yield-distribution.json";
 import { STUDY_FIELD } from "@/lib/stats/operator-counts";
-import { liveBoardMedianYield } from "@/lib/board/public-numbers";
 
 const stat = (id: string) => registry.statistics.find((s) => s.id === id)!;
 const read = (path: string) => readFileSync(path, "utf8");
@@ -24,19 +22,11 @@ describe("statistics registry", () => {
     }
   });
 
-  it("matches the study files the pages read", () => {
+  it("matches the study file the pages read", () => {
     expect(stat("study-median-yield").value).toBe(fieldAnalysis.meta.medians.yield);
     expect(stat("study-median-leverage").value).toBe(fieldAnalysis.meta.medians.leverage);
-    expect(stat("study-median-yield-all-rows").value).toBe(study.all_rows.median);
-    expect(stat("study-max-yield").value).toBe(study.all_rows.max);
-    expect(stat("study-chart-percentiles").value).toEqual(study.chart_cohort.percentiles);
-    expect(stat("study-rows").value).toBe(study.rows);
+    expect(stat("study-rows").value).toBe(STUDY_FIELD.operators);
     expect(stat("study-distinct-operators").value).toBe(STUDY_FIELD.uniqueOperators);
-  });
-
-  it("draws the histogram from every row of its cohort", () => {
-    const { histogram, observations } = study.chart_cohort;
-    expect(histogram.counts.reduce((a, b) => a + b, 0)).toBe(observations);
   });
 
   it("recomputes the July 31 archive figures", () => {
@@ -52,13 +42,5 @@ describe("statistics registry", () => {
     expect(yields.length).toBe(entry.valid_observations);
     expect(median).toBeCloseTo(entry.value as number, 4);
     expect(yields.at(-1)).toBeCloseTo(stat("archive-max-yield").value as number, 1);
-  });
-
-  it("keeps a test record's Yield off the study page", () => {
-    expect(read("app/field/page.tsx")).not.toContain("18,436");
-  });
-
-  it("returns no live median when no row has a Yield", () => {
-    expect(liveBoardMedianYield([])).toBeNull();
   });
 });

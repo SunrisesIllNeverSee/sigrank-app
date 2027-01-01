@@ -331,7 +331,7 @@ export const FIELDHUB_FAQS: Faq[] = [
   {
     question: "What research does SigRank publish?",
     answer:
-      "SigRank publishes field analysis showing the true distribution of AI operator token efficiency (July 2026 study, 1,498 operators, median yield 1.68), the Zenodo dataset with full anonymized telemetry, and the academic foundation page covering the Conservation Law of Commitment and MOSES enforcement architecture.",
+      "SigRank publishes field analysis showing the true distribution of AI operator token efficiency (1,498 operators, median yield 1.68), the Zenodo dataset with full anonymized telemetry, and the academic foundation page covering the Conservation Law of Commitment and MOSES enforcement architecture.",
   },
 ];
 
