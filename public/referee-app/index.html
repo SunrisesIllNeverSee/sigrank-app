@@ -19,6 +19,18 @@
 <a class="download" download href="/referee-app/SignalAF-Referee-Community-2026.12.22-community.2.zip">Download for Mac ↓</a>
 <p class="note"><strong>Security update, December 22, 2026.</strong> If you downloaded the Referee before this date, please update. Earlier versions had a weakness that could let a web page open in your browser act in the Referee on your Mac, including answering a report. This version blocks that. <a href="#update">How to update ↓</a></p>
 <p class="note">Works with Codex and Claude Code · Source ZIP · macOS 14+ · Python 3.11+ · Node 22.5+<br>Recording and model calls stay off until you type RECORD and SEND.</p>
+<div class="note missing">
+<p>The download has the three sizes, the screen shake, the DONE to REFUSED replay, the ruling with Copy fix and Wrong call, and the shipped flash. It doesn't have everything in the <a href="#walk">walkthrough film</a>. Not in the download:</p>
+<ul>
+<li><b>Extra tabs:</b> Today, Inbox, Ask, Agents, Sticky pads and Comms.</li>
+<li><b>Approval card on the desktop:</b> in the download, Go ahead is inside the hub, under Reports.</li>
+<li><b>Alert cards that stay until you close them:</b> the download shows a short label by the icon.</li>
+<li><b>Counts in the icon's corners and a marker for each session:</b> the download shows one count.</li>
+<li><b>Party's account filter, notices and context bars:</b> the download lists your Claude Code sessions with hearts.</li>
+<li><b>The session filter and the Audit button.</b></li>
+<li><b>Treasure and Tools filled in:</b> they need Tokenpull and Tool Hub, which are separate and not included.</li>
+</ul>
+</div>
 </div>
 <figure>
 <video id="promo" controls playsinline preload="metadata" poster="/referee-app/promo-poster-v2.jpg" src="/referee-app/Referee-promo-v2.mp4" aria-label="Referee promo, with sound and on-screen captions"></video>
@@ -38,10 +50,11 @@
 <div><h2>The tools all passed. The release still failed.</h2>
 <p>Claude's verdict flagged the step's commit, but the clip couldn't show which commit the step held. GPT-6.3 Astra traced both IDs through Git, GitHub and Ship Board. The step had recorded the squash merge instead of the PR head. The two commits have the same files and the same parent, but neither descends from the other. Recording the PR head passed Ship Board's unchanged check.</p>
 <figure>
-<video id="walk" controls playsinline preload="metadata" poster="/referee-app/cover-v2.png" src="/referee-app/SignalAF-v2.mp4" aria-label="Walkthrough with on-screen captions, no sound"></video>
-<figcaption>42 seconds, silent, with on-screen captions. The same kind of mistake on invented projects: two sample refusals in Flight Recorder, the fix, and then the icon, the mini hub and the full hub. The verdicts are samples, and GitHub's answers are stand-ins.</figcaption>
+<video id="walk" controls playsinline preload="metadata" poster="/referee-app/Referee-real-walkthrough-poster.jpg" src="/referee-app/Referee-real-walkthrough.mp4" aria-label="Referee walkthrough on real saved cases, no sound" aria-describedby="walk-described"></video>
+<figcaption>Referee in the version its maker runs every day, which is newer than the download on this page. One real refusal from December 9 plays through: refused, ruled the agent's fault, then shipped. These are real saved cases played back with the timing set for this film, over a desktop recorded on December 24. Private words are covered with bars. 46 seconds, silent.</figcaption>
+<p class="sr" id="walk-described">Silent screen film. Referee fills the screen and moves through its Party, Tools, Treasure and Verdicts tabs. It shrinks to a small hub over a desktop of working terminals, where an approval request appears with a Go ahead button. It shrinks again to an icon. A red alert shakes the desktop, DONE is smashed by REFUSED, the recording rewinds and AGENT'S FAULT lands. The hub opens on the ruling, then the desktop flashes green and a card says shipped. Private words are covered with grey bars.</p>
 <ul class="chapters" aria-label="Walkthrough chapters">
-<li><button type="button" data-t="8">0:08 Refusal</button></li><li><button type="button" data-t="12">0:12 Evidence</button></li><li><button type="button" data-t="17">0:17 Bad evidence rejected</button></li><li><button type="button" data-t="22">0:22 Correction</button></li><li><button type="button" data-t="26">0:26 Verified</button></li><li><button type="button" data-t="31">0:31 Shipped</button></li><li><button type="button" data-t="35">0:35 Mini hub</button></li><li><button type="button" data-t="38">0:38 Full hub</button></li>
+<li><button type="button" data-t="0">0:00 Full hub</button></li><li><button type="button" data-t="2">0:02 Tools</button></li><li><button type="button" data-t="5">0:05 Treasure</button></li><li><button type="button" data-t="8">0:08 Verdicts</button></li><li><button type="button" data-t="11">0:11 Mini hub</button></li><li><button type="button" data-t="14">0:14 Approval request</button></li><li><button type="button" data-t="19">0:19 Icon</button></li><li><button type="button" data-t="21">0:21 Refused</button></li><li><button type="button" data-t="25">0:25 The replay</button></li><li><button type="button" data-t="30">0:30 The ruling</button></li><li><button type="button" data-t="41">0:41 Shipped</button></li>
 </ul>
 </figure>
 </div>
