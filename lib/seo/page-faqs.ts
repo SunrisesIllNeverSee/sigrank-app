@@ -13,6 +13,7 @@ import {
   STUDY_PROVENANCE,
   YIELD_CANONICAL_TEXT,
   YIELD_THEORY_BOUNDARY,
+  THEORY_RELATION,
 } from "@/lib/public-claims";
 export type Faq = { question: string; answer: string };
 
@@ -354,7 +355,8 @@ export const SCIENCE_FAQS: Faq[] = [
   {
     question: "Is SigRank backed by academic research?",
     answer:
-      "SigRank is motivated by the Commitment Theory research program and its Conservation Law of Commitment. The papers, the experimental record and the July 2026 study dataset are deposited on Zenodo with DOIs; a deposit is open publication, not peer review.",
+      `${THEORY_RELATION} ` +
+      "The papers, the experimental record and the July 2026 study dataset are deposited on Zenodo with DOIs; a deposit is open publication, not peer review.",
   },
 ];
 

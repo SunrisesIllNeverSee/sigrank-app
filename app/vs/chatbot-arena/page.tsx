@@ -262,7 +262,7 @@ export default function VsChatbotArenaPage() {
           can verify it; no one can vote it up.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank is motivated by published theory — the
+          SigRank is founded on and motivated by published theory — the
           Conservation Law of Commitment (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"

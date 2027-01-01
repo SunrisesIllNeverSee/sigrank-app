@@ -140,6 +140,13 @@ const YIELD_EMPIRICAL =
 export const YIELD_SCOPE =
   `${YIELD_EMPIRICAL} Cache creation is measured separately as construction; Yield captures realized reuse through cache reads.`;
 
+/**
+ * How the theory and SigRank relate. Owner wording of 2027-01-01, used
+ * verbatim. Short labels say "foundation and motivation".
+ */
+export const THEORY_RELATION =
+  "Commitment Theory and SigRank are foundation and motivation for each other: the theory grounds what SigRank measures, and SigRank gives the theory real operating patterns to study.";
+
 /** The whole statement as text, for llms files and FAQ answers. */
 export const YIELD_CANONICAL_TEXT = [
   YIELD_INSTRUMENT,

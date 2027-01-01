@@ -208,7 +208,7 @@ export default async function HomePage() {
           </Link>
           . {STUDY_PROVENANCE} It is available, anonymized, on Zenodo (DOI:
           10.5281/zenodo.21900519) under a CC-BY-4.0 license. The theoretical
-          motivation, the Conservation Law of Commitment, is published
+          foundation and motivation, the Conservation Law of Commitment, is published
           separately (Zenodo: 10.5281/zenodo.20029607). Operators can check
           their efficiency without installing anything using the{" "}
           <Link href="/score" className="text-gold underline underline-offset-2">
