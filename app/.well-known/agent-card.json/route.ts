@@ -40,26 +40,32 @@ export async function GET() {
       pushNotifications: false,
       stateTransitionHistory: true,
     },
+    defaultInputModes: ["application/json"],
+    defaultOutputModes: ["application/json"],
     skills: [
       {
         id: "leaderboard",
+        tags: ["leaderboard", "rankings"],
         name: "AI Operator Leaderboard",
         description: "Get the current top-N AI operator rankings by Yield (Υ)",
         inputSchema: { window: "string", limit: "number", platform: "string" },
       },
       {
         id: "operator",
+        tags: ["operator", "profile"],
         name: "Operator Profile",
         description: "Get a single operator's full profile, metrics, and rank",
         inputSchema: { codename: "string" },
       },
       {
         id: "metrics",
+        tags: ["metrics", "definitions"],
         name: "Metric Definitions",
         description: "Get definitions and formulas for SigRank core and product metrics",
       },
       {
         id: "standard-record",
+        tags: ["telemetry", "measurement", "yield"],
         name: "Portable Upsilon Measurement Record",
         description:
           `Create a ${SIGRANK_STANDARD_VERSION} record from I/O/W/R telemetry. The base record excludes Construction, Build Archetypes, and RS05.`,
@@ -72,17 +78,20 @@ export async function GET() {
       },
       {
         id: "hall-of-signal",
+        tags: ["records", "badges"],
         name: "Hall of Signal",
         description: "Get all-time records and badge holders",
       },
       {
         id: "compare",
+        tags: ["comparison", "operators"],
         name: "Compare Operators",
         description: "Head-to-head comparison of two operators",
         inputSchema: { a: "string", b: "string" },
       },
       {
         id: "discover-peers",
+        tags: ["peers", "mentors"],
         name: "Discover Peers and Mentors",
         description:
           "Find mentors (1-2 class tiers above with similar cascade shapes + pillar deltas), peers (same tier), and complementary operators (whose strength is your weakness). Uses enrolled device identity — no codename needed.",
@@ -90,7 +99,7 @@ export async function GET() {
       },
     ],
     provider: {
-      name: "SignalAF",
+      organization: "SignalAF",
       url: SITE_ORIGIN,
     },
     privacy: {
@@ -98,20 +107,7 @@ export async function GET() {
       dataNotCollected: "Prompts, code, file contents, personal data",
       storage: "Signed, server-verifiable snapshots",
     },
-    // AP2 (Agent Payments Protocol) extension — declares SigRank's role in
-    // agentic commerce so AI agents can securely transact payments using
-    // cryptographically-signed mandates.
-    // Spec: https://ap2-protocol.org/
     extensions: [
-      {
-        uri: "https://github.com/google-agentic-commerce/AP2/tree/v0.1.0",
-        description:
-          "Agent Payments Protocol — SigRank acts as a merchant, accepting payments for premium API access and operator scoring services.",
-        required: true,
-        params: {
-          roles: ["merchant"],
-        },
-      },
       {
         uri: "https://signalaf.com/spec/contribution-exchange",
         description:
