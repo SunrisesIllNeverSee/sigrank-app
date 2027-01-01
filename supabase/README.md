@@ -9,7 +9,7 @@ page renders on deterministic mock data when no Supabase credentials are present
 
 | File                          | Purpose                                                                                                                                       |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrations/`                 | Migration files 0001–0070 (early ones numbered, later ones timestamp-prefixed). **Source of truth for the schema.** Ledger-reconciled 2026-07-31 — see "Migration ledger" below. |
+| `migrations/`                 | Migration files 0001–0071 (early ones numbered, later ones timestamp-prefixed). **Source of truth for the schema.** Ledger-reconciled 2026-07-31 — see "Migration ledger" below. |
 | `seeds/`                      | Seed data files (`tokscale_seed_full.sql`, `tokscale_seed_preview.sql`). NOT migrations — relocated out of `migrations/` during reconcile.   |
 | `seed.sql`                    | Ruleset v1.0, 16 badges (BG.01–BG.16), MO§ES operator + snapshot + rank + cached board, `system_stats` singleton. Mirrors `lib/data/mock.ts`. |
 | `policies.sql`                | Enables RLS on every table; public read-only on public tables; writes are service-role only (Phase-2 owner writes deferred).                  |
@@ -176,6 +176,23 @@ runs `supabase db push --dry-run` and hard-fails if the output is anything other
 than "Remote database is up to date" OR exactly the expected new migration(s).
 This prevents accidental pushes when the ledger has drifted. See
 `scripts/check-migration-parity.mjs`.
+
+## Access change: `rulesets` (0071)
+
+`public.rulesets` is readable by `service_role` and `postgres` only. Until 0071,
+`anon` and `authenticated` could also select it; nothing in the app used that.
+
+To roll back, add a new migration with the two statements in the header of
+`20270101124500_0071_close_rulesets_public_read.sql`, and restore the policy in
+`policies.sql`. Never edit 0071 itself once it is applied.
+
+To check the current state:
+
+```sql
+select has_table_privilege('anon', 'public.rulesets', 'select')          as anon,          -- false
+       has_table_privilege('authenticated', 'public.rulesets', 'select') as authenticated, -- false
+       has_table_privilege('service_role', 'public.rulesets', 'select')  as service_role;  -- true
+```
 
 ## Extensions
 

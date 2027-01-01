@@ -4,7 +4,7 @@
 -- Posture for MVP:
 --   * RLS is ENABLED on every table (default-deny once enabled).
 --   * Public (anon + authenticated) gets read-only SELECT on the public-read
---     tables — the leaderboard, profiles, badges, rulesets, and the
+--     tables — the leaderboard, profiles, badges, and the
 --     anonymous-by-codename operator rows.
 --   * WRITES are NOT granted to public yet. All writes go through the Supabase
 --     SERVICE ROLE (scoring worker, webhook handler, claim handler), which
@@ -72,9 +72,8 @@ DROP POLICY IF EXISTS p_operator_badges_public_select ON operator_badges;
 CREATE POLICY p_operator_badges_public_select ON operator_badges
   FOR SELECT TO anon, authenticated USING (true);
 
+-- rulesets is intentionally NOT public (0071 dropped its public policy).
 DROP POLICY IF EXISTS p_rulesets_public_select ON rulesets;
-CREATE POLICY p_rulesets_public_select ON rulesets
-  FOR SELECT TO anon, authenticated USING (true);
 
 DROP POLICY IF EXISTS p_ruleset_versions_public_select ON ruleset_versions;
 CREATE POLICY p_ruleset_versions_public_select ON ruleset_versions
@@ -98,6 +97,7 @@ DROP POLICY IF EXISTS p_audit_records_public_select ON audit_records;
 --   * subscriptions          — Stripe billing state
 --   * webhook_events         — Stripe webhook idempotency
 --   * audit_log              — forensic / billing audit trail
+--   * rulesets               — scoring rules (0071 closed public read)
 -- No statements needed here: absence of a policy == denied for public roles.
 -- ----------------------------------------------------------------------------
 
