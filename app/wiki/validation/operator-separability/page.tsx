@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Operator Separability",
@@ -40,7 +41,7 @@ export default function OperatorSeparabilityPage() {
         summary="Whether different operators produce measurably different metric profiles. If all operators look the same, the measurement has no discriminative power."
         category="validation"
         evidenceLevel="concept"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft (proposed)"
+        specVersion={`${TTEOP_SPEC_LABEL} (proposed)`}
         definition={
           <>
             Whether different operators produce measurably different metric

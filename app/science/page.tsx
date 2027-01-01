@@ -28,6 +28,8 @@ import {
 } from "@/lib/jsonld";
 import { FaqSection } from "@/components/seo/FaqSection";
 import { SCIENCE_FAQS } from "@/lib/seo/page-faqs";
+import { YieldCanonical } from "@/components/science/YieldCanonical";
+import { PATENT_FILINGS_SENTENCE } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Science — The Conservation Law of Commitment",
@@ -58,7 +60,7 @@ export default function SciencePage() {
         title="The Conservation Law of Commitment"
         subtitle={
           <>
-            SigRank is built on a published conservation law for language. This
+            SigRank is motivated by a published conservation law for language. This
             page is the theoretical root &mdash; the law, the evidence, the
             enforcement architecture, and the Zenodo deposits that ground the
             SigRank Index as a primary data source.
@@ -96,8 +98,7 @@ export default function SciencePage() {
           >
             DOI: 10.5281/zenodo.20029607
           </a>
-          ). The enforcement architecture (MO§ES™) is patent-pending (Serial No.
-          63/877,177). The law itself is open.
+          ). The law itself is open.
         </p>
       </section>
 
@@ -157,8 +158,12 @@ export default function SciencePage() {
           The architecture is a 5-layer stack: Layer -1 (proprietary axioms)
           through Layer 4 (extensions and applications). SigRank is one
           application. MO§ES™ is the enforcement engine. The Conservation Law
-          of Commitment is the theoretical foundation for SigRank.
+          of Commitment is the theoretical motivation for SigRank.
         </p>
+        <h3 className="font-mono text-sm font-bold text-text-primary">
+          How this relates to Yield
+        </h3>
+        <YieldCanonical />
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           Full research program:{" "}
           <a
@@ -185,7 +190,7 @@ export default function SciencePage() {
           that doesn&apos;t, doesn&apos;t.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          Patent Serial No. 63/877,177 (Provisional, pending). More at{" "}
+          {PATENT_FILINGS_SENTENCE} More at{" "}
           <a
             href="https://mos2es.com"
             className="text-gold underline underline-offset-2"
@@ -316,7 +321,7 @@ export default function SciencePage() {
           The Conservation Law describes what must hold. The constitutional
           architecture describes what enforces it. MO§ES™ is the enforcement
           architecture &mdash; the substrate that enforces the Conservation Law
-          at the execution level. Patent pending.
+          at the execution level.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           Where the Conservation Law states that commitment content must survive

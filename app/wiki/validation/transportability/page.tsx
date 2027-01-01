@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Transportability",
@@ -40,7 +41,7 @@ export default function TransportabilityPage() {
         summary="Whether metrics and findings from one cohort or context transfer to another. Can results from one population generalize?"
         category="validation"
         evidenceLevel="concept"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft (proposed)"
+        specVersion={`${TTEOP_SPEC_LABEL} (proposed)`}
         definition={
           <>
             Whether metrics and findings from one cohort or context transfer to

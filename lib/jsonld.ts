@@ -12,6 +12,13 @@
  */
 
 import { SITE_ORIGIN, formatTokensLong } from "@/lib/seo";
+import {
+  LIVE_BOARD_PROVENANCE,
+  PATENT_FILINGS,
+  PATENT_FILINGS_SENTENCE,
+  STUDY_COUNT_NOTE,
+  STUDY_PROVENANCE,
+} from "@/lib/public-claims";
 import { elloCelloLLC, sigrank as sigrankCanon, dericMcHenry, CANON_PROVENANCE_CONTEXT, CANON_ENTITY_IDS } from "@/lib/canon-entities";
 import { activeProfile } from "@/lib/site-profile";
 import { MCP_VERSION } from "@/lib/constants";
@@ -559,8 +566,8 @@ export function liveBoardDataset(opts: {
     alternateName: "SigRank Index live board",
     description:
       `${liveBoardCountLabel(opts.operatorCount)}${platforms}, ordered by Yield ` +
-      "(cache_read × output / input²) computed from signed, on-device token-count " +
-      "snapshots. No message content is read or stored." +
+      "(cache_read × output / input²) computed from token-count snapshots. " +
+      "No message content is read or stored." +
       asOf +
       " This is the live ranking; it is not the July 2026 study dataset, which is published separately on Zenodo.",
     url: `${SITE_ORIGIN}${opts.path}`,
@@ -577,8 +584,7 @@ export function liveBoardDataset(opts: {
     isBasedOn: { "@id": `https://doi.org/${STUDY_FIELD.doi}` },
     ...(opts.asOf ? { dateModified: opts.asOf } : {}),
     measurementTechnique:
-      "On-device token telemetry; operators submit ed25519-signed snapshots verified server-side. " +
-      "No message content is read or stored (token counts only).",
+      `${LIVE_BOARD_PROVENANCE} No message content is read or stored (token counts only).`,
     variableMeasured: [
       { "@type": "PropertyValue", name: "ranked_operators", value: opts.operatorCount },
       {
@@ -629,9 +635,8 @@ export function sigrankDataset(opts?: {
       `Anonymized operator-level token telemetry for ${STUDY_FIELD.operators.toLocaleString("en-US")} AI operators across ${STUDY_FIELD.platforms} platforms ` +
       `and ${STUDY_FIELD.models.toLocaleString("en-US")} models. Raw token counts (input, output, cache_read, cache_write, reasoning, ` +
       "total), derived cascade metrics (yield, leverage, velocity, SNR, efficiency), per-platform " +
-      "breakdowns, 10 build archetypes, and a 24-stage experience ladder. Built from on-device, " +
-      "ed25519-signed token-telemetry snapshots scraped from the tokscale.ai leaderboard on " +
-      "2026-07-13. No message content is read or stored. CC-BY-4.0.",
+      "breakdowns, 10 build archetypes, and a 24-stage experience ladder. " +
+      `${STUDY_PROVENANCE} ${STUDY_COUNT_NOTE} Token counts only, no message content. CC-BY-4.0.`,
     url: `${SITE_ORIGIN}/research`,
     sameAs: [
       ZENODO_RECORD,
@@ -674,9 +679,7 @@ export function sigrankDataset(opts?: {
     temporalCoverage: `${opts?.temporalStart ?? "2026-05-14"}/2026-07-13`,
     ...(opts?.updated ? { dateModified: opts.updated } : {}),
     measurementTechnique:
-      "On-device token telemetry; operators submit ed25519-signed snapshots verified server-side. " +
-      "No message content is read or stored (token counts only). Dataset scraped from tokscale.ai " +
-      "leaderboard on 2026-07-13.",
+      `${STUDY_PROVENANCE} Snapshots on the live SigRank board are separate and are not part of this dataset.`,
     variableMeasured: [
       {
         "@type": "PropertyValue",
@@ -914,13 +917,13 @@ export function mosesPatent() {
     "@type": "CreativeWork",
     "@id": `${SITE_ORIGIN}/#moses-patent`,
     name: "MO§ES™ Enforcement Architecture",
-    identifier: {
+    identifier: PATENT_FILINGS.map((a) => ({
       "@type": "PropertyValue",
-      propertyID: "USPTO Provisional Application",
-      value: "63/877,177",
-    },
+      propertyID: `USPTO ${a.kind} patent application, filed ${a.filed}`,
+      value: a.serial,
+    })),
     description:
-      "Constitutional AI governance enforcement engine for the Conservation Law of Commitment. Patent Serial No. 63/877,177 (Provisional, pending).",
+      `Constitutional AI governance enforcement engine for the Conservation Law of Commitment. ${PATENT_FILINGS_SENTENCE}`,
     author: {
       "@type": "Person",
       name: "Deric J. McHenry",

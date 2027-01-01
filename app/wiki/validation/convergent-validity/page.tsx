@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Convergent Validity",
@@ -40,7 +41,7 @@ export default function ConvergentValidityPage() {
         summary="Whether metrics that should be related are actually related, and metrics that should not be related are not."
         category="validation"
         evidenceLevel="concept"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft (proposed)"
+        specVersion={`${TTEOP_SPEC_LABEL} (proposed)`}
         definition={
           <>
             Whether metrics that should be related are actually related, and

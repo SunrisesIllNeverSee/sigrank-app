@@ -275,7 +275,7 @@ export async function renderBoardWindow(slug: string, { home = false }: { home?:
     },
     {
       question: "Who is the most efficient AI coder right now?",
-      answer: `The most efficient AI coder right now is the #1 operator on this SigRank ${boardLabel.toLowerCase()} leaderboard. Efficiency is measured by Yield (Υ = cache_read × output / input²) — a composite metric computed from signed token telemetry. The operator at the top maximizes context reuse and output while minimizing wasted input tokens.`,
+      answer: `The most efficient AI coder right now is the #1 operator on this SigRank ${boardLabel.toLowerCase()} leaderboard. Efficiency is measured by Yield (Υ = cache_read × output / input²) — a metric computed from four token counts. The operator at the top maximizes context reuse and output while minimizing wasted input tokens.`,
     },
     {
       question: "How are AI operators ranked on this leaderboard?",

@@ -17,6 +17,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { WaveHero } from "@/components/ui/WaveHero";
 import { MetricsWorkspaceFrame } from "@/components/metrics/MetricsWorkspaceFrame";
 import { breadcrumb, alternativesItemList, faqPage } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL, YIELD_DERIVATION } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Metrics — AI Operator Token Efficiency Definitions",
@@ -51,7 +52,7 @@ const METRICS = [
   {
     href: "/metrics/signal-to-noise-ratio",
     title: "Signal-to-Noise Ratio (SNR) — Signal Density",
-    desc: "output / (input + output) — output share of fresh conversational traffic. What signal vs noise means and its link to the Conservation Law.",
+    desc: "output / (input + output) — output share of fresh conversational traffic. What signal vs noise means and how SNR relates to Velocity.",
   },
   {
     href: "/metrics/efficiency",
@@ -193,7 +194,8 @@ export default function MetricsIndex() {
           {
             question: "What is Yield (Υ) in AI coding?",
             answer:
-              "Yield (Υ) is the headline SigRank metric: Υ = (cache_read × output) / input². It measures how much reusable signal you create from each unit of fresh input. High yield means you're compounding cached context, not burning tokens. Input is squared because re-pasting the same context costs quadratically.",
+              "Yield (Υ) is the headline SigRank metric: Υ = (cache_read × output) / input². It measures how much reusable signal you create from each unit of fresh input. High yield means you're compounding cached context, not burning tokens. " +
+              YIELD_DERIVATION,
           },
           {
             question: "What is cache hit rate?",
@@ -213,7 +215,7 @@ export default function MetricsIndex() {
           {
             question: "What is signal-to-noise ratio (SNR)?",
             answer:
-              "SNR = output / (input + output). It measures the output share of fresh conversational traffic — what fraction of your token flow is actual output vs input. High SNR means your sessions are output-heavy, not input-heavy. SNR is linked to the Conservation Law of Commitment.",
+              "SNR = output / (input + output). It measures the output share of fresh conversational traffic — what fraction of your token flow is actual output vs input. High SNR means your sessions are output-heavy, not input-heavy. SNR is a bounded view of Velocity: S = V/(1+V).",
           },
           {
             question: "What is the efficiency metric?",
@@ -283,8 +285,7 @@ export default function MetricsIndex() {
             </p>
             <p className="text-sm leading-relaxed text-text-secondary">
               <strong className="text-text-primary">Evidence level:</strong> {m.evidenceLevel}.{" "}
-              <strong className="text-text-primary">Spec version:</strong> TTEOP (Token Telemetry
-              Evaluation Operator Protocol) v0.1-draft.{" "}
+              <strong className="text-text-primary">Spec version:</strong> {TTEOP_SPEC_LABEL}.{" "}
               <strong className="text-text-primary">Last updated:</strong> {m.lastUpdated}.
             </p>
             <p className="text-sm leading-relaxed text-text-secondary">

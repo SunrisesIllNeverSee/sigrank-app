@@ -190,7 +190,7 @@ export const WIKI_CATEGORIES: WikiCategoryDef[] = [
     id: "commitment-theory",
     label: "Commitment Theory",
     description:
-      "The Conservation Law of Commitment and its relationship to the token cascade.",
+      "The Conservation Law of Commitment, the theory that motivates SigRank.",
     slugPrefix: "/wiki/ct/",
   },
 ];

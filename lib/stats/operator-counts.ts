@@ -22,7 +22,10 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 /** The study cohort: Zenodo DOI 10.5281/zenodo.21900519, v3.1. Fixed. */
 export const STUDY_FIELD = {
+  /** Leaderboard rows in the scrape and the published dataset. */
   operators: 1628,
+  /** Distinct operators in those rows: one is listed twice (ranks 700 and 701). */
+  uniqueOperators: 1627,
   platforms: 17,
   models: 3304,
   /** Day the public leaderboard was scraped. */

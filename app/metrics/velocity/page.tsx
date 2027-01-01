@@ -17,6 +17,7 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { ReferenceNotes } from "@/components/metrics/ReferenceNotes";
 import { MetricsWorkspaceFrame } from "@/components/metrics/MetricsWorkspaceFrame";
 import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Velocity Metric — Output per Fresh Input",
@@ -367,7 +368,7 @@ export default function VelocityPage() {
           { label: "Evidence", body: <>Canonical test. Field data shows velocity distributions.</> },
           { label: "Limitations", body: <>Ignores cache creation cost. High velocity may indicate efficient output OR may indicate insufficient context reuse.</> },
           { label: "Evidence level", body: <>Production evidence</> },
-          { label: "Spec version", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft</> },
+          { label: "Spec version", body: <>{TTEOP_SPEC_LABEL}</> },
           { label: "Lineage", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol), cascade ontology (Transmission stage = output / input). Architecture: <a href="https://mos2es.com/architecture" className="text-text-accent underline-offset-2 hover:underline">mos2es.com/architecture</a>.</> },
           { label: "Last updated", body: <>2026-09-01</> },
         ]}

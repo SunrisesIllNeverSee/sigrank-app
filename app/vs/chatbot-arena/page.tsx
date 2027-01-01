@@ -19,6 +19,7 @@ import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
+import { PATENT_SHORT } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs Chatbot Arena \u2014 Rank the Driver, Not the Car",
@@ -261,7 +262,7 @@ export default function VsChatbotArenaPage() {
           can verify it; no one can vote it up.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          SigRank&apos;s scoring is grounded in published science — the
+          SigRank is motivated by published theory — the
           Conservation Law of Commitment (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"
@@ -269,7 +270,7 @@ export default function VsChatbotArenaPage() {
           >
             10.5281/zenodo.20029607
           </a>
-          ) — with a governance framework (MO§ES™, patent pending) enforcing
+          ) — with a governance framework (MO§ES™, {PATENT_SHORT}) enforcing
           submission integrity.
         </p>
       </section>

@@ -140,9 +140,9 @@ export default function AIEvaluatorPage() {
               Υ = cache_read × output / input²
             </code>{" "}
             captures cascade architecture in a single number — whether signal
-            is compounding or tokens are burning. It blends all four pillars
-            and penalizes fresh input quadratically, reflecting the real cost
-            asymmetry of the cascade.
+            is compounding or tokens are burning. It multiplies Leverage by
+            Velocity; both are normalized by fresh input, which is why input is
+            squared.
           </li>
           <li className="rounded-lg border border-bg-border-subtle bg-bg-surface p-4">
             <strong className="text-gold">
@@ -157,10 +157,10 @@ export default function AIEvaluatorPage() {
             <strong className="text-gold">
               4. ed25519-signed provenance.
             </strong>{" "}
-            Every snapshot is cryptographically signed on-device and verified
-            server-side. The data is trustworthy without being readable — you
-            can prove the token counts came from a real session without
-            revealing what was in the session.
+            New board submissions are signed on-device and checked by the
+            server. A valid signature shows which device key sent the counts and
+            that they were not altered afterward, without revealing any content.
+            It does not prove the activity behind them.
           </li>
           <li className="rounded-lg border border-bg-border-subtle bg-bg-surface p-4">
             <strong className="text-gold">5. Continuous scoring.</strong>{" "}

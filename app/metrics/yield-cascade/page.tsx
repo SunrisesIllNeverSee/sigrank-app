@@ -16,6 +16,8 @@ import { WaveHero } from "@/components/ui/WaveHero";
 import { ReferenceNotes } from "@/components/metrics/ReferenceNotes";
 import { MetricsWorkspaceFrame } from "@/components/metrics/MetricsWorkspaceFrame";
 import { breadcrumb, definedTerm, faqPage } from "@/lib/jsonld";
+import { YieldCanonical } from "@/components/science/YieldCanonical";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Yield (\u03A5) \u2014 Token Efficiency Metric for AI Coding",
@@ -149,12 +151,10 @@ export default function YieldCascadePage() {
           <em>all three</em> dimensions right simultaneously.
         </p>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
-          The input² denominator is the key design choice. It makes yield
-          sensitive to input economy in a way that linear ratios are not. This
-          reflects a real asymmetry: fresh input tokens are the most expensive
-          part of the cascade (they cost full price and must be processed from
-          scratch), so the metric penalizes waste there disproportionately.
+          Yield is more sensitive to fresh input than either ratio alone: with
+          cache read and output held fixed, doubling fresh input quarters Yield.
         </p>
+        <YieldCanonical />
       </section>
 
       {/* ── High vs low yield ── */}
@@ -403,7 +403,7 @@ export default function YieldCascadePage() {
           { label: "Evidence", body: <>Canonical test passes 11/11. Seed values verified. Published in TTEOP (Token Telemetry Evaluation Operator Protocol).</> },
           { label: "Limitations", body: <>Sensitive to small input denominators. Does NOT establish correctness, novelty, quality, value, safety, talent, effort, or intelligence. Plausibility checks matter.</> },
           { label: "Evidence level", body: <>Production evidence</> },
-          { label: "Spec version", body: <>TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft</> },
+          { label: "Spec version", body: <>{TTEOP_SPEC_LABEL}</> },
           { label: "Lineage", body: <>TTEOP, Search Authority canon, MO§ES seed values. Architecture: <a href="https://mos2es.com/architecture" className="text-text-accent underline-offset-2 hover:underline">mos2es.com/architecture</a>.</> },
           { label: "Last updated", body: <>2026-09-01</> },
         ]}

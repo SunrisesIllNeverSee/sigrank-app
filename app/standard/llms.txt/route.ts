@@ -1,14 +1,19 @@
+import { TTEOP, TTEOP_VERSION_NOTE } from "@/lib/public-claims";
+
 const BODY = `# TTEOP — Token Telemetry Evaluation Operator Protocol
 
-Status: open draft protocol, \`tteop/0.1-draft\`. Do not describe TTEOP or SigRank as a universally adopted industry standard.
+Status: open draft protocol, protocol identifier \`${TTEOP.protocol}\`. Do not describe TTEOP or SigRank as a universally adopted industry standard.
 
 ## Authority
 
-- TTEOP / \`tteop-spec@0.1.5-draft\`: sole current interoperability authority
+- TTEOP (\`${TTEOP.protocol}\`): sole current interoperability authority
+- \`${TTEOP.package}\`: the specification release SignalAF tests against
 - \`token-cascade@0.2.1\`: SigRank product facade; delegates canonical metric computation to TTEOP
 - \`sigrank-mcp\`: portable CLI/TUI/MCP measurement instrument
 - SignalAF: public reference implementation and reference field
-- \`sigrank/0.1-draft\`: legacy compatibility alias, not a second active standard
+- \`${TTEOP.legacyAlias}\`: legacy compatibility identifier, not a second active standard
+
+${TTEOP_VERSION_NOTE}
 
 ## Core telemetry
 
@@ -37,7 +42,7 @@ Build Archetypes, RS05 Class Tiers, ranking, cohort logic, and enterprise report
 
 ## Legacy compatibility
 
-The frozen \`sigrank/0.1-draft\` JSON schema remains available for existing records and consumers. It resolves to current TTEOP semantics but is not the primary protocol authority.
+The frozen \`${TTEOP.legacyAlias}\` JSON schema remains available for existing records and consumers. It resolves to current TTEOP semantics but is not the primary protocol authority.
 
 ## Canonical links
 
@@ -53,8 +58,8 @@ export function GET() {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=300, s-maxage=300",
-      "X-TTEOP-Protocol": "tteop/0.1-draft",
-      "X-SigRank-Legacy-Alias": "sigrank/0.1-draft",
+      "X-TTEOP-Protocol": TTEOP.protocol,
+      "X-SigRank-Legacy-Alias": TTEOP.legacyAlias,
     },
   });
 }

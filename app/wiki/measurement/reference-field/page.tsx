@@ -3,6 +3,7 @@ import { WikiEntry, type WikiCrossRef } from "@/components/wiki/WikiEntry";
 import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, definedTerm } from "@/lib/jsonld";
+import { TTEOP_SPEC_LABEL } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "Reference Field",
@@ -40,7 +41,7 @@ export default function ReferenceFieldPage() {
         summary="The full population of operators against which any individual or cohort is compared — the benchmark population."
         category="measurement"
         evidenceLevel="repeated-experiment"
-        specVersion="TTEOP (Token Telemetry Evaluation Operator Protocol) v0.1-draft"
+        specVersion={TTEOP_SPEC_LABEL}
         definition={
           <>
             The full population of operators against which any individual or

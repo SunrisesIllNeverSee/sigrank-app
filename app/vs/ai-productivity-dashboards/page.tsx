@@ -19,6 +19,7 @@ import { withOG } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumb, faqPage, comparisonArticle } from "@/lib/jsonld";
 import { WaveHero } from "@/components/ui/WaveHero";
+import { PATENT_SHORT } from "@/lib/public-claims";
 
 export const metadata: Metadata = withOG({
   title: "SigRank vs AI Productivity Dashboards \u2014 Dashboards vs Competition",
@@ -265,21 +266,21 @@ export default function VsAiProductivityDashboardsPage() {
       {/* Science section */}
       <section className="flex flex-col gap-4">
         <h2 className="font-mono text-base font-bold text-text-primary">
-          Grounded in published science
+          Motivated by published theory
         </h2>
         <p className="font-sans text-sm leading-relaxed text-text-secondary">
           Dashboards are internal analytics — useful, but not peer-reviewed and
-          not portable across providers. SigRank&apos;s scoring is grounded in
-          published science — the Conservation Law of Commitment (DOI:{" "}
+          not portable across providers. SigRank is motivated
+          by published theory — the Conservation Law of Commitment (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"
             className="text-gold underline underline-offset-2"
           >
             10.5281/zenodo.20029607
           </a>
-          ) — with a governance framework (MO§ES™, patent pending) enforcing
+          ) — with a governance framework (MO§ES™, {PATENT_SHORT}) enforcing
           submission integrity. Every score is reproducible from your own logs;
-          every snapshot is ed25519-signed. No dashboard offers that.
+          new board submissions are ed25519-signed.
         </p>
       </section>
 

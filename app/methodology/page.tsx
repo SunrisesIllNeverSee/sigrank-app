@@ -12,6 +12,14 @@
  */
 
 import type { Metadata } from "next";
+import { YieldCanonical } from "@/components/science/YieldCanonical";
+import {
+  LIVE_BOARD_PROVENANCE,
+  PATENT_SHORT,
+  RECORD_TYPES,
+  STUDY_PROVENANCE,
+  TTEOP_VERSION_NOTE,
+} from "@/lib/public-claims";
 import Link from "next/link";
 import { getLeaderboard } from "@/lib/board";
 import { isPublishedBoardRow } from "@/lib/board/published-row";
@@ -203,7 +211,8 @@ export default async function MethodologyPage() {
             {
               question: "What is the SigRank Index?",
               answer:
-                "The SigRank Index is a continuously-updated leaderboard that ranks AI operators by token-cascade efficiency — the yield metric Υ = cache_read × output / input² — computed from privacy-preserving, on-device, cryptographically-signed token-telemetry snapshots.",
+                "The SigRank Index is a continuously-updated leaderboard that ranks AI operators by token-cascade efficiency — the yield metric Υ = cache_read × output / input² — computed from token counts only. " +
+                `${LIVE_BOARD_PROVENANCE} ${STUDY_PROVENANCE}`,
             },
             {
               question: "How is operator efficiency measured?",
@@ -295,6 +304,7 @@ export default async function MethodologyPage() {
           fresh input) or tokens are burned (low cache, low output). Volume is
           noise; yield is signal.
         </p>
+        <YieldCanonical className="text-base text-text-secondary" />
       </section>
 
       {/* ── The 10 build archetypes ─────────────────────────────────────── */}
@@ -469,8 +479,9 @@ export default async function MethodologyPage() {
         <ul className="flex flex-col gap-2 text-base text-text-secondary">
           <li>
             <strong className="text-text-primary">Cryptographic signing:</strong>{" "}
-            every snapshot is ed25519-signed by the operator&apos;s device
-            key. The server verifies the signature before accepting.
+            every submission to the board is ed25519-signed by the
+            operator&apos;s device key. The server verifies the signature before
+            accepting.
           </li>
           <li>
             <strong className="text-text-primary">Server-side rescoring:</strong>{" "}
@@ -597,13 +608,14 @@ export default async function MethodologyPage() {
           >
             TTEOP specification
           </a>{" "}
-          (Token Telemetry Evaluation Operator Protocol, v0.1.5-draft). SigRank is the
+          (Token Telemetry Evaluation Operator Protocol). SigRank is the
           public reference implementation and Upsilon is the enterprise
           measurement engine, and both implement TTEOP. The governance framework
-          (MO§ES™, patent pending) enforces submission integrity.
+          (MO§ES™, {PATENT_SHORT}) enforces submission integrity.
         </p>
+        <p className="text-base text-text-secondary">{TTEOP_VERSION_NOTE}</p>
         <p className="text-base text-text-secondary">
-          The scoring is grounded in published science — the Conservation Law
+          SigRank is motivated by published theory, the Conservation Law
           of Commitment (DOI:{" "}
           <a
             href="https://doi.org/10.5281/zenodo.20029607"
@@ -613,6 +625,24 @@ export default async function MethodologyPage() {
           </a>
           ).
         </p>
+      </section>
+
+      {/* ── Where the records come from ────────────────────────────────── */}
+      <section id="record-types" className="flex flex-col gap-3">
+        <h2 className="font-mono text-xs uppercase tracking-[0.14em] text-text-dim">
+          Where the records come from
+        </h2>
+        <p className="text-base text-text-secondary">
+          SignalAF publishes figures from four kinds of record. They are not
+          interchangeable.
+        </p>
+        <ul className="flex flex-col gap-2 text-base text-text-secondary">
+          {RECORD_TYPES.map((r) => (
+            <li key={r.label}>
+              <strong className="text-text-primary">{r.label}:</strong> {r.text}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* ── How the data updates ───────────────────────────────────────── */}
@@ -638,7 +668,7 @@ export default async function MethodologyPage() {
         <p className="text-base text-text-secondary">
           SigRank verifies submissions using ed25519 cryptographic signatures,
           server-side rescoring, plausibility gates, and replay controls. Each
-          device generates a keypair during enrollment; every snapshot is signed
+          device generates a keypair during enrollment; every submission is signed
           and the server verifies the signature before accepting. The server
           recomputes all derived metrics from the four raw token pillars, so
           operators cannot submit inflated yield or leverage values directly.

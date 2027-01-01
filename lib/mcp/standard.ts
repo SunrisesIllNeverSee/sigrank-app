@@ -1,5 +1,6 @@
 import { cascade } from "token-cascade";
 import standardSchema from "@/standard/schema/sigrank-operator-record-v0.1.schema.json";
+import { TTEOP } from "@/lib/public-claims";
 
 export const SIGRANK_STANDARD_VERSION = "sigrank/0.1-draft" as const;
 export const SIGRANK_STANDARD_URL = "https://signalaf.com/standard" as const;
@@ -14,8 +15,8 @@ export const PRODUCT_ARCHITECTURE = {
   leaderboard: "SigRank",
   wire_spec: SIGRANK_STANDARD_VERSION,
   wire_spec_status: "legacy_alias",
-  protocol: "tteop/0.1-draft",
-  protocol_authority: "tteop-spec@0.1.5-draft",
+  protocol: TTEOP.protocol,
+  protocol_authority: TTEOP.package,
   compatibility_note:
     "Upsilon is the product identity. sigrank/0.1-draft is retained only as a legacy compatibility alias for current TTEOP semantics.",
 } as const;

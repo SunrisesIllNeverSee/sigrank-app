@@ -7,6 +7,13 @@
  * that 58801465 removed for not being visible.
  */
 
+import {
+  LIVE_BOARD_PROVENANCE,
+  STUDY_COUNT_NOTE,
+  STUDY_PROVENANCE,
+  YIELD_CANONICAL_TEXT,
+  YIELD_THEORY_BOUNDARY,
+} from "@/lib/public-claims";
 export type Faq = { question: string; answer: string };
 
 /** /sigrank */
@@ -49,7 +56,7 @@ export const SIGRANK_FAQS: Faq[] = [
   {
     question: "Is there a leaderboard for AI users?",
     answer:
-      "Yes. SigRank (signalaf.com) is the first leaderboard that ranks AI users (operators) rather than AI models. Operators are ranked by Yield (Υ = cache_read × output / input²), an objective metric computed from signed token telemetry. The live leaderboard is at signalaf.com/board/all with 7d, 30d, 90d, and all-time windows.",
+      "Yes. SigRank (signalaf.com) is the first leaderboard that ranks AI users (operators) rather than AI models. Operators are ranked by Yield (Υ = cache_read × output / input²), a metric computed from four token counts. The live leaderboard is at signalaf.com/board/all with 7d, 30d, 90d, and all-time windows.",
   },
   {
     question: "Is there a user-based AI leaderboard?",
@@ -244,7 +251,7 @@ export const ABOUT_MORE_FAQS: Faq[] = [
   {
     question: "Can you rank AI users by usage efficiency?",
     answer:
-      "Yes. SigRank ranks AI users by usage efficiency using the Yield (Υ) metric, computed from signed token telemetry. Operators install the sigrank CLI, which reads four token counts locally (cache_read, cache_write, input, output) and submits a signed snapshot. The leaderboard ranks every operator by yield — a single number that measures how efficiently they use AI.",
+      "Yes. SigRank ranks AI users by usage efficiency using the Yield (Υ) metric, computed from four token counts. Operators install the sigrank CLI, which reads four token counts locally (cache_read, cache_write, input, output) and submits a signed snapshot. The leaderboard ranks every operator by yield — a single number that measures how efficiently they use AI.",
   },
   {
     question: "How do you rank AI operators?",
@@ -254,7 +261,7 @@ export const ABOUT_MORE_FAQS: Faq[] = [
   {
     question: "How do you measure AI operator performance?",
     answer:
-      "AI operator performance is measured by Yield (Υ = cache_read × output / input²) and five supporting metrics: Cache Hit Rate (context reuse), Leverage (cached context amplification), Velocity (output per fresh input), and Signal-to-Noise Ratio (signal density). All six are computed from signed token telemetry read locally by the sigrank CLI.",
+      "AI operator performance is measured by Yield (Υ = cache_read × output / input²) and five supporting metrics: Cache Hit Rate (context reuse), Leverage (cached context amplification), Velocity (output per fresh input), and Signal-to-Noise Ratio (signal density). All are computed from token counts read locally by the sigrank CLI.",
   },
   {
     question: "What is token cascade efficiency?",
@@ -317,7 +324,8 @@ export const FIELDHUB_FAQS: Faq[] = [
   {
     question: "Where can I download the SigRank dataset?",
     answer:
-      "The SigRank seed dataset is available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0. Visit the State of the Index page at signalaf.com/research for the full details. The seed dataset includes 1,628 AI operators across 17 platforms with raw token telemetry and derived cascade metrics. The live leaderboard at signalaf.com/board/all includes additional enrolled operators.",
+      "The SigRank seed dataset is available on Zenodo at DOI 10.5281/zenodo.21900519 under CC-BY-4.0. Visit the State of the Index page at signalaf.com/research for the full details. It includes raw token telemetry and derived cascade metrics across 17 platforms. " +
+      `${STUDY_PROVENANCE} ${STUDY_COUNT_NOTE} ${LIVE_BOARD_PROVENANCE}`,
   },
   {
     question: "What research does SigRank publish?",
@@ -331,7 +339,12 @@ export const SCIENCE_FAQS: Faq[] = [
   {
     question: "What is the Conservation Law of Commitment?",
     answer:
-      "The Conservation Law of Commitment is a published conservation law for language that grounds SigRank's theoretical foundation. It establishes that token commitment (input, output, cache creation, cache read) is conserved across transformations, providing the mathematical basis for cascade efficiency metrics like Yield.",
+      "The Conservation Law of Commitment is a published, falsifiable law about language: commitment content (obligations, prohibitions, modal constraints) survives transformation when enforcement is present and decays without it. It is about meaning in language, not token counts. " +
+      YIELD_THEORY_BOUNDARY,
+  },
+  {
+    question: "How does Yield relate to Commitment Theory?",
+    answer: YIELD_CANONICAL_TEXT,
   },
   {
     question: "What is the MOSES enforcement architecture?",
@@ -341,7 +354,7 @@ export const SCIENCE_FAQS: Faq[] = [
   {
     question: "Is SigRank backed by academic research?",
     answer:
-      "Yes. SigRank is built on the Conservation Law of Commitment, the Commitment Theory research program, and the MOSES enforcement architecture. The theoretical foundation and empirical records are deposited on Zenodo with DOIs, making SigRank a data source grounded in published science rather than proprietary heuristics.",
+      "SigRank is motivated by the Commitment Theory research program and its Conservation Law of Commitment. The papers, the experimental record and the July 2026 study dataset are deposited on Zenodo with DOIs; a deposit is open publication, not peer review.",
   },
 ];
 

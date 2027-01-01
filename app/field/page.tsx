@@ -9,6 +9,7 @@
  */
 
 import type { Metadata } from "next";
+import { STUDY_COUNT_NOTE, STUDY_PROVENANCE } from "@/lib/public-claims";
 import { LearnCompareLinks } from "@/components/home/LearnCompareLinks";
 import Link from "next/link";
 import { FieldFamilyNav } from "@/components/field/FieldWorkspaceFrame";
@@ -106,7 +107,7 @@ export default async function FieldPage() {
       { "@type": "PropertyValue", name: "Velocity", description: "output / input" },
     ],
     measurementTechnique:
-      "On-device token telemetry from 1,498 operators (Operator Center of Mass). Outliers separated via input/total ratio analysis.",
+      `${STUDY_PROVENANCE} 1,498 operators (Operator Center of Mass) remain after outliers are separated by input/total ratio analysis.`,
     temporalCoverage: meta.scraped_at,
   };
 
@@ -691,7 +692,8 @@ export default async function FieldPage() {
           </a>
           . {meta.total_scraped.toLocaleString()} operators collected, {meta.outliers} outliers
           separated, {meta.operators_included.toLocaleString()} operators
-          analyzed.
+          analyzed. {STUDY_COUNT_NOTE} The rows were not submitted to SigRank
+          and carry no signature.
         </p>
         <div className="flex flex-wrap gap-4 text-sm">
           <Link href="/blog/volume-isnt-yield" className="text-gold underline hover:text-text-primary">

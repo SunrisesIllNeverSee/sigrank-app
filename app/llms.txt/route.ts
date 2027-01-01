@@ -4,6 +4,7 @@
  */
 
 import { SITE_ORIGIN, SITE_NAME, SITE_TAGLINE, formatTokensLong } from "@/lib/seo";
+import { PROVENANCE_LINES, TTEOP_VERSION_NOTE, YIELD_CANONICAL_TEXT } from "@/lib/public-claims";
 import { getHomepageStats, getLeaderboardResult } from "@/lib/board";
 import { boardSnapshotLines, liveBoardScope, operatorCountLines } from "@/lib/board/public-numbers";
 import { latestSnapshotDate } from "@/lib/jsonld";
@@ -91,7 +92,9 @@ TTEOP (Token Telemetry Evaluation Operator Protocol) is the open, vendor-neutral
 - [HTTP MCP standard metadata](${SITE_ORIGIN}/api/mcp/metadata): protocol + TTEOP version discovery
 - [TTEOP protocol repository](https://github.com/SunrisesIllNeverSee/tteop-spec): the open protocol specification (tteop-spec repo)
 
-The portable v0.1 draft core contains four telemetry primitives (input, output, cache_write, cache_read) and five canonical metrics: Yield, Leverage, Velocity, output_fraction (displayed as SNR), and log_leverage (displayed as 10xDEV). SNR and 10xDEV are display/legacy aliases — the canonical TTEOP metric names are output_fraction and log_leverage. Build Archetypes and RS05 Class Tiers are SignalAF reference extensions rather than base compatibility requirements.
+${TTEOP_VERSION_NOTE}
+
+The portable core of tteop/0.1-draft contains four telemetry primitives (input, output, cache_write, cache_read) and five canonical metrics: Yield, Leverage, Velocity, output_fraction (displayed as SNR), and log_leverage (displayed as 10xDEV). SNR and 10xDEV are display/legacy aliases — the canonical TTEOP metric names are output_fraction and log_leverage. Build Archetypes and RS05 Class Tiers are SignalAF reference extensions rather than base compatibility requirements.
 
 ## Contact and support
 - [Contact the SignalAF team](${SITE_ORIGIN}/contact): public email ${PUBLIC_CONTACT_EMAIL} and contact form for questions, feedback, partnerships, or bug reports.
@@ -181,7 +184,9 @@ A: An operator is the individual whose AI-work telemetry is measured. It is not 
 A: Run \`npx sigrank\` in your terminal. It reads local AI session logs, extracts four token pillars (input, output, cache_write, cache_read), and computes your Yield score locally; nothing is published. Or visit ${SITE_ORIGIN}/score to paste token counts manually.
 
 **Q: What is Yield (Υ)?**
-A: Yield is the headline efficiency metric: Υ = (cache_read × output) / input². It measures how much reusable signal you create from each unit of input.
+A: Yield is the headline efficiency metric: Υ = (cache_read × output) / input².
+
+${YIELD_CANONICAL_TEXT}
 
 **Q: Does Upsilon read my prompts?**
 A: No. Upsilon only reads token counts. It never reads, stores, or transmits prompt or response content, code, transcripts or file paths. Signed submissions carry the four token pillars plus account and device identifiers, a signature, and platform and report metadata.
@@ -209,6 +214,12 @@ A: Use the canonical Streamable HTTP MCP endpoint at ${SITE_ORIGIN}/api/mcp, or 
 - [All Comparisons](${SITE_ORIGIN}/vs): comparisons with model, coding, observability, and AI developer tools
 - [All Alternatives](${SITE_ORIGIN}/alternatives): AI coding metrics, benchmarking, token tracking, efficiency, ROI, and MCP developer tools
 - [Blog](${SITE_ORIGIN}/blog): analysis on operator efficiency, token cascade economics, and outlier detection
+
+## Where the numbers come from
+
+Four kinds of record. Do not describe one with another's provenance.
+
+${PROVENANCE_LINES}
 
 ## The numbers
 ${countLines}
@@ -242,8 +253,8 @@ ${countLines}
 ## MCP, Research & Governance
 - [SigRank MCP](${SITE_ORIGIN}/mcp): local MCP/CLI tool suite; remote Streamable HTTP: ${SITE_ORIGIN}/api/mcp
 - npm: https://www.npmjs.com/package/sigrank · Source: https://github.com/SunrisesIllNeverSee/sigrank-mcp
-- [Research / State of the Index](${SITE_ORIGIN}/research): anonymized dataset on Zenodo (DOI: 10.5281/zenodo.21900519)
-- [Conservation Law of Commitment](${SITE_ORIGIN}/science): theoretical foundation (Zenodo: 10.5281/zenodo.20029607)
+- [Research / State of the Index](${SITE_ORIGIN}/research): anonymized July 2026 study dataset, scraped from tokscale.ai, on Zenodo (DOI: 10.5281/zenodo.21900519)
+- [Conservation Law of Commitment](${SITE_ORIGIN}/science): theoretical motivation (Zenodo: 10.5281/zenodo.20029607)
 - Dataset license: CC-BY-4.0 · Leaderboard API: ${SITE_ORIGIN}/api/v1/leaderboard · Stats API: ${SITE_ORIGIN}/api/v1/stats
 - MO§ES™ governance: https://mos2es.com · SIGNOMY marketplace: https://signomy.xyz
 - GitHub org: https://github.com/SunrisesIllNeverSee · ORCID: https://orcid.org/0009-0002-9904-5390
